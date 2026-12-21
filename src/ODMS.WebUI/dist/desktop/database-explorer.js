@@ -29,30 +29,57 @@ function button(text,fn,cls){
     return b;
 }
 function note(text){$('treeInfo').textContent=text}
+// Each indicator belongs to one request. A late reply cannot clear its successor.
+function showProgress(area,message){
+    if(!area)return ()=>{};
+    const scanning=area==='results';
+    const panel=$(area),status=$(scanning?'count':'viewStatus');
+    panel.setAttribute('aria-busy','true');
+    status.replaceChildren(el('span',message));
+    status.hidden=false;
+    status.classList.add('tree-loading');
+    return ()=>{
+        panel.removeAttribute('aria-busy');
+        status.replaceChildren();
+        status.classList.remove('tree-loading');
+        if(!scanning)status.hidden=true;
+    };
+}
 function stop(){
-    if(job){job=null;ctx.cancel()}
+    if(!job)return;
+    job.clear();
+    job=null;
+    ctx.cancel();
 }
 function reset(){
     stop();dialog.close();root.replaceChildren();
     current=search=null;tabs=[];closed=[];favorites.clear();only=false;schemas=[];
 }
 function exit(){
-    if(job){stop();note('已取消請求');$('count').textContent='請重新搜尋';$('more').hidden=true}
+    if(job){
+        const scanning=job.area==='results';
+        stop();note('已取消請求');
+        if(scanning){search=null;$('count').textContent='請重新搜尋';$('more').hidden=true}
+    }
     dialog.close();
 }
 dialog.oncancel=e=>{e.preventDefault();exit()};
-async function read(command,payload){
+async function read(command,payload,area,message){
     if(ctx.busy()){note('請稍候再試');return}
-    const token=job={};
+    const token=job={area,clear:showProgress(area,message)};
     note('正在讀取…');
     let result;
-    const ok=await ctx.request(command,payload,d=>{
-        if(d.owner!==payload.owner||d.offset!==payload.offset||!Array.isArray(d.rows))throw Error('INVALID_METADATA');
-        result=d;
-    });
-    if(token!==job)return;
-    job=null;note(ok?'唯讀 · 每頁最多 100 筆':'請稍後再試');
-    return ok?result:null;
+    try{
+        const ok=await ctx.request(command,payload,d=>{
+            if(d.owner!==payload.owner||d.offset!==payload.offset||!Array.isArray(d.rows))throw Error('INVALID_METADATA');
+            result=d;
+        });
+        if(token!==job)return;
+        note(ok?'唯讀 · 每頁最多 100 筆':'請稍後再試');
+        return ok?result:null;
+    }finally{
+        if(token===job){token.clear();job=null}
+    }
 }
 function item(owner,row){
     return {owner,row,key:owner+'/'+row[3],name:row[0]+(row[4]?' / '+row[4]:''),type:row[1]};
@@ -143,7 +170,9 @@ async function openItem(d,section,offset=0,line=0,term=''){
     if(!prev&&tabs.length>=12)return note('最多 12 個分頁，請先關閉分頁。');
     section??=['TABLE','VIEW','MATERIALIZED VIEW'].includes(d.type)?'columns':['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION','TRIGGER','TYPE','TYPE BODY','JAVA SOURCE'].includes(d.type)?'source':'dependencies';
     if(offset>1000000)return note('超出可讀範圍');
-    const data=await read('structure',{owner:d.owner,objectId:Number(d.row[3]),section,offset});
+    const action=section==='source'?'原始碼載入中':prev?(labels[section]||section)+'載入中':'物件開啟中';
+    const data=await read('structure',{owner:d.owner,objectId:Number(d.row[3]),section,offset},
+        'viewer',action+'… '+d.owner+'.'+d.name+' · 第 '+(offset/100+1)+' 頁');
     if(!data)return;
     if(data.section!==section||[0,1,3,4,6].some(i=>data.item[i]!==d.row[i]))return note('物件已變更，請重新搜尋。');
     const t={...d,section,offset,line,term,pin:prev?.pin,wrap:prev?.wrap};
@@ -178,7 +207,7 @@ function render(t,d){
     for(const s of d.sections)tools.append(button(labels[s]||s,()=>openItem(t,s),s===section?'on':''));
     if(/^PACKAGE( BODY)?$/.test(t.type))tools.append(button(t.type==='PACKAGE'?'開啟 Body':'開啟 Spec',async()=>{
         const objectType=t.type==='PACKAGE'?'PACKAGE BODY':'PACKAGE';
-        const res=await read('catalog',{owner:t.owner,objectType,query:t.name,offset:0});
+        const res=await read('catalog',{owner:t.owner,objectType,query:t.name,offset:0},'viewer','正在尋找 '+objectType+'… '+t.name);
         if(!res)return;
         const match=res.rows.find(r=>r[0]===t.name);
         if(match)openItem(item(t.owner,match));else note('本頁找不到配對，請用全域搜尋');
@@ -252,11 +281,12 @@ async function batch(){
     const s=search,table=el('table'),head=table.createTHead().insertRow();
     for(const h of ['物件','類型','符合位置','內容'])head.append(el('th',h));
     const rows=table.createTBody();
-    $('results').replaceChildren();$('count').textContent='搜尋中…';
+    $('results').replaceChildren();$('more').hidden=true;
     // Bound empty scans too. Each continuation resumes the current owner and mode.
     for(let i=0;i<6&&s.jobs.length&&rows.rows.length<100;i++){
         const task=s.jobs[0],{owner,mode,offset}=task;
-        const d=await read('catalog',{owner,query:s.query,searchMode:modes[mode],offset});
+        const d=await read('catalog',{owner,query:s.query,searchMode:modes[mode],offset},
+            'results','搜尋中… '+owner+' · '+mode+' · 第 '+(offset/100+1)+' 頁');
         if(search!==s||!$('shell'))return;
         if(!d)break;
         if(d.restricted)s.restricted=true;
@@ -302,6 +332,7 @@ function show(){
     $('quick').onclick=()=>{dock(true);$('q').focus();$('q').select()};
     $('more').onclick=batch;
     for(const id of ['q','scope','kind'])$(id).oninput=()=>{
+        if(job?.area==='results'){stop();note('已取消先前搜尋')}
         search=null;$('more').hidden=true;$('count').textContent='';$('results').replaceChildren();
     };
     $('searchbar').onsubmit=e=>{

@@ -117,12 +117,41 @@ with sync_playwright() as pw:
     page.click('#stage [data-go=explore]')
     db.locator('.tree-retry').click()
     expect(db.locator('.tree-loading,.tree-retry,[aria-busy=true]')).to_have_count(0)
+    # Hold the next host message until the indicator has actually been observed.
+    page.evaluate("""()=>{
+        const host=window.chrome.webview, send=host.postMessage;
+        host.postMessage=m=>{
+            if(!window.delayNext||['cancel','disconnect'].includes(m.command))return send(m);
+            window.delayNext=false;
+            window.releaseRead=()=>send(m);
+        };
+        window.delayNext=true;
+    }""")
+    def check_progress(panel,status,text):
+        expect(db.locator(panel)).to_have_attribute('aria-busy','true')
+        expect(db.locator(status)).to_be_visible()
+        expect(db.locator(status)).to_contain_text(text)
+        page.evaluate('window.releaseRead()')
+        expect(db.locator(panel+'[aria-busy=true]')).to_have_count(0)
     db.locator('.node').first.click()
+    check_progress('#viewer','#viewStatus','物件開啟中')
     expect(db.locator('#page')).to_contain_text('STAFF_ID')
     db.locator('#q').fill('SAMPLE')
     db.locator('#kind').select_option(label='原始碼')
+    page.evaluate('window.delayNext=true')
     db.locator('#q').press('Enter')
+    expect(db.locator('#count.tree-loading')).to_be_visible()
+    db.locator('#q').fill('CHANGED')
+    page.evaluate('window.releaseRead()')
+    expect(db.locator('#results button,#count.tree-loading,[aria-busy=true]')).to_have_count(0)
+    db.locator('#q').fill('SAMPLE')
+    page.evaluate('window.delayNext=true')
+    db.locator('#q').press('Enter')
+    check_progress('#results','#count.tree-loading','搜尋中')
+    page.evaluate('window.delayNext=true')
     db.locator('#results button').click(timeout=4000)
+    check_progress('#viewer','#viewStatus','原始碼載入中')
+    expect(db.locator('#viewStatus')).to_be_hidden()
     db.locator('#x').focus()
     page.keyboard.press('ArrowRight')
     tree_width=db.locator('aside').evaluate('e=>e.offsetWidth')
@@ -144,7 +173,9 @@ with sync_playwright() as pw:
     assert db.locator('img').count()==0
     expect(db.locator('.tab')).to_have_count(2)
     db.locator('#go').fill('1')
+    page.evaluate('window.delayNext=true')
     db.locator('#go').press('Enter')
+    check_progress('#viewer','#viewStatus','第 1 頁')
     expect(db.locator('#L1.target')).to_contain_text('PROCEDURE')
     db.locator('#needle').fill('sample')
     expect(db.locator('#code mark')).to_have_count(2)
@@ -157,8 +188,18 @@ with sync_playwright() as pw:
     db.locator('#help').click()
     page.click('#side [data-go=dev]');page.click('#stage [data-go=explore]')
     expect(db.locator('.tab')).to_have_count(2)
+    page.evaluate('window.delayNext=true')
+    db.locator('#results button').click()
+    expect(db.locator('#viewStatus')).to_be_visible()
+    db.locator('#help').click()
+    page.evaluate('window.releaseRead()')
+    page.click('#stage [data-go=explore]')
+    expect(db.locator('.tree-loading,[aria-busy=true]')).to_have_count(0)
+    expect(db.locator('#results button')).to_have_count(1)
+    expect(db.locator('#page')).to_contain_text('STAFF_ID')
     db.locator('#help').click()
     page.evaluate("delete window.aiFixture")
+    print('PASS object/source/line and global search progress, late reply discarded')
     print('PASS Database Explorer tree, source search, cross-page navigation, escaping, tabs and reopen')
     page.click('#side [data-go=browse]')
     page.click('#objectFavorite');expect(page.locator('#objectFavorite')).to_contain_text('已收藏');assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==1

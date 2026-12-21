@@ -12,11 +12,17 @@ main{min-width:0;display:grid;grid-template-columns:var(--tree) 5px 1fr;min-heig
 .tree-retry{color:#155fc2}
 @keyframes tree-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.tree-loading::before{animation:none}}
+#viewFrame{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;flex:1}
+#viewStatus{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;max-width:94%;margin:0;padding:7px 12px;gap:8px;border-radius:8px;background:#effaf7;border:1px solid #addacf;box-shadow:0 2px 8px #17324c17;pointer-events:none}
+#viewStatus::before,#count::before{flex:none}
+#viewStatus span,#count span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#count{min-width:0}
+#dock b,#toggle{flex:none}
 </style><div id="shell">
 <header><button id="menu" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="help" title="返回工作區">返回</button></header>
 <main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="篩選名稱後按 Enter…"><div id="tree"></div><div class="bar muted" id="treeInfo"></div></aside>
 <div class="grip" id="x" tabindex="0" role="separator" aria-label="物件樹寬度"></div>
-<section><div id="tabs"></div><div id="viewer"></div><div id="y" tabindex="0" class="grip" role="separator" aria-label="搜尋面板高度"></div>
+<section><div id="tabs"></div><div id="viewFrame"><div id="viewStatus" role="status" hidden></div><div id="viewer"></div></div><div id="y" tabindex="0" class="grip" role="separator" aria-label="搜尋面板高度"></div>
 <div id="bottom"><div class="bar" id="dock"><span data-i="search"></span><b>全域搜尋</b><span id="count" class="muted" aria-live="polite"></span><span class="grow"></span><button class="muted mini" id="more" hidden>下一批</button><button id="toggle" title="收合搜尋">收合</button></div>
 <form id="searchbar"><input type="search" id="q" aria-label="全域搜尋" maxlength="128" required placeholder="物件、欄位、PL/SQL 或錯誤碼"><select id="scope" aria-label="Schema"><option value="">全部 Schema</option></select><select id="kind" aria-label="搜尋類型"><option value="">所有類型</option><option>物件</option><option>欄位</option><option>原始碼</option><option>狀態</option></select><button class="primary">搜尋</button></form><div id="results"></div></div></section></main>
 <footer><span>Desktop ／ 唯讀</span><span class="grow cut" id="path"></span><span id="pos"></span><span class="mini">僅限已授權的中繼資料</span></footer>

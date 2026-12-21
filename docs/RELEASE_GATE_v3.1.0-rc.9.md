@@ -11,4 +11,6 @@ Use only synthetic data. No direct execution or commit. No new bridge permission
 
 6. Expand an uncached VIEW branch and check the inline loading indicator. Reopening the same pending branch must not repeat the request. Check retry after busy and cleanup on return or disconnect.
 
+7. Open an uncached table, then a package body and another source page. Verify viewer progress during reads. Search across schemas and change the query while pending. Verify search feedback, no stale hits, and cleanup on return, failure and disconnect. Cached tabs need no spinner.
+
 Rollback uses the previous matching Windows binaries and WebUI together. No settings migration or database change.
