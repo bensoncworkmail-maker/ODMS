@@ -29,14 +29,90 @@ const abc=i=>(i>=26?abc(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26);
 function metadata(names){return names.map((name,i)=>({name,type:'文字',key:false,idx:i,fixed:'',nullable:true}))}
 function token(i,fmt=g.fmt){return '{'+[i,abc(i),g.head[i]][fmt]+'}'}
 const ident=s=>/^[A-Za-z][A-Za-z0-9_$#]{0,127}$/.test(s),fail=s=>{throw Error(s)},quote=s=>"'"+s.replaceAll("'","''")+"'";
+// Keep fractional seconds as digits. Date is used only for whole-second calendar arithmetic.
+const temporal=c=>c.type==='DATE'||c.type==='TIMESTAMP';
+function dateValue(c,raw,review=false){
+    const v=raw.trim(),p=c.type==='DATE'?0:c.precision??9;
+    const hint='YYYY-MM-DD，可加空格或 T、HH:MM:SS'+(p?' 及最多 '+p+' 位小數秒':'');
+    const error=reason=>fail(c.name+' '+reason+' · 輸入「'+raw.slice(0,80)+(raw.length>80?'…':'')+'」 · '+hint);
+    if(p<0)error('欄位精度不明，請核對中繼資料');
+    if(!v){
+        if(c.key||!c.nullable)error('不可空白');
+        if(!g.nulls)error('請啟用空白轉 NULL');
+        return {text:'',sql:'NULL'}
+    }
+    const m=/^(\d{4}-\d\d-\d\d)(?:[ T]((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d{1,9}))?(Z|[+-]\d\d:\d\d)?)?$/.exec(v);
+    if(!m||m[1].startsWith('0000'))error('日期格式錯誤');
+    const [,date,time='00:00:00',digits='',zone]=m;
+    const d=new Date(date+'T'+time+'Z');
+    if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)error('日期不存在');
+    if(/[1-9]/.test(digits.slice(p)))error('超出 '+p+' 位精度，請人工確認有效小數');
+    if(zone){
+        if(zone!=='Z'){
+            const h=Number(zone.slice(1,3)),min=Number(zone.slice(4));
+            if(h>14||min>59||(h===14&&min)||zone==='-00:00')error('時區偏移無效或不明');
+            d.setUTCMinutes(d.getUTCMinutes()-(zone[0]==='-'?-1:1)*(h*60+min))
+        }
+        if(d.getUTCFullYear()<1||d.getUTCFullYear()>9999)error('UTC 日期超出範圍');
+        if(!review)error('含時區，請先用「日期轉換」確認轉為 UTC')
+    }
+    const frac=digits.slice(0,p);
+    const stamp=d.toISOString().slice(0,19).replace('T',' ')+(frac?'.'+frac:'');
+    if(c.type==='TIMESTAMP')return {text:stamp,sql:'TIMESTAMP '+quote(stamp)};
+    if(!m[2])return {text:date,sql:'DATE '+quote(date)};
+    return {text:stamp,sql:'TO_DATE('+quote(stamp)+", 'YYYY-MM-DD HH24:MI:SS')"}
+}
+function reviewDates(){
+    const cols=g.cols.filter(c=>temporal(c)&&c.idx>=0);
+    if(!cols.length)return mapping();
+    const changes=[],issues=[],list=el('div','', 'dateReview');
+    const shared=new Set(cols.filter(c=>g.cols.some(k=>k!==c&&k.idx===c.idx&&k.type!=='略過')).map(c=>c.idx));
+    let checked=0,zoned=0;
+    for(const [i,row] of g.values.entries()){
+        if(!g.sel[i])continue;
+        for(const c of cols){
+            const j=c.idx,raw=row[j],label='第 '+(i+1)+' 列 · '+c.name;
+            checked++;
+            try{
+                const result=dateValue(c,raw,true);
+                if(result.text===raw)continue;
+                if(shared.has(j))fail(c.name+' 共用來源，請分開映射');
+                if(/(?:Z|[+-]\d\d:\d\d)$/.test(raw.trim()))zoned++;
+                changes.push({i,j,label,raw,text:result.text})
+            }catch(e){issues.push({i,j,label:'第 '+(i+1)+' 列 · '+e.message})}
+        }
+    }
+    const items=[...issues,...changes];let offset=0;
+    const prev=btn('上一頁',()=>{offset-=50;draw()}),next=btn('下一頁',()=>{offset+=50;draw()}),count=el('small');
+    function draw(){
+        list.replaceChildren();
+        for(const item of items.slice(offset,offset+50)){
+            const {i,j,label,raw,text}=item;
+            if(text===undefined)list.append(btn(label,()=>{close();jump(i,j)},'devError'));
+            else list.append(box(el('strong',label),el('code',raw),el('span','→'),el('code',text||'NULL')))
+        }
+        count.textContent=items.length?(offset+1)+'–'+Math.min(offset+50,items.length)+' / '+items.length:'無需轉換';
+        prev.disabled=!offset;next.disabled=offset+50>=items.length
+    }
+    const apply=btn('套用轉換',()=>{
+        if(!changes.length||issues.length)return;
+        checkpoint();for(const {i,j,text} of changes)g.values[i][j]=text;
+        close();redraw()
+    },'go');
+    apply.disabled=!changes.length||!!issues.length||!!zoned;
+    const consent=check('確認將 '+zoned+' 格轉為 UTC 並移除時區標記',false,v=>apply.disabled=!v||!!issues.length);
+    consent.hidden=!zoned;
+    show('日期轉換 · 僅處理已選資料列',el('p','已檢查 '+checked+' 格 · 可轉換 '+changes.length+' 格 · 錯誤 '+issues.length+' 格。請先修正所有錯誤。可用復原取消轉換。'),
+        list,box(prev,count,next,gap(),consent,apply));draw()
+}
 function literal(c,r){
  let t=c.type;if(['SYSDATE','SYSTIMESTAMP'].includes(t))return t;
  let v=t==='固定文字'?c.fixed:r[c.idx];if(v===undefined||t==='略過')fail(c.name+' 未映射');
+ if(temporal(c))return dateValue(c,v).sql;
  if(v===''){if(c.key||!c.nullable)fail(c.name+' 不可空白');if(g.nulls)return 'NULL';if(t==='文字'||t==='固定文字')return "''";fail('請設定空值')}
  if(c.bytes&&new TextEncoder().encode(v).length>c.bytes)fail(c.name+' 超出位元組上限');
  if(c.length&&[...v].length>c.length)fail(c.name+' 超長');
  if(t==='NUMBER'){if(!/^[+-]?\d+(\.\d+)?$/.test(v))fail(c.name+' 需為數字');return v}
- if(t==='DATE'||t==='TIMESTAMP'){let date=v.slice(0,10),d=new Date(date+'T00:00:00Z');if(!/^\d{4}-\d\d-\d\d$/.test(date)||isNaN(+d)||d.toISOString().slice(0,10)!==date||!/^(\d{4}-\d\d-\d\d)( [01]\d:[0-5]\d:[0-5]\d| 2[0-3]:[0-5]\d:[0-5]\d)?$/.test(v))fail(c.name+' 日期格式錯誤');return t==='TIMESTAMP'?'TIMESTAMP '+quote(v.length===10?v+' 00:00:00':v):v.length===10?'DATE '+quote(v):'TO_DATE('+quote(v)+", 'YYYY-MM-DD HH24:MI:SS')"}
  return quote(v)
 }
 function statement(r,seen,warn){
@@ -59,9 +135,18 @@ function statement(r,seen,warn){
     if(missing)fail(missing.name+' 缺少必要映射')
  }
  if(!target.split('.').every(ident)||target.split('.').length>2||!active.length||!active.every(c=>ident(c.name))||new Set(active.map(c=>c.name.toUpperCase())).size!==active.length)fail('表名或欄名錯誤');
- let value=c=>literal(c,r),names=active.map(c=>c.name).join(', '),vv=active.map(value).join(', '),where=keys.map(c=>c.name+' = '+value(c)).join(' AND ');
+ const literals=new Map(active.map(c=>[c,literal(c,r)]));
+ let value=c=>literals.get(c),names=active.map(c=>c.name).join(', '),vv=active.map(value).join(', '),where=keys.map(c=>c.name+' = '+value(c)).join(' AND ');
  if(keys.length){
-    const key=JSON.stringify(keys.map(c=>c.type==='NUMBER'?value(c).replace(/^\+/,'').replace(/^(-?)0+(?=\d)/,'$1').replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace(/^-0$/,'0'):value(c)));
+    const key=JSON.stringify(keys.map(c=>{
+        const sql=value(c);
+        if(c.type==='NUMBER')return sql.replace(/^\+/,'').replace(/^(-?)0+(?=\d)/,'$1').replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace(/^-0$/,'0');
+        if(temporal(c)){
+            const text=dateValue(c,r[c.idx]).text;
+            return text.length===10?text+' 00:00:00':text.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')
+        }
+        return sql
+    }));
     if(seen.has(key))fail('重複鍵值');seen.add(key)
  }
  if(g.op==='INSERT')return 'INSERT INTO '+target+' ('+names+')\nVALUES ('+vv+');';
@@ -80,6 +165,10 @@ function statement(r,seen,warn){
         const r=meta.rows[i],t=r[1]||'';
         c.dbType=t;c.def=Number(r[12])>0;c.key=!!r[13];c.pk=c.key;c.nullable=r[7]==='Y'&&!c.key;
         c.type=/^TIMESTAMP(?:\(\d+\))?$/.test(t)?'TIMESTAMP':t==='NUMBER'||t==='DATE'?t:/^(N?VARCHAR2|N?CHAR)$/.test(t)?'文字':'略過';
+        if(c.type==='TIMESTAMP'){
+            const scale=/\((\d+)\)/.exec(t)?.[1]??r[6];
+            c.precision=scale==null||scale===''?6:/^\d$/.test(scale)?Number(scale):-1
+        }
         c.length=c.type==='文字'?Number(r[3])||0:0;
         c.bytes=r[4]==='B'?Number(r[2])||0:0
     });
@@ -199,7 +288,7 @@ function statement(r,seen,warn){
     }
     const bar=box(search);
     if(g.method)bar.append(btn('按欄名配對',()=>{cols.forEach(c=>c.idx=g.head.indexOf(c.name));draw()}));
-    show('欄位設定 · 目標 ← 來源',el('p','日期 YYYY-MM-DD，可附 HH:MM:SS。未配對的選填及預設欄會略過。'),bar,list,
+    show('欄位設定 · 目標 ← 來源',el('p','日期 YYYY-MM-DD，可附 HH:MM:SS。TIMESTAMP 支援小數秒。含時區請先預覽日期轉換。未配對的選填及預設欄會略過。'),bar,list,
         box(check('空白轉 NULL',nulls,v=>nulls=v),gap(),btn('套用',()=>{checkpoint();g.cols=cols;g.nulls=nulls;close();redraw()},'go')));
     draw()
  }
@@ -260,11 +349,12 @@ function statement(r,seen,warn){
     for(const b of links.children)b.classList.toggle('active',b===links.children[ranges.indexOf(p)])
  }
  function generate(all){
-    g.validate=all;g.sql='';g.parts=[];const seen=new Set(),warn=new Set(),out=[],errors=[];let size=0;
+    g.validate=all;g.sql='';g.parts=[];const seen=new Set(),warn=new Set(),out=[],errors=[];let size=0,checked=0;
     feedback.replaceChildren();feedback.classList.remove('devError');preview([]);
     grid.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
     for(const [i,r] of g.values.entries()){
         if(!g.sel[i])continue;
+        checked++;
         try{
             if(r.some(x=>x.length>LIMIT.text))fail('超出欄位長度上限');
             const sql=statement(r,seen,warn);
@@ -279,8 +369,10 @@ function statement(r,seen,warn){
         }
         if(!all)break
     }
+    const scope=(all?'完整驗證':'首列預覽')+' '+checked+'/'+g.sel.filter(Boolean).length+' 列';
     if(errors.length){
-        feedback.append(...errors);feedback.classList.add('devError');stats(errors.length+' 項錯誤');return
+        feedback.append(el('strong',scope+' · 每列顯示首項錯誤 '),...errors);
+        feedback.classList.add('devError');stats(scope+' · '+errors.length+' 項錯誤');return
     }
     if(!out.length){
         feedback.textContent=g.values.length?'請勾選要產生的資料列':'貼上資料後即可預覽 SQL';stats('待選取');return
@@ -288,7 +380,7 @@ function statement(r,seen,warn){
     preview(out);
     if(all){g.sql=output.value;g.parts=out}
     feedback.textContent=g.notice=(all?'已產生 '+out.length+' 筆':'首列預覽')+' · 僅供審閱，未執行 '+[...warn].join(' · ');
-    stats(all?'驗證通過':'首列預覽')
+    stats(scope+' · 通過')
  }
  function invalidate(){
     revision++;dirty=true;g.validate=false;g.sql='';g.parts=[];g.notice='';preview([]);grid.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
@@ -378,7 +470,7 @@ function statement(r,seen,warn){
         line.cells[0].onclick=()=>locate(i);
         cols.forEach((j,k)=>{
             const a=field(r[j],t=>{r[j]=t;invalidate()},g.head[j]+' '+(i+1));
-            a.dataset.cell=i+'-'+j;
+            a.removeAttribute('placeholder');a.dataset.cell=i+'-'+j;
             a.onbeforeinput=()=>checkpoint();
             a.onpointerdown=e=>{
                 if(e.shiftKey&&anchor){e.preventDefault();mark(anchor,{i,j});return}
@@ -517,7 +609,9 @@ function statement(r,seen,warn){
         btn('＋ 列',()=>{if(g.values.length<500){checkpoint();g.page=Math.floor(g.values.length/pageSize);g.values.push(g.head.map(()=>''));g.sel.push(true);redraw();scroll.scrollTop=scroll.scrollHeight}}),
         btn('＋ 欄',()=>{const h=prompt('輸入欄名')?.toUpperCase();if(!h)return;if(!ident(h)||g.head.includes(h)||g.head.length>=100)return alert('請核對欄名和數量');checkpoint();g.head.push(h);resetColumns();g.values.forEach(r=>r.push(''));if(!g.meta)g.cols.push({...metadata([h])[0],idx:g.head.length-1});redraw()}),
         btn('選取範圍',selectRange),btn('清空',()=>{if(confirm('清空分頁資料？')){checkpoint();g.values=[];g.sel=[];redraw()}}),expand(1)),gridView());
-    mid.append(box(summary,gap(),pager,btn('復原',()=>restore(true)),btn('重做',()=>restore(false)),btn('填入',fill)));
+    const convert=btn('日期轉換',reviewDates);
+    convert.hidden=!g.cols.some(temporal);
+    mid.append(box(summary,gap(),pager,convert,btn('復原',()=>restore(true)),btn('重做',()=>restore(false)),btn('填入',fill)));
     feedback=el('div',g.notice,'devNotice');output=el('textarea');output.readOnly=true;output.id='devOutput';output.value=g.sql;
     const end=panel(box(el('b','03　輸出'),gap(),...['格式化','複製','下載','草稿'].map((s,i)=>btn(s,()=>act((i+3)%4))),expand(2)),feedback,links,output);
     output.onclick=()=>{
@@ -544,7 +638,7 @@ function statement(r,seen,warn){
     });
     doc.append(layoutBox);stage.replaceChildren(doc);
     resize();scroll.scrollLeft=g.left;scroll.scrollTop=g.top;
-    if(g.sql){preview(g.parts);stats('驗證通過')}
+    if(g.sql){preview(g.parts);stats('完整驗證 '+g.parts.length+'/'+g.parts.length+' 列 · 通過')}
     else if(g.validate||g.auto)generate(!!g.validate);
     else{preview([]);stats('待驗證')}
  }

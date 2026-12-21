@@ -464,4 +464,79 @@ with sync_playwright() as pw:
             k=>JSON.parse(localStorage[k]).every(x=>Number.isInteger(x)&&x>=140&&x<=560))""")
     assert not errors and not external,(errors,external)
     print('PASS v5 missing required mapping blocks output and replace is reversible')
+    # RC12 uses the same column metadata shape as the read-only Explorer.
+    before=page.evaluate('requests.length')
+    def temporal_table(types):
+        page.evaluate("""types=>document.dispatchEvent(new CustomEvent('odms-generate',{detail:{
+            name:'DEMO.TIME_TEST',rows:types.map((t,i)=>['FIELD_'+i,t,80,80,'B',null,
+                t==='TIMESTAMP'?'3':null,i<2?'N':'Y',i,'NO','NO','NO',null,i===0?'1':null])
+        }}))""",types)
+    temporal_table(['NUMBER','TIMESTAMP(6)','TIMESTAMP(9)','DATE','TIMESTAMP(0)','TIMESTAMP']+['VARCHAR2']*14)
+    def time_row(i,ts):
+        return '\t'.join([str(i),ts,'2026-12-11T07:32:16.123456789','2024-02-29','2026-12-01 00:00:00.000',
+                          '2026-12-21 01:02:03.123000','A']+['']*13)
+    sample='2026-12-11 07:32:16.716921000'
+    paste_rows('\n'.join(time_row(i,'2026-12-01 00:00:00.000000000' if i==1 else sample) for i in range(1,55)))
+    expect(page.locator('.devDoc')).to_contain_text('首列預覽 1/54')
+    assert page.locator('input[data-cell][placeholder]').count()==0
+    page.eval_on_selector('.sheetScroll','s=>s.scrollTo(950,180)')
+    page.wait_for_function("""()=>{const s=document.querySelector('.sheetScroll');
+        const th=s.querySelector('th.frozen'),td=s.querySelector('td.frozen');
+        const r=th.getBoundingClientRect(),b=s.getBoundingClientRect();
+        return s.scrollLeft>500&&s.scrollTop>50&&Math.abs(r.x-td.getBoundingClientRect().x)<1&&
+            Math.abs(r.y-b.y)<2&&document.elementFromPoint(r.x+18,r.y+20)?.closest('th')===th}""",timeout=4000)
+    dev_click('產生 SQL')
+    sql=page.input_value('#devOutput')
+    assert sql.count('INSERT INTO')==54
+    for fragment in ["TIMESTAMP '2026-12-11 07:32:16.716921'","TIMESTAMP '2026-12-01 00:00:00.000000'",
+                     "TIMESTAMP '2026-12-11 07:32:16.123456789'","DATE '2024-02-29'",
+                     "TIMESTAMP '2026-12-01 00:00:00'","TIMESTAMP '2026-12-21 01:02:03.123'"]:
+        assert fragment in sql,fragment
+    expect(page.locator('.devDoc')).to_contain_text('完整驗證 54/54')
+    print('PASS RC12 54 rows, pinned axes, blank cells, DATE, TIMESTAMP 0/3/6/9 and ISO')
+    paste_rows('\n'.join(time_row(n,'2026-01-01T12:30:45.'+'123456789'[:n]) for n in range(1,10)))
+    dev_click('產生 SQL')
+    expect(page.locator('.devNotice')).to_contain_text('完整驗證 9/9')
+    assert page.locator('.devNotice button').count()==3
+    assert not page.input_value('#devOutput')
+    dev_click('日期轉換')
+    expect(page.locator('.devModal').get_by_text('套用轉換',exact=True)).to_be_disabled()
+    page.keyboard.press('Escape')
+    for value in ['', '2026-02-29','0000-01-01','2026-01-01 24:00:00','2026-01-01T12:00:00+15:00',
+                  '2026-12-01 00:00:00.123456001','2026-01-01 00:00:00.0000000000','<b>bad</b>']:
+        page.fill('[data-cell="0-1"]',value)
+        expect(page.locator('.devNotice')).to_contain_text('YYYY-MM-DD')
+        assert value in page.locator('.devNotice').text_content() and not page.locator('.devNotice b').count()
+        assert not page.input_value('#devOutput')
+    print('PASS RC12 invalid input, required fields, excess precision, escaped diagnostics and blocked batch')
+    paste_rows('1\t2026-01-01T01:30:00.123000000+08:00\t\t \t\t\tTest\n2\t2026-01-01T00:00:00Z\t\t\t\t\tTest')
+    assert not page.input_value('#devOutput')
+    dev_click('日期轉換')
+    modal=page.locator('.devModal')
+    expect(modal).to_contain_text('2025-12-31 17:30:00.123000')
+    apply=modal.get_by_text('套用轉換',exact=True)
+    expect(apply).to_be_disabled()
+    modal.locator('input[type=checkbox]').check()
+    apply.click()
+    dev_click('產生 SQL')
+    assert "TIMESTAMP '2025-12-31 17:30:00.123000', NULL, NULL, NULL, NULL" in page.input_value('#devOutput')
+    dev_click('復原')
+    assert page.input_value('[data-cell="0-1"]').endswith('+08:00')
+    dev_click('重做')
+    assert page.input_value('[data-cell="1-1"]')=='2026-01-01 00:00:00'
+    temporal_table(['TIMESTAMP(6)','DATE','NUMBER','VARCHAR2'])
+    paste_rows("2026-01-01T00:00:00.10\t2026-01-01 01:02:03\t-1.50\tO'Brien\n2026-01-01 00:00:00.100000\t2026-01-01\t1\tTest")
+    dev_click('產生 SQL')
+    expect(page.locator('.devNotice')).to_contain_text('重複鍵值')
+    page.fill('[data-cell="1-0"]','2026-01-01 00:00:00.2')
+    dev_click('產生 SQL')
+    assert "TO_DATE('2026-01-01 01:02:03', 'YYYY-MM-DD HH24:MI:SS'), -1.50, 'O''Brien'" in page.input_value('#devOutput')
+    page.fill('[data-cell="0-1"]','2026-01-01 00:00:00.1')
+    assert not page.input_value('#devOutput')
+    page.fill('[data-cell="0-1"]','2026-01-01')
+    page.fill('[data-cell="0-2"]','1,234')
+    expect(page.locator('.devNotice')).to_contain_text('需為數字')
+    assert before==page.evaluate('requests.length')
+    assert not errors and not external,(errors,external)
+    print('PASS RC12 UTC consent, undo/redo, nullable dates, canonical keys, DATE seconds, NUMBER and VARCHAR2')
     b.close()

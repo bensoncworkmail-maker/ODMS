@@ -72,3 +72,7 @@ leaves the session intact and confirmed close still cancels outstanding requests
 ## RC11 SQL Generator v5
 
 Run the [seven SQL Generator scenarios](RELEASE_GATE_v3.1.0-rc.11.md) after the RC10 walkthroughs. Record the About version, build revision, WebView2 runtime and display scale with the outcome. Do not execute generated SQL.
+
+## RC12 date and grid regression
+
+Run the [D101–D112 checks](RELEASE_GATE_v3.1.0-rc.12.md). Record display scaling, WebView2 version and the build revision. Confirm ISO offset handling, pinned columns and 54-row validation scope with synthetic values only.

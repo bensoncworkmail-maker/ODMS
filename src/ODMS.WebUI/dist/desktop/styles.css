@@ -361,7 +361,7 @@ body:not(.work) #ui .nextFixed{display:none}
 #ui .devGrid .emptyPaste{flex:1;margin:6px;min-height:26px;color:#466373;background:#f6fafb;border:1px dashed #aac4cb}
 #ui .devGrid table{min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0}
 #ui .devGrid :is(th,td){position:relative;padding:0;white-space:nowrap;border:0;border-right:1px solid #dae4e9;border-bottom:1px solid #dae4e9;background:white}
-#ui .devGrid thead{position:sticky;top:0;z-index:3}
+#ui .devGrid thead{position:static}
 #ui .devGrid th{height:58px;background:#edf4f7;text-align:left}
 #ui .devGrid th button{display:block;padding:5px 12px;width:100%;height:56px;min-width:0;border:0;background:none;text-align:left;white-space:nowrap;font-size:14px;line-height:21px}
 .devGrid th :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -392,3 +392,13 @@ body:not(.work) #ui .nextFixed{display:none}
 .devDoc .devPane .devLine{scrollbar-width:thin}
 .devDoc #devOutput{white-space:pre;overflow:auto}
 .devDoc .devPane:has(#devOutput){overflow:auto}
+/* Each header owns both sticky axes, including the pinned corner. */
+#ui .devGrid thead tr th{position:sticky;top:0;z-index:3}
+#ui .devGrid thead tr th.frozen{z-index:4}
+#ui .devGrid thead tr th:first-child{z-index:5}
+.devGrid .sheetScroll{isolation:isolate}
+.devModal .dateReview{max-height:50vh;overflow:auto}
+.devModal .dateReview>.devLine{position:static;border-bottom:1px solid var(--line)}
+.devModal .dateReview button{display:block;margin:5px;text-align:left}
+.devModal .dateReview code{white-space:pre}
+.devModal .dateReview+div{flex-wrap:wrap}
