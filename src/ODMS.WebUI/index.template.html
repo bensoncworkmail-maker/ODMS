@@ -7,7 +7,7 @@
 <!-- ODMS_STYLES -->
 </head>
 <body class="__ODMS_BODY_CLASS__">
-<header><div><h1>Oracle Data Maintenance Studio</h1><p>__ODMS_EDITION_LABEL__</p></div><div class="privacy" id="dbBadge"><span class="dot"></span><span id="dbBadgeText">離線模式 · 不連線資料庫</span></div></header>
+<header><div><h1>Oracle Data Maintenance Studio</h1><p>__ODMS_EDITION_LABEL__ · <button type="button" id="aboutOpen">v__VERSION__ · 版本資訊</button></p></div><div class="privacy" id="dbBadge"><span class="dot"></span><span id="dbBadgeText">離線模式 · 不連線資料庫</span></div></header>
 <div class="toolbar"><div class="toolbar-inner"><nav aria-label="快速導覽"><a href="#data">01 資料</a><a href="#procedure">02 映射</a><a href="#policy">03 執行策略</a><a href="#verify">核對</a><a href="#output">04 SQL</a></nav><span class="spacer"></span><button id="dbOpen" class="small">資料庫連線</button><span id="topStatus" class="status" role="status" aria-live="polite">尚未匯入資料</span><button id="validateBtn">檢查資料</button><button id="genBtn" class="primary">檢視並產生 SQL</button><button id="copyTop" disabled>複製 SQL</button><button id="downloadTop" disabled>下載 .sql</button></div></div>
 <!-- ODMS_SIDEBAR -->
 <main>
@@ -62,6 +62,27 @@
 <dialog id="checkDialog" class="modal"><div class="panel-head"><div><h2>Pre-check / Post-check SQL</h2><p class="hint">只產生結構化 SELECT；不接受任意 SQL 或運算式。</p></div><button id="checkClose">關閉</button></div><div class="notice">請使用已審核的 Table / View 及唯一鍵。Pre-check 在執行前查詢；Post-check 在執行後查詢。未提交交易須在同一 Session 檢查。查詢結果不等同於授權或自動批准。</div><div class="review-grid smallspace"><div class="field full"><label for="checkTable">目標 Schema.Table / View</label><input id="checkTable" placeholder="HR_SCHEMA.F_LEAVE"></div><div class="field"><label for="checkKey">DB 唯一鍵欄位</label><input id="checkKey" placeholder="LEAVE_ID"></div><div class="field"><label for="checkSource">來源鍵欄位</label><select id="checkSource"></select></div><div class="field"><label for="checkType">鍵型別</label><select id="checkType"><option>VARCHAR2</option><option>NUMBER</option></select></div><div class="field"><label for="checkCols">其他查詢欄位（逗號分隔）</label><input id="checkCols" placeholder="STAFF_ID, STATUS"></div></div><label class="check smallspace"><input type="checkbox" id="checkAck">已核對目標環境、物件及讀取權限；只查必要欄位</label><div class="actions smallspace"><button id="checkBuild" class="primary">產生查詢</button><button id="checkCopy" disabled>複製</button><button id="checkDownload" disabled>下載 SQL</button></div><div id="checkStatus" class="notice" hidden></div><textarea id="checkSql" rows="8" class="mono smallspace" readonly aria-label="核對 SQL"></textarea><p class="hint">前後使用相同查詢；將兩次查詢結果分別匯出為含標題 CSV，再使用比對工具。</p></dialog>
 <dialog id="compareDialog" class="modal"><div class="panel-head"><div><h2>比對修改前後 CSV</h2><p class="hint">以指定唯一鍵比對；保留前置零，逐字比較。</p></div><button id="compareClose">關閉</button></div><div class="review-grid"><div class="field"><label for="beforeText">Pre-check CSV / TSV</label><input id="beforeFile" type="file" accept=".csv,.tsv,.txt"><textarea id="beforeText" rows="5" placeholder="LEAVE_ID,STATUS" spellcheck="false"></textarea></div><div class="field"><label for="afterText">Post-check CSV / TSV</label><input id="afterFile" type="file" accept=".csv,.tsv,.txt"><textarea id="afterText" rows="5" placeholder="LEAVE_ID,STATUS" spellcheck="false"></textarea></div><div class="field"><label for="compareKey">唯一鍵標題</label><input id="compareKey" placeholder="LEAVE_ID"></div></div><div class="actions smallspace"><button id="compareRun" class="primary">比對資料</button><button id="compareClear">清除內容</button></div><div id="compareStatus" class="notice" hidden></div><div id="compareResult" class="tablewrap smallspace" style="max-height:360px"></div><p class="hint">只支援相同欄位集合及單一唯一鍵；重複鍵、缺少鍵、錯誤欄數會停止。差異不代表已提交或符合業務規則。</p></dialog>
 <dialog id="logDialog" class="modal"><div class="panel-head"><div><h2>匯入執行日誌</h2><p class="hint">貼上此工作階段所產生批次的 DBMS_OUTPUT / Script Output。</p></div><button id="logClose">關閉</button></div><div class="notice">日誌是人工提供的證據，不能證明交易真正提交、回滾或沒有副作用。禁止自動重試；變更映射後須重新產生批次。</div><div class="field smallspace"><label for="logText">執行日誌</label><input id="logFile" type="file" accept=".txt,.log,.out"><textarea id="logText" rows="7" spellcheck="false"></textarea></div><div class="actions smallspace"><button id="logRun" class="primary">核對批次</button><button id="logClear">清除</button></div><div id="logStatus" class="notice" hidden></div><div id="logResult" class="tablewrap smallspace" style="max-height:340px"></div></dialog>
+<dialog id="aboutDialog" aria-labelledby="aboutTitle" data-version="__VERSION__" data-revision="__BUILD__">
+  <div class="version-head"><h2 id="aboutTitle">關於 ODMS</h2><button type="button" id="aboutClose">關閉</button></div>
+  <div class="version-body">
+    <strong>Oracle Data Maintenance Studio</strong>
+    <p id="versionSummary"></p>
+    <p id="versionWarning" role="alert" hidden></p>
+    <p>未簽署候選版，尚待原生 Windows 及 Oracle 整合驗收。</p>
+    <div class="version-actions">
+      <button type="button" id="historyToggle" aria-controls="releaseHistory" aria-expanded="false">查看更新歷史</button>
+      <button type="button" id="versionCopy">複製版本資訊</button>
+      <span id="versionResult" role="status"></span>
+    </div>
+    <textarea id="versionFallback" readonly hidden aria-label="手動複製版本資訊"></textarea>
+    <div id="releaseHistory" hidden>
+      <label for="releaseQuery">搜尋版本或更新內容</label>
+      <input id="releaseQuery" type="search" placeholder="例如 rc.6、Profile、NU1903">
+      <div id="historyCount" role="status"></div>
+      __HISTORY__
+    </div>
+  </div>
+</dialog>
 <!-- ODMS_SCRIPTS -->
 
 </body>

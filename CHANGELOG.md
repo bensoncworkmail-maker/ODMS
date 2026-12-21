@@ -1,11 +1,15 @@
 # Change history
 
-## Unreleased
+## 3.1.0-rc.7 — 版本識別與更新歷史 (2026-12-21)
+
+- 新增三版共用的版本資訊、搜尋與展開更新歷史、複製版本資訊。
+- Desktop 與 Connector 顯示組件 Git 修訂碼。獨立離線版顯示內容識別碼。
+- 保留唯讀及離線限制。候選版尚待原生 Windows 及 Oracle 驗收。
 
 - Phase 1.1: require Microsoft.Bcl.Cryptography 10.0.16 in Infrastructure to resolve transitive NU1903 (GHSA-jhxf-6qff-p2jg). Keep warnings-as-errors and full NuGet audit.
 - Phase 1 (OD-01, OD-06): untrack local profile and IDE state. Back up existing copies before pulling (see README). Exclude local settings from Connector output and reject them in portable verification.
 - OD-02, OD-03: document clean setup and migration, pin checkout line endings and verify tracked source integrity in CI.
-- OD-04, OD-05: report all stale assets even under Python optimization and derive Connector messages from assembly metadata. Product version remains 3.1.0-rc.6.
+- OD-04, OD-05: report all stale assets even under Python optimization and derive Connector messages from assembly metadata. Originally tested on 3.1.0-rc.6.
 
 ## 3.1.0-rc.6 — Connection & Developer Workflow (2026-12-07)
 - Native add-only import of administrator-approved enabled read profiles, with merged policy validation and backup; no draft auto-activation or policy editing.

@@ -84,7 +84,18 @@ public partial class MainWindow : Window {
     void OpenOfflineStudio(object sender,RoutedEventArgs e)=>OpenBundledTool("ODMS_Offline.html");
     void OpenProfileGenerator(object sender,RoutedEventArgs e)=>OpenBundledTool("Oracle_Connection_Profile_Generator_v2.0.1.html");
     void OpenJournalViewer(object sender,RoutedEventArgs e)=>OpenBundledTool("Oracle_Execution_Journal_Viewer_v2.2.1.html");
-    void ShowAbout(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Oracle Data Maintenance Studio\nv3.1.0-rc.6 · Release Candidate\n唯讀 / Offline；Direct Execution 與 Commit 禁用。\n尚未取得正式發布簽章及 Oracle 整合驗收。","ODMS");
+    void ShowAbout(object sender,RoutedEventArgs e){
+        if (!closing && Browser.CoreWebView2 is { } core && Trusted(Browser.Source?.AbsoluteUri)
+            && StartupMessage.Visibility == Visibility.Collapsed) {
+            try { SendIdentity(core, true); return; }
+            catch (InvalidOperationException) { /* Renderer unavailable: native fallback. */ }
+        }
+        MessageBox.Show(this,$"Oracle Data Maintenance Studio\nv{BuildIdentity.Version} · Build {BuildIdentity.Revision} · Desktop RC\n唯讀 / Offline；Direct Execution 與 Commit 禁用。\n尚未取得正式發布簽章及 Oracle 整合驗收。","ODMS");
+    }
+    static void SendIdentity(CoreWebView2 core, bool showAbout) =>
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new {
+            buildRevision=BuildIdentity.Revision, hostVersion=BuildIdentity.Version, showAbout
+        }));
     static bool Trusted(string? uri)=>Uri.TryCreate(uri,UriKind.Absolute,out var u)&&u.GetLeftPart(UriPartial.Path)==Entry&&u.Query.Length==0&&u.UserInfo.Length==0;
     async void Initialize(object sender,RoutedEventArgs e){
         try{
@@ -114,7 +125,14 @@ public partial class MainWindow : Window {
             core.DownloadStarting+=SaveDownload;
             core.WebMessageReceived+=Receive;
             core.ProcessFailed+=(_,_)=>{operation?.Cancel();ClearSession();HostStatus.Text="WebView2 發生錯誤；請關閉後重新啟動。";};
-            core.NavigationCompleted+=(_,a)=>{if(a.IsSuccess){StartupMessage.Visibility=Visibility.Collapsed;HostStatus.Text="v3.1.0-rc.6 · Native Bridge · 唯讀 / Direct Execution 禁用";}else{StartupMessage.Text="無法載入本機工作區。";}};
+            core.NavigationCompleted+=(_,a)=>{
+                if(closing)return;
+                if(!a.IsSuccess || !Trusted(core.Source)){StartupMessage.Text="無法載入本機工作區。";return;}
+                StartupMessage.Visibility=Visibility.Collapsed;
+                HostStatus.Text=$"v{BuildIdentity.Version} · Build {BuildIdentity.Revision} · 唯讀 / Direct Execution 禁用";
+                try { SendIdentity(core,false); }
+                catch(InvalidOperationException) { HostStatus.Text="WebView2 已停止，請重新啟動。"; }
+            };
             core.Navigate(Entry);
         }catch{StartupMessage.Text="無法啟動 Desktop。請確認 WebView2 Evergreen Runtime、WebUI 資源及本機目錄權限。可先使用 ODMS_Offline.html。";HostStatus.Text="DESKTOP_STARTUP_FAILED";}
         finally{initializing=false;if(closing&&operation is null)FinishClose();}

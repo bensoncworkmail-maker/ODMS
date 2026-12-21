@@ -7,7 +7,22 @@ with sync_playwright() as w:
  def ev(js): return page.evaluate(js)
  def ck(name, js):
   assert ev(js),name; print('PASS',name)
- page.click('#sampleBtn'); ck('existing sample',"validate().errorCount===0");page.click('#genBtn');page.check('#reviewMapping');page.check('#reviewTransaction');page.click('#approveGenerate');ck('generate rollback',"S.generated.includes('ROLLBACK TO obps_batch_start')&&S.lastRun.rows.length===3");
+ page.click('#aboutOpen')
+ ck('offline content ID', r"/內容 ID [a-f0-9]{12}/.test(document.getElementById('versionSummary').textContent)")
+ page.click('#historyToggle')
+ page.fill('#releaseQuery','nu1903')
+ assert page.locator('#releaseHistory details:visible').count()==1
+ page.fill('#releaseQuery','absent012345')
+ assert page.locator('#releaseHistory details:visible').count()==0
+ page.fill('#releaseQuery','rc.6')
+ page.locator('#releaseHistory details:visible summary').first.click()
+ assert not page.locator('#releaseHistory details:visible').first.evaluate('el=>el.open')
+ page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined})")
+ page.click('#versionCopy')
+ assert page.input_value('#versionFallback')==page.text_content('#versionSummary')
+ page.evaluate("delete navigator.clipboard")
+ page.click('#aboutClose')
+ page.click('#sampleBtn'); ck('existing sample' ,"validate().errorCount===0");page.click('#genBtn');page.check('#reviewMapping');page.check('#reviewTransaction');page.click('#approveGenerate');ck('generate rollback',"S.generated.includes('ROLLBACK TO obps_batch_start')&&S.lastRun.rows.length===3");
  ck('function parser',"(()=>{const r=parseDeclaration('FUNCTION HR.PKG.F(P_ID IN NUMBER) RETURN SYS_REFCURSOR;');return r.name==='HR.PKG.F'&&r.list.length===2&&r.list[1].returnValue&&r.list[1].type==='SYS_REFCURSOR'})()")
  ck('zero arg function',"parseDeclaration('FUNCTION F RETURN NUMBER;').list.length===1")
  ck('anchor parser',"(()=>{const p=parseDeclaration('PROCEDURE P(P_ID F_STAFF.STAFF_ID%TYPE);').list[0];return p.anchor==='F_STAFF.STAFF_ID%TYPE'&&p.type==='UNRESOLVED'})()")

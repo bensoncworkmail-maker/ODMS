@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 import json, os, subprocess
 from copy import deepcopy
 root=Path(__file__).resolve().parents[1]
-version=ET.parse(root/'Connector/OracleDataMaintenance.Connector.csproj').findtext('.//Version')
+version=ET.parse(root/'Version.props').findtext('.//Version')
 dll=root/'Connector/bin/Debug/net10.0/OracleDataMaintenance.Connector.dll'
 if not dll.is_file(): raise SystemExit('Build Connector (Debug) first.')
 profile={'enabled':True,'id':'MHR_DEV','label':'DEV test only','environment':'DEV','host':'db.example.invalid','port':9999,'service':'INTDEV','serverCertificateDn':'','user':'ODMS_READ','passwordEnv':'ODMS_MHR_DEV_PASSWORD','expectedDbUniqueName':'RDSCDB_A','expectedContainer':'INTDEV','expectedService':'intdev','owners':['MOBADM'],'proceduresView':'SYS.ALL_PROCEDURES','argumentsView':'SYS.ALL_ARGUMENTS','views':[],'transport':'TCP_NNE','connectNameType':'SERVICE_NAME','metadataScope':'ExplicitAllowlist'}

@@ -62,7 +62,7 @@ class Baseline(unittest.TestCase):
         self.command('git', 'check-ignore', 'execution-profile.example.json', ok=False)
 
     def test_editions(self):
-        for name in ['tools/build-webui.py', 'ODMS_Offline.html', 'Connector/wwwroot/index.html']:
+        for name in ['Version.props', 'CHANGELOG.md', 'tools/build-webui.py', 'ODMS_Offline.html', 'Connector/wwwroot/index.html']:
             target = self.root/name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT/name, target)
