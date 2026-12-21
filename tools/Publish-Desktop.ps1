@@ -5,7 +5,8 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    $version='3.1.0-rc.6'
+    $version=([xml](Get-Content -LiteralPath (Join-Path $root 'Version.props') -Raw)).Project.PropertyGroup.Version
+    if ($version -cnotmatch '^\d+\.\d+\.\d+-rc\.\d+$') { throw 'Invalid RC version.' }
     $name="ODMS_Desktop_${version}_win-x64"
     $artifacts=Join-Path $root 'artifacts'
     $out=Join-Path $artifacts $name
@@ -39,7 +40,8 @@ try {
         if ((Get-FileHash -LiteralPath (Join-Path $root $nameOfTool)).Hash -ne (Get-FileHash -LiteralPath (Join-Path (Join-Path $base 'OfflineTools') $nameOfTool)).Hash) { throw "Offline asset mismatch: $nameOfTool" }
     }
     Copy-Item -LiteralPath (Join-Path $root 'tools/Verify-Portable.ps1') -Destination $base
-    Copy-Item -LiteralPath (Join-Path $root 'docs/PORTABLE_README.txt') -Destination $base
+    $readme=[IO.File]::ReadAllText((Join-Path $root 'docs/PORTABLE_README.txt'))
+    [IO.File]::WriteAllText((Join-Path $base 'PORTABLE_README.txt'),$readme.Replace('__ODMS_VERSION__',$version))
     $lines=@(Get-ChildItem -LiteralPath $base -Recurse -Force -File | Sort-Object FullName | ForEach-Object {
         $relative=$_.FullName.Substring($base.Length+1).Replace('\','/')
         "$( (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $relative"

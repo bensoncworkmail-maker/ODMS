@@ -17,6 +17,10 @@ with sync_playwright() as pw:
  prefix="<script>window.mockResponses="+json.dumps(responses)+";window.mockRequests=[];window.mockFault=false;window.fetch=async(path,opts)=>{const key=path.split('/').pop();mockRequests.push([path,JSON.parse(opts.body)]);const d=structuredClone(mockResponses[key]);if(key==='read'&&mockFault)d.identity.dbUniqueName='WRONG';return {ok:true,json:async()=>d};};</script>"
  mock=html.replace("if(ODMS_EDITION==='legacy'&&location.origin===origin){const m=/^#odms=([A-F0-9]{64})$/.exec(location.hash);if(m){token=m[1];history.replaceState(null,'',location.pathname);}}", "token='"+token+"';").replace('<script>',prefix+'<script>',1)
  page.set_content(mock)
+ page.click('#aboutOpen')
+ expect(page.locator('#versionSummary')).to_contain_text('Legacy Connector')
+ assert token not in page.inner_text('#versionSummary')
+ page.click('#aboutClose')
  page.click('#sampleBtn');page.click('#dbOpen');expect(page.locator('#dbProfile option')).to_have_count(2);assert not page.locator('#dbOnline').is_hidden();assert page.locator('#dbTest').is_disabled();print('PASS mock profile not auto-connected')
  page.select_option('#dbProfile','HR_DEV');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('HRDEV');expect(page.locator('#dbBadgeText')).to_contain_text('唯讀');print('PASS verified identity display');expect(page.locator('#dbIdentity')).to_contain_text('AES256');expect(page.locator('#dbOwner option')).to_have_count(2);print('PASS dynamic owners and NNE identity')
  page.click('#dbObjectFind');expect(page.locator('#dbObjects')).to_contain_text('F_STAFF');page.get_by_role('button',name='F_STAFF',exact=True).click();expect(page.locator('#dbColumns')).to_contain_text('STAFF_ID');assert page.evaluate('mockRequests.at(-1)[1]')=={'profileId':'HR_DEV','owner':'HR_SCHEMA','objectName':'F_STAFF','objectType':'TABLE'};print('PASS object explorer and column metadata');page.select_option('#dbOwner','MOBADM');assert page.locator('#dbObjects').inner_text()=='' and page.locator('#dbColumns').inner_text()=='';page.select_option('#dbOwner','HR_SCHEMA');print('PASS owner change clears object metadata')

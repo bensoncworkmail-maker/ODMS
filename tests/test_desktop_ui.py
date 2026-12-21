@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parents[1]/'src/ODMS.WebUI/dist/desktop'
 profile={'id':'DEV_READ','label':'DEV read only','environment':'DEV','owners':['HR_SCHEMA'],'transport':'TCPS','metadataScope':'ExplicitAllowlist','views':[],'bookmarkScope':'A'*64}
 identity={'dbUniqueName':'DEV','container':'PDB','service':'svc','sessionUser':'ODMS_READ','protocol':'tcps','encryption':None,'integrity':None}
 responses={'profiles':[profile],'test':{'identity':identity,'environment':'DEV','mode':'READ_ONLY','owners':['HR_SCHEMA'],'ownersTruncated':False},'catalog':{'identity':identity,'owner':'HR_SCHEMA','offset':0,'rows':[['F_STAFF','TABLE','VALID','123',None,'2026-01-01','2026-01-02']],'hasMore':False,'limitReached':False},'structure':{'identity':identity,'owner':'HR_SCHEMA','item':['F_STAFF','TABLE','VALID','123',None,'2026-01-01','2026-01-02'],'sections':['columns','constraints','indexes','triggers','properties','dependencies','dependents'],'section':'columns','offset':0,'headers':['Column','Type'],'rows':[['STAFF_ID','VARCHAR2']],'hasMore':False,'limitReached':False}}
-mock='''(()=>{const handlers=[];window.requests=[];window.hold=false;window.chrome??={};window.chrome.webview={addEventListener:(n,fn)=>handlers.push(fn),emitExpiry:()=>handlers.forEach(fn=>fn({data:{sessionState:'disconnected'}})),postMessage:m=>{requests.push(m);if(['cancel','disconnect'].includes(m.command)||window.hold)return;if(window.nextError){const error=window.nextError;window.nextError=null;for(const fn of handlers)queueMicrotask(()=>fn({data:{id:m.id,status:429,data:{error}}}));return;}const data=window.aiFixture?window.aiFixture(m):structuredClone(window.responses[m.command]);for(const fn of handlers){fn({data:{id:'wrong-id',status:200,data:[]}});queueMicrotask(()=>fn({data:{id:m.id,status:200,data}}));}}};window.responses=RESPONSES;})();'''.replace('RESPONSES',json.dumps(responses))
+mock='''(()=>{const handlers=[];window.requests=[];window.hold=false;window.chrome??={};window.chrome.webview={addEventListener:(n,fn)=>handlers.push(fn),emitVersion:data=>handlers.forEach(fn=>fn({data})),emitExpiry:()=>handlers.forEach(fn=>fn({data:{sessionState:'disconnected'}})),postMessage:m=>{requests.push(m);if(['cancel','disconnect'].includes(m.command)||window.hold)return;if(window.nextError){const error=window.nextError;window.nextError=null;for(const fn of handlers)queueMicrotask(()=>fn({data:{id:m.id,status:429,data:{error}}}));return;}const data=window.aiFixture?window.aiFixture(m):structuredClone(window.responses[m.command]);for(const fn of handlers){fn({data:{id:'wrong-id',status:200,data:[]}});queueMicrotask(()=>fn({data:{id:m.id,status:200,data}}));}}};window.responses=RESPONSES;})();'''.replace('RESPONSES',json.dumps(responses))
 with sync_playwright() as pw:
     opts={'args':['--no-sandbox']}; chromium=os.environ.get('ODMS_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None)
     if chromium:opts['executable_path']=chromium
@@ -33,6 +33,18 @@ with sync_playwright() as pw:
         print('NOTE mock inline harness; production origin/CSP and external asset loading NOT RUN')
     else:
         page.goto('https://odms.local/index.html')
+    page.click('#railHistory')
+    expect(page.locator('#releaseHistory')).to_be_visible()
+    page.click('#aboutClose')
+    page.evaluate("""()=>window.chrome.webview.emitVersion({buildRevision:'abc123456def',
+        hostVersion:document.getElementById('aboutDialog').dataset.version,showAbout:true})""")
+    expect(page.locator('#versionSummary')).to_contain_text('Build abc123456def')
+    expect(page.locator('#versionWarning')).to_be_hidden()
+    page.evaluate("()=>window.chrome.webview.emitVersion({buildRevision:'unknown',hostVersion:'old'})")
+    expect(page.locator('#versionWarning')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#aboutDialog')).to_be_hidden()
+    print('PASS Desktop version, host revision, mismatch and history')
     expect(page.locator('#desktopConnections')).to_be_visible();expect(page.locator('#data')).to_be_visible();expect(page.locator('#procedure')).to_be_hidden();
     page.click('#desktopNext');expect(page.locator('#procedure')).to_be_visible();expect(page.locator('#data')).to_be_hidden();page.click('#desktopPolicyNext');expect(page.locator('#policy')).to_be_visible();page.click('[data-page=data]');
     page.click('#desktopRailToggle');assert page.locator('body').evaluate("b=>b.classList.contains('rail-collapsed')");page.click('#desktopRailToggle');

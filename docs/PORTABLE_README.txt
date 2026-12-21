@@ -1,4 +1,4 @@
-Oracle Data Maintenance Studio 3.1.0-rc.6 (unsigned release candidate)
+Oracle Data Maintenance Studio __ODMS_VERSION__ (unsigned release candidate)
 Windows x64 / read-only and offline. Direct Execution and Commit are disabled.
 
 Extract the entire folder. Do not run the EXE inside the ZIP.

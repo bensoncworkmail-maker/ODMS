@@ -15,7 +15,7 @@
       </MenuItem>
       <MenuItem Header="說明"><MenuItem Header="關於 ODMS" Click="ShowAbout"/></MenuItem>
     </Menu>
-    <Border DockPanel.Dock="Bottom" Background="#F4F6F8" BorderBrush="#D5DCE4" BorderThickness="0,1,0,0" Padding="12,6"><TextBlock x:Name="HostStatus" Foreground="#435365" Text="正在初始化 Desktop · 唯讀開發版" TextWrapping="Wrap"/></Border>
+    <Border DockPanel.Dock="Bottom" Background="#F4F6F8" BorderBrush="#D5DCE4" BorderThickness="0,1,0,0" Padding="12,6"><TextBlock x:Name="HostStatus" Foreground="#435365" Text="正在初始化 Desktop · 唯讀候選版" TextWrapping="Wrap"/></Border>
     <Grid><wv:WebView2 x:Name="Browser"/><TextBlock x:Name="StartupMessage" Text="正在載入本機工作區…" FontSize="18" TextWrapping="Wrap" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid>
   </DockPanel>
 </Window>

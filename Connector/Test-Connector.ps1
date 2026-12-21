@@ -42,7 +42,7 @@ try {
     if (-not ($line.Result -cmatch '^Open locally \(private launch link\): http://127\.0\.0\.1:18765/#odms=([A-F0-9]{64})$')) { throw 'Isolated connector did not become ready. Stop the old Connector / check port 18765; no external process was stopped.' }
     $token = $Matches[1]
     $versionLine = $proc.StandardOutput.ReadLineAsync()
-    $project = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'OracleDataMaintenance.Connector.csproj'))
+    $project = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../Version.props'))
     $version = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
     if (-not $versionLine.Wait(5000) -or -not $versionLine.Result.StartsWith("ODMS v$version |")) { throw 'Unexpected startup version.' }
     $stdout = $proc.StandardOutput.ReadToEndAsync()
@@ -64,7 +64,10 @@ try {
             return $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         } finally { if ($response) { $response.Dispose() }; $req.Dispose() }
     }
-    $data = Invoke-Smoke 'authorized profiles' '/api/profiles' 200 | ConvertFrom-Json
+    $page = Invoke-Smoke 'versioned UI' '/' 200 -Method 'GET' -RequestToken ''
+    if (-not $page.Contains('data-version="'+$version+'"') -or $page.Contains('__ODMS_HOST_REVISION__')) { throw 'Versioned UI mismatch.' }
+    if ($env:GITHUB_SHA -and -not $page.Contains('data-revision="'+$env:GITHUB_SHA.Substring(0,12)+'"')) { throw 'Unexpected CI revision.' }
+    $data = Invoke-Smoke 'authorized profiles'  '/api/profiles' 200 | ConvertFrom-Json
     if (@($data).Count -ne 1 -or $data.id -cne 'DEV_TEST' -or @($data.pilotRoutines).Count -ne 0) { throw 'Unexpected fixture profiles or direct execution exposure.' }
     $null = Invoke-Smoke 'missing token' '/api/profiles' 403 -RequestToken ''
     $null = Invoke-Smoke 'wrong token' '/api/profiles' 403 -RequestToken ('0' * 64)
