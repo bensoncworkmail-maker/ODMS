@@ -73,7 +73,7 @@ async function generateFor(t){
     const rows=d.rows.filter(r=>r[9]!=='YES'&&r[10]!=='YES'&&r[11]!=='YES');
     if(d.hasMore||d.limitReached||!rows.length||rows.some(r=>r.length<14||!/^[A-Z][A-Z0-9_$#]{0,127}$/.test(r[0]))||!/^[A-Z][A-Z0-9_$#]{0,127}$/.test(t.name)||d.rows.some(r=>r[13]&&!rows.includes(r)))
         return popup('不能自動映射',el('p','欄位中繼資料不完整、超過 100 欄或含不可編輯主鍵。請改用手動 SQL Builder。'));
-    exit();document.dispatchEvent(new CustomEvent('odms-generate',{detail:{name:t.owner+'.'+t.name,rows}}))
+    exit();document.dispatchEvent(new CustomEvent('odms-generate',{detail:{scope:ctx.scope?.(),name:t.owner+'.'+t.name,rows}}))
 }
 function ai(t,range){
     if(ctx.busy())return note('請等候查詢完成');

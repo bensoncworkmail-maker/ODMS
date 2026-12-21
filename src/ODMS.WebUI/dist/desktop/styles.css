@@ -316,13 +316,6 @@ body.editing #stage{height:calc(100dvh - 82px);display:flex;min-width:0}
 .devModal pre{padding:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5f8}
 .devResize{height:9px;cursor:row-resize;touch-action:none;flex:none}
 .devResize:hover{background:#81c7ba}
-.devGrid{overflow:auto;flex:1}
-.devGrid table{width:100%;min-width:0}
-.devGrid td{padding:2px 6px;white-space:nowrap}
-.devGrid td:first-child{position:sticky;left:0;background:#f3f8fa}
-.devGrid thead{position:sticky;top:0;background:#edf3f6;z-index:1}
-.devGrid input:not([type=checkbox]){min-width:126px;background:transparent;border:1px solid transparent}
-.devGrid input:focus{outline:2px solid var(--accent)}
 .devNotice{padding:4px 12px;max-height:56px;overflow:auto;font-size:13px}
 .devError,.devGrid .err{color:#923129;background:#fff0eb}
 #devOutput{background:#f7fafc}
@@ -354,3 +347,48 @@ body.work .batchActions.withNext{padding-right:130px}
 body:has(#databaseWorkspace.inWorkspace[open]) #ui .wrap,body:has(#databaseWorkspace.inWorkspace[open])>main{visibility:hidden}
 body:not(.work) #ui .nextFixed{display:none}
 @media(max-width:660px){body.work .batchActions{gap:4px}body.work .batchActions button{font-size:12px;padding:6px}body.work .batchActions.withNext{padding-right:82px}#ui .nextFixed{right:4px;padding:5px;font-size:12px;bottom:6px}}
+/* The sheet owns horizontal overflow. Header controls never inherit wrapped button text. */
+.devDoc [hidden],.devModal [hidden]{display:none!important}
+.devDoc .devLine .devLine{padding:0}
+#ui .devDoc .devLine button{white-space:nowrap}
+.devDoc summary{cursor:pointer;color:var(--accent)}
+.devResize{display:grid;place-items:center;height:11px}
+.devResize:after{content:"";width:56px;border-block:1px solid #819ba6;height:4px}
+.devDoc .compactTarget{flex:0 0 51px!important}
+.devGrid{display:flex;flex-direction:column;min-height:100px;flex:1;overflow:hidden}
+.sheetScroll{flex:1;overflow:auto;scroll-padding:61px 10px 10px 76px}
+.empty .sheetScroll{flex:none;overflow-y:hidden}
+#ui .devGrid .emptyPaste{flex:1;margin:6px;min-height:26px;color:#466373;background:#f6fafb;border:1px dashed #aac4cb}
+#ui .devGrid table{min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0}
+#ui .devGrid :is(th,td){position:relative;padding:0;white-space:nowrap;border:0;border-right:1px solid #dae4e9;border-bottom:1px solid #dae4e9;background:white}
+#ui .devGrid thead{position:sticky;top:0;z-index:3}
+#ui .devGrid th{height:58px;background:#edf4f7;text-align:left}
+#ui .devGrid th button{display:block;padding:5px 12px;width:100%;height:56px;min-width:0;border:0;background:none;text-align:left;white-space:nowrap;font-size:14px;line-height:21px}
+.devGrid th :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.devGrid th small{color:#426677;font-size:12px}
+.devGrid .colGrip{position:absolute;right:0;top:0;width:9px;bottom:0;cursor:col-resize;touch-action:none}
+.devGrid .colGrip:hover{background:#98cfc8}
+#ui .devGrid :is(th,td):first-child,#ui .devGrid .frozen{position:sticky;z-index:1;background:#f2f8f9;box-shadow:1px 0 #c1d6db}
+#ui .devGrid :is(th,td):first-child{left:0;text-align:center;z-index:2}
+.devGrid label{display:flex;align-items:center;justify-content:center;gap:5px}
+.devGrid input[type=checkbox]{width:auto}
+#ui .devGrid input:not([type=checkbox]){display:block;width:100%;min-width:0;border:0;border-radius:0;background:transparent;padding:6px 10px;height:34px}
+#ui .devGrid .linked td{background:#eef8ff}
+#ui .devGrid .err td{background:#fff1eb}
+#ui .devGrid td.marked{background:#dcf5ee;box-shadow:inset 0 0 0 1px #219585}
+#ui .devGrid input:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.devNotice:empty{display:none}
+.devNotice button{color:#902813;margin-right:4px}
+.devLinks{padding:2px 9px}
+#devOutput::selection{background:#b1ecdb;color:#153744}
+.devZones>.devPane:has(.devGrid){min-height:198px}
+.devZones:not(.devSplit)>.devPane:last-child{min-height:112px}
+@media(min-width:950px){.devSplit:has(>.devPane:nth-child(3)){grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(100px,1fr) minmax(198px,2fr)}}
+.devDoc details{padding:0;margin:0;border:0}
+.devDoc .devGrid{padding:0;margin:0}
+.devGrid .sheetScroll input{scroll-margin-top:10px}
+.devDoc .devWrap{flex-wrap:wrap;overflow:auto;flex:1}
+.devDoc .devPane:has(.devGrid){overflow:auto}
+.devDoc .devPane .devLine{scrollbar-width:thin}
+.devDoc #devOutput{white-space:pre;overflow:auto}
+.devDoc .devPane:has(#devOutput){overflow:auto}

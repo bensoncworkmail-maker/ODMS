@@ -68,3 +68,7 @@ The supplied Oracle SQL probe (`tests/oracle/phase6a_readonly_probe.sql`) is for
 Run the [Unified Workspace walkthroughs](RELEASE_GATE_v3.1.0-rc.10.md) with existing
 settings and a clean test user. Confirm the close prompt defaults to No, dismissal
 leaves the session intact and confirmed close still cancels outstanding requests.
+
+## RC11 SQL Generator v5
+
+Run the [seven SQL Generator scenarios](RELEASE_GATE_v3.1.0-rc.11.md) after the RC10 walkthroughs. Record the About version, build revision, WebView2 runtime and display scale with the outcome. Do not execute generated SQL.

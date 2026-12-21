@@ -104,6 +104,7 @@ if(desktopMode){
     const connect=el('button','連線設定','small');connect.id='objectPageConnection';connect.type='button';connect.onclick=open;
     const disconnect=el('button','中斷連線','small');disconnect.id='objectPageDisconnect';disconnect.type='button';disconnect.onclick=()=>$('dbDisconnect').click();
     databaseExplorer=createDatabaseExplorer({
+        scope:()=>verified?active?.bookmarkScope:null,
         addAi:(owner,rows,range)=>aiContext.add(owner,rows,range),
         routine:(owner,name)=>{
             open();$('dbOwner').value=owner;$('dbOwner').onchange();

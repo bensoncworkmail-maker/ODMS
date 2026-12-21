@@ -376,4 +376,92 @@ with sync_playwright() as pw:
     expect(page.locator('#aiSaveJSON')).to_be_disabled()
     assert not errors and not external,(errors,external)
     print('PASS append source, snapshots, error jump, scoped AI review')
+    # RC11: seven v5 walkthroughs using only synthetic table shapes and local events.
+    before=page.evaluate('requests.length')
+    def open_table(n):
+        page.evaluate("""n=>document.dispatchEvent(new CustomEvent('odms-generate',{detail:{
+            name:'DEMO.TABLE_'+n,scope:'A'.repeat(64),
+            rows:Array.from({length:n},(_,i)=>[i===0?'PARTY_ID':i===1?'FROM_DATE':i===2?'ADDRESS1':'LONG_COLUMN_NAME_'+i,
+                i===1?'DATE':'VARCHAR2',80,80,'B',null,null,i<2?'N':'Y',i,'NO','NO','NO',null,i===0?'1':null])
+        }}))""",n)
+    def sheet_size(n,empty):
+        assert page.locator('.sheetScroll').evaluate("""(s,[n,empty])=>{
+            const cells=[...s.querySelectorAll('th button')];
+            return cells.length===n && cells.every(b=>b.offsetWidth>=139&&b.parentElement.offsetHeight<=64&&
+                getComputedStyle(b).whiteSpace==='nowrap') && (!empty||s.scrollHeight===s.clientHeight)
+                && document.documentElement.scrollWidth<=innerWidth+1
+        }""",[n,empty]),(n,empty)
+    for n,w,h in [(5,900,700),(50,1093,680),(100,1366,768),(25,1440,900)]:
+        page.set_viewport_size({'width':w,'height':h})
+        open_table(n)
+        sheet_size(n,True)
+        assert not page.locator('.devError').count()
+        expect(page.locator('.emptyPaste')).to_be_visible()
+        paste_rows('\t'.join(['0001','2026-12-21']+['demo']*(n-2)))
+        sheet_size(n,False)
+        dev_click('產生 SQL')
+        assert "DATE '2026-12-21'" in page.input_value('#devOutput')
+    print('PASS v5 empty and populated 5/25/50/100 columns at four widths')
+    paste_rows("ADDRESS1\tPARTY_ID\tFROM_DATE\nO'Brien\t0001\t2026-12-21\nNorth\t0002\t2026-12-22")
+    dev_click('欄位設定')
+    page.locator('.devModal').get_by_text('按欄名配對',exact=True).click()
+    assert page.locator('.devModal [aria-label="來源欄"]').first.input_value()=='2'
+    page.locator('.devModal').get_by_text('套用',exact=True).click()
+    dev_click('產生 SQL')
+    sql=page.input_value('#devOutput')
+    assert "'0001', DATE '2026-12-21', 'O''Brien'" in sql and "'0002'" in sql,sql
+    page.click('[data-cell="1-0"]')
+    assert page.eval_on_selector('#devOutput',"a=>a.value.slice(a.selectionStart,a.selectionEnd).includes('North')")
+    dev_click('第 1 列')
+    expect(page.locator('[data-cell="0-0"]')).to_be_focused()
+    page.click('[data-cell="0-0"]')
+    page.locator('[data-cell="1-0"]').click(modifiers=['Shift'])
+    assert page.locator('.marked').count()==2
+    page.fill('[data-cell="0-0"]','Changed')
+    dev_click('復原')
+    expect(page.locator('[data-cell="0-0"]')).to_have_value("O'Brien")
+    dev_click('重做')
+    expect(page.locator('[data-cell="0-0"]')).to_have_value('Changed')
+    dev_click('搜尋欄位')
+    page.locator('.devModal input[type=checkbox]').first.uncheck()
+    assert not page.locator('[data-col="0"]').count()
+    page.fill('.devModal [aria-label^="搜尋所有"]','ADDRESS1')
+    page.locator('.devModal').get_by_text('定位',exact=True).click()
+    expect(page.locator('[data-cell="0-0"]')).to_be_focused()
+    dev_click('自動欄寬')
+    page.locator('.colGrip').first.dblclick()
+    assert page.locator('.devGrid th button').first.evaluate('b=>b.parentElement.offsetWidth')>=140
+    print('PASS v5 header matching, SQL links, Shift range, undo/redo, hide/reveal and auto-fit')
+    paste_rows("PARTY_ID\tFROM_DATE\n"+'\n'.join(str(i)+'\t2026-12-21' for i in range(25))+"\n26\t2026-02-30")
+    dev_click('產生 SQL')
+    assert not page.input_value('#devOutput')
+    page.locator('.devNotice button').first.click()
+    expect(page.locator('[data-cell="25-1"]')).to_be_focused()
+    page.fill('[data-cell="25-1"]','2026-02-28')
+    dev_click('產生 SQL')
+    assert page.input_value('#devOutput').count('INSERT INTO')==26
+    page.select_option('.devDoc [aria-label="布局"]',label='Split')
+    expect(page.locator('.devSplit')).to_be_visible()
+    page.keyboard.press('F8')
+    assert page.locator('body.focused').count()
+    page.keyboard.press('F8')
+    page.select_option('.devDoc [aria-label="布局"]',label='Classic')
+    expect(page.locator('.devResize').first).to_be_visible()
+    assert before==page.evaluate('requests.length')
+    assert not errors and not external,(errors,external)
+    print('PASS v5 error on page two, correction, Classic/Split/Focus, zero bridge requests')
+    paste_rows("PARTY_ID\tADDRESS1\n001\tSample")
+    dev_click('產生 SQL')
+    expect(page.locator('.devNotice')).to_contain_text('FROM_DATE')
+    assert not page.input_value('#devOutput')
+    dev_click('復原')
+    dev_click('產生 SQL')
+    assert page.input_value('#devOutput').count('INSERT INTO')==26
+    dev_click('自動欄寬')
+    if page.evaluate('!!crypto.subtle'):
+        page.wait_for_function("Object.keys(localStorage).some(k=>/^odms\\.grid\\.[a-f0-9]{64}$/.test(k))",timeout=3500)
+        assert page.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('odms.grid.')).every(
+            k=>JSON.parse(localStorage[k]).every(x=>Number.isInteger(x)&&x>=140&&x<=560))""")
+    assert not errors and not external,(errors,external)
+    print('PASS v5 missing required mapping blocks output and replace is reversible')
     b.close()
