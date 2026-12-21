@@ -28,10 +28,12 @@ jobs:
       - name: Verify generated sources
         run: python tools/build-webui.py --check
       - name: Build solution
+        id: build
         run: ./tools/Build-Desktop.ps1
       - name: Policy and UI tests
         run: ./tools/Test-Desktop.ps1
       - name: NuGet audit (all solution projects)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           $report = dotnet list ODMS.sln package --vulnerable --include-transitive --format json | Out-String
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
