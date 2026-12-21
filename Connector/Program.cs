@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Security.Cryptography;
@@ -9,6 +10,8 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Oracle.ManagedDataAccess.Client;
 
 // Phase 6A: fixed loopback, no arbitrary SQL; direct execution remains blocked pending independent acceptance.
+var productVersion = Assembly.GetExecutingAssembly()
+    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 const int port = 18765;
 const string origin = "http://127.0.0.1:18765";
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false };
@@ -38,7 +41,7 @@ try {
         UnauthorizedAccessException => "PROFILE_FILE_UNREADABLE",
         _ => "PROFILE_CONFIG_INVALID"
     };
-    Console.Error.WriteLine($"{code}; profiles.json; no listener started. See README (v3.0.0-dev.1).");
+    Console.Error.WriteLine($"{code}; profiles.json; no listener started. See README (v{productVersion}).");
     Environment.ExitCode = 2; return;
 }
 var active = profiles.Where(p => p.Enabled).ToDictionary(p => p.Id, StringComparer.Ordinal);
@@ -54,7 +57,7 @@ catch(Exception ex){Console.Error.WriteLine($"{(ex is PolicyException pe?pe.Code
 EnterpriseConfig enterprise;
 try { enterprise=EnterprisePolicy.Load(Path.Combine(builder.Environment.ContentRootPath,"enterprise-policy.json"),json,active,governance); }
 catch(Exception ex){Console.Error.WriteLine($"{(ex is PolicyException pe?pe.Code:"ENTERPRISE_CONFIG_INVALID")}; enterprise-policy.json; no listener started.");Environment.ExitCode=2;return;}
-if (validateOnly) { Console.WriteLine("PROFILE_VALIDATION_OK v3.0.0-dev.1 (no database connection)");
+if (validateOnly) { Console.WriteLine($"PROFILE_VALIDATION_OK v{productVersion} (no database connection)");
     Console.WriteLine($"POLICY_CHECK_OK; enabledProfiles={active.Count}; enterpriseConfigured={enterprise.Enabled}; executionConfigured={pilotConfig.Enabled}; commitConfigured={commitConfig.Enabled}; governanceConfigured={governance.Enabled}; executionAvailable=false; commitAvailable=false; no database connection"); return; }
 if(enterprise.Enabled)builder.Services.AddAuthentication().AddJwtBearer(EnterprisePolicy.Scheme,o=>EnterprisePolicy.Configure(o,enterprise));
 var audit=new EnterpriseAudit(enterprise);
@@ -158,6 +161,6 @@ async Task<IResult> PilotRequest<T>(HttpContext ctx,Func<Profile,T,EnterpriseAct
 }
 app.MapPost("/api/pilot/prepare",(Func<HttpContext,Task<IResult>>)(ctx=>PilotRequest<PilotPrepare>(ctx,pilot.Prepare,r=>r.ProfileId)));
 app.MapPost("/api/pilot/run",(Func<HttpContext,Task<IResult>>)(ctx=>PilotRequest<PilotRun>(ctx,pilot.Run,r=>r.ProfileId)));
-app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Open locally (private launch link): {origin}/#odms={token}\nODMS v3.0.0-dev.1 | Metadata/read-only; enterprise {(enterprise.Enabled?"ENABLED":"DISABLED")}; rollback pilot {(pilot.Enabled?"ENABLED":"DISABLED")}; commit pilot {(pilot.CommitEnabled?"ENABLED":"DISABLED")}; {active.Count} enabled profiles. Ctrl+C stops connector."));
+app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Open locally (private launch link): {origin}/#odms={token}\nODMS v{productVersion} | Metadata/read-only; enterprise {(enterprise.Enabled?"ENABLED":"DISABLED")}; rollback pilot {(pilot.Enabled?"ENABLED":"DISABLED")}; commit pilot {(pilot.CommitEnabled?"ENABLED":"DISABLED")}; {active.Count} enabled profiles. Ctrl+C stops connector."));
 await app.RunAsync();
 

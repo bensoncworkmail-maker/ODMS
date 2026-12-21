@@ -1,4 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><Version>3.1.0-rc.6</Version></PropertyGroup>
   <ItemGroup><ProjectReference Include="../src/ODMS.Application/ODMS.Application.csproj"/></ItemGroup>
+  <!-- The Web SDK includes JSON by default. Local policy and journal files stay at the content root. -->
+  <PropertyGroup>
+    <LocalConfigFiles>**/profiles.json;**/execution-profile.json;**/execution-profiles.json;**/*-policy.json;**/profile-drafts.json;**/*.draft.json;**/*.backup.json;**/execution-journal/**;**/*.pfx;**/*.pem;**/*.key</LocalConfigFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="$(LocalConfigFiles)" />
+    <None Remove="$(LocalConfigFiles)" />
+  </ItemGroup>
 </Project>

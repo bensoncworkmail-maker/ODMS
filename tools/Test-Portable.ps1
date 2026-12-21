@@ -14,6 +14,15 @@ try {
         if (-not $rejected) { throw "Expected rejection: $label" }
         Write-Host "PASS $label"
     }
+    foreach ($local in @('execution-profiles.json','WebUI/profiles.json','commit-policy.json','test.key')) {
+        $path=Join-Path $dir $local
+        Set-Content -LiteralPath $path -Value 'synthetic' -Encoding ASCII
+        $entry="$( (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant())  $local"
+        Set-Content -LiteralPath $manifest -Value ($lines+$entry) -Encoding ASCII
+        ExpectReject 'local file even with valid checksum'
+        Remove-Item -LiteralPath $path
+    }
+    Set-Content -LiteralPath $manifest -Value $lines -Encoding ASCII
     Add-Content -LiteralPath $manifest -Value $lines[0]; ExpectReject 'duplicate manifest entry'
     Set-Content -LiteralPath $manifest -Value ($lines+('0'*64+'  ../outside')) -Encoding ASCII; ExpectReject 'traversal manifest entry'
     Set-Content -LiteralPath $manifest -Value $lines -Encoding ASCII

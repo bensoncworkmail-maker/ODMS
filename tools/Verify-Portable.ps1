@@ -20,6 +20,9 @@ foreach ($item in $entries) {
     if ($item.PSIsContainer) { continue }
     $name=$item.FullName.Substring($base.Length+1).Replace('\','/')
     if ($name -eq 'SHA256SUMS.txt') { continue }
+    if ($name -match '(^|/)(execution-journal/|profiles\.json$|execution-profiles?\.json$|profile-drafts\.json$|[^/]+-policy\.json$|[^/]+\.(draft\.json|backup\.json|pfx|pem|key)$)') {
+        throw 'Local configuration or key material is forbidden in a portable package.'
+    }
     if (-not $expected.ContainsKey($name)) { throw "Unexpected file: $name" }
     if ((Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected[$name]) { throw "Hash mismatch: $name" }
     $expected.Remove($name)

@@ -41,6 +41,10 @@ try {
     if (-not $line.Wait(20000)) { throw 'Isolated connector startup timed out.' }
     if (-not ($line.Result -cmatch '^Open locally \(private launch link\): http://127\.0\.0\.1:18765/#odms=([A-F0-9]{64})$')) { throw 'Isolated connector did not become ready. Stop the old Connector / check port 18765; no external process was stopped.' }
     $token = $Matches[1]
+    $versionLine = $proc.StandardOutput.ReadLineAsync()
+    $project = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'OracleDataMaintenance.Connector.csproj'))
+    $version = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    if (-not $versionLine.Wait(5000) -or -not $versionLine.Result.StartsWith("ODMS v$version |")) { throw 'Unexpected startup version.' }
     $stdout = $proc.StandardOutput.ReadToEndAsync()
     $handler = New-Object System.Net.Http.HttpClientHandler
     $handler.UseProxy = $false; $handler.AllowAutoRedirect = $false; $handler.UseCookies = $false

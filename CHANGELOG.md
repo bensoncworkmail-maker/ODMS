@@ -1,5 +1,11 @@
 # Change history
 
+## Unreleased
+
+- Phase 1 (OD-01, OD-06): untrack local profile and IDE state. Back up existing copies before pulling (see README). Exclude local settings from Connector output and reject them in portable verification.
+- OD-02, OD-03: document clean setup and migration, pin checkout line endings and verify tracked source integrity in CI.
+- OD-04, OD-05: report all stale assets even under Python optimization and derive Connector messages from assembly metadata. Product version remains 3.1.0-rc.6.
+
 ## 3.1.0-rc.6 — Connection & Developer Workflow (2026-12-07)
 - Native add-only import of administrator-approved enabled read profiles, with merged policy validation and backup; no draft auto-activation or policy editing.
 - Optional profile-fingerprinted persistent object-name bookmarks with explicit clear; recent objects remain session-only.
