@@ -225,7 +225,7 @@ public partial class MainWindow : Window {
             checkingDrafts=false;
             if(warn&&MessageBox.Show(this,"工作區可能有尚未儲存的資料、範本或 SQL。關閉後將會遺失。繼續關閉？","ODMS",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             confirmedClose=true;
-            Dispatcher.BeginInvoke(new Action(Close));
+            await Dispatcher.InvokeAsync(Close);
             return;
         }
         sessionTimer.Stop();ClearSession();
