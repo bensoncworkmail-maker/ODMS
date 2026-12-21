@@ -65,8 +65,27 @@ function node(d){
     return b;
 }
 async function catalog(box,owner,objectType,offset=0){
-    const d=await read('catalog',{owner,objectType,offset,query:$('filter').value.trim()});
-    if(!d||!box.isConnected)return;
+    if(box.hasAttribute('aria-busy'))return;
+    const retry=()=>catalog(box,owner,objectType,offset);
+    const summary=box.previousElementSibling;
+    const status=el('span','載入中…','tree-loading');
+    status.setAttribute('role','status');
+    box.querySelector('.tree-retry')?.remove();
+    box.setAttribute('aria-busy','true');
+    summary.append(status);
+    let d;
+    try{
+        d=await read('catalog',{owner,objectType,offset,query:$('filter').value.trim()});
+    }finally{
+        status.remove();
+        box.removeAttribute('aria-busy');
+    }
+    if(!box.isConnected)return;
+    if(!d){
+        if(dialog.open)box.prepend(button('未載入，按此重試',retry,'tree-retry'));
+        else if(!box.childNodes.length)box.parentElement.open=false;
+        return;
+    }
     box.replaceChildren(...d.rows.map(r=>node(item(owner,r))));
     if(!d.rows.length)box.append(el('small','沒有符合的物件'));
     if(offset)box.append(button('上一頁',()=>catalog(box,owner,objectType,offset-100)));
