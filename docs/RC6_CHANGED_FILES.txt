@@ -1,0 +1,33 @@
+RC6 upgrade-only file list (relative to existing RC5 root)
+No deletions.
+
+MODIFY CHANGELOG.md
+MODIFY Connector/OracleDataMaintenance.Connector.csproj
+MODIFY Connector/wwwroot/index.html
+MODIFY ODMS_Offline.html
+MODIFY README.md
+MODIFY SHA256SUMS.txt
+MODIFY docs/PORTABLE_README.txt
+ADD    docs/PRODUCTIVITY_RC6.md
+ADD    docs/RC6_CHANGED_FILES.txt
+ADD    docs/RELEASE_GATE_v3.1.0-rc.6.md
+ADD    docs/TEST_REPORT_v3.1.0-rc.6.md
+MODIFY docs/WINDOWS_ACCEPTANCE.md
+ADD    src/ODMS.Application/ApprovedProfileImport.cs
+MODIFY src/ODMS.Application/DesktopReadService.cs
+MODIFY src/ODMS.Desktop/MainWindow.xaml
+MODIFY src/ODMS.Desktop/MainWindow.xaml.cs
+MODIFY src/ODMS.Desktop/ODMS.Desktop.csproj
+MODIFY src/ODMS.WebUI/dist/desktop/ai-context.js
+MODIFY src/ODMS.WebUI/dist/desktop/connection.js
+MODIFY src/ODMS.WebUI/dist/desktop/index.html
+MODIFY src/ODMS.WebUI/dist/desktop/object-explorer.js
+MODIFY src/ODMS.WebUI/dist/desktop/styles.css
+MODIFY src/ODMS.WebUI/modules/ai-context.js
+MODIFY src/ODMS.WebUI/modules/connection.js
+MODIFY src/ODMS.WebUI/modules/object-explorer.js
+MODIFY src/ODMS.WebUI/styles/desktop.css
+MODIFY tests/DesktopPolicyChecks/Program.cs
+MODIFY tests/test_desktop_ui.py
+MODIFY tools/Publish-Desktop.ps1
+MODIFY tools/build-webui.py

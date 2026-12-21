@@ -1,0 +1,20 @@
+[
+  {
+    "enabled": false,
+    "id": "DEV_READ",
+    "label": "DEV read-only example",
+    "environment": "DEV",
+    "transport": "TCPS",
+    "host": "db.example.invalid",
+    "port": 2484,
+    "service": "dev.example.invalid",
+    "serverCertificateDn": "CN=db.example.invalid",
+    "user": "ODMS_READ",
+    "passwordEnv": "ODMS_DEV_READ_PASSWORD",
+    "expectedDbUniqueName": "DEV",
+    "expectedContainer": "PDB",
+    "expectedService": "dev.example.invalid",
+    "owners": ["ODMS_TEST"],
+    "views": []
+  }
+]

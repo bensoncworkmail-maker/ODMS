@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><Version>3.1.0-rc.6</Version><EnableWindowsTargeting>true</EnableWindowsTargeting><AssemblyName>ODMS.Desktop</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ODMS.Application/ODMS.Application.csproj"/>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26"/>
+    <Content Include="../ODMS.WebUI/dist/desktop/**/*"><Link>WebUI/%(RecursiveDir)%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content>
+    <Content Include="../../ODMS_Offline.html;../../Oracle_Connection_Profile_Generator_v2.0.1.html;../../Oracle_Execution_Journal_Viewer_v2.2.1.html"><Link>OfflineTools/%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content>
+  </ItemGroup>
+</Project>

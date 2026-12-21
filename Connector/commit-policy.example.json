@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "approvals": [
+    {
+      "profileId": "HR_DEV_EXEC",
+      "routineId": "DEV_ROLLBACK_PROBE",
+      "reviewTicket": "REPLACE_AFTER_SEPARATE_COMMIT_REVIEW",
+      "integrationEvidence": "REPLACE_WITH_PHASE4A_TEST_TICKET",
+      "phase4AIntegrationVerified": false,
+      "reviewedCommitAndBusinessChecks": false
+    }
+  ]
+}

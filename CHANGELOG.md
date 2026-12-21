@@ -1,0 +1,67 @@
+# Change history
+
+## 3.1.0-rc.6 — Connection & Developer Workflow (2026-12-07)
+- Native add-only import of administrator-approved enabled read profiles, with merged policy validation and backup; no draft auto-activation or policy editing.
+- Optional profile-fingerprinted persistent object-name bookmarks with explicit clear; recent objects remain session-only.
+- Local SQL scratchpad and source/DDL text editing, search, wrap, bounded line diff, side-by-side metadata differences, reviewed export. No execution or autosave.
+- Up to 20 named AI classification templates; existing settings and export security retained.
+- Windows compilation, actual approval/Oracle, native WebView2 persistence, publish/sign/installer acceptance remain pending.
+
+## 3.1.0-rc.5 — Advanced Developer Tools (2026-12-07)
+- Native disabled-draft profile manager; approved connection and policy files unchanged.
+- Bounded, allowlisted DBMS_METADATA DDL, same-schema FK relationships, session-only favorites/recent objects and exact metadata comparison.
+- AI Context per-object reference SQL, optional raw DDL, section preference and bounded two-object comparison.
+- Light theme and responsive productivity controls; existing offline and legacy workflows retained.
+- Windows/native, Oracle, signing and installer gates remain pending; sample data masking and cross-profile comparison not implemented.
+
+## 3.1.0-rc.4 — AI Context & Developer Productivity (2026-12-07)
+- Local Desktop AI Context workspace, multi-object selection, deduplicated collection, package/body pairing and bounded same-schema referenced dependency discovery.
+- Reuse existing authorized metadata commands; collect multiple pages with explicit limits/coverage, presets, editable task prompt templates and inert preview. No business rows or external AI requests.
+- Require review acknowledgement; heuristic credential warning blocks exports. Markdown/JSON/comment-only SQL and local ZIP STORE with manifest; native save allowlist adds fixed AI filenames.
+- Expanded Chromium mock tests; Windows native downloads, .NET build and Oracle acceptance remain pending. No changes to Oracle SQL or policies.
+
+## 3.1.0-rc.3 — Desktop workspace and native read-only session (2026-12-07)
+- Dedicated Object Explorer workspace, adjustable split, local table scrolling and non-wrapping identifiers; restrained light palette including native status and SQL editor.
+- Explicit native connect/disconnect, in-memory SecureString lease tied to one approved profile; 15-minute idle and 2-hour absolute expiry. Every operation still reloads policy, opens a separate read-only Oracle connection and verifies identity/encryption. No persistent credential store or WebView password.
+- Clear on profile changes, explicit disconnect, failure and host shutdown; no automatic retry. Preserve verified state for a transient BUSY response.
+- Expanded Chromium mock and synthetic C# session tests; native Windows/Oracle gates remain pending.
+
+## 3.1.0-rc.2 — Desktop Object Explorer (2026-12-07)
+- Browse the permitted Oracle object catalog with bounded pagination, including package bodies and subobjects; inspect type-specific metadata, source, dependencies and partition lists.
+- Add direct navigation, Schema and type shortcuts, filters, refresh/cancel, selection details, copy/explicit JSON export and routine mapping jump.
+- Keep verified read-only native bridge, approved Profile/Schema restrictions, no arbitrary SQL, no direct execution or commit; filtered routine profiles cannot use raw source.
+- Expand policy and Chromium mock tests. Actual Windows/Oracle/portable/signing acceptance remains pending.
+
+## 3.1.0-rc.1 — Final-phase release candidate (2026-12-07)
+- Native configuration/policy check, bounded draft JSON validation (no activation), bundled offline tools and About menu. Clear cancelled password prompt.
+- Keep read-only bridge, Oracle operations and direct-write prohibitions. No saved credentials or policy editing.
+- Build self-contained Windows x64 candidate into staging, verify published UI, produce Portable ZIP, file manifest and separate archive SHA-256; reject unsafe package contents.
+- Add synthetic verification cases and Windows CI manual publish step; regenerate three UI editions.
+- Ten Linux offline/UI/signature suites passed; Windows .NET/PowerShell/native/Oracle/signature and installer release gates remain blocked.
+
+## 3.0.0-dev.2 — Professional Desktop Workspace (2026-12-07)
+- Explicit CMD launch wrappers; separate build, run, test and publish. Preserve original PowerShell and known-good dotnet run path.
+- Independent Data / Mapping / Policy views, keyboard result tabs, adjustable and collapsible dock and sidebar, responsive layout and non-sensitive preferences.
+- Read-only Connection Manager search, policy-approved profile summary and busy/empty/error status; existing native password and cancellation remain. No profile/policy mutation or credential persistence.
+- Restore/save native window geometry independently of database configuration. Preserve all write restrictions and existing Oracle/SQL logic.
+- Rebuild all three editions; extend mock UI and policy test assertions. Windows and Oracle acceptance pending for dev.2.
+
+## v2.3.0 — Phase 6A (2026-12-07, source candidate; acceptance pending)
+
+- Verified supplied v2.2.1 source baseline and offline/connected HTML equality; source-only SHA-256 manifest.
+- Add explicitly invoked read-only Connection Diagnostic Center and staged, redacted results.
+- Disable runtime direct execution and commit independently of prior settings; retain policy validation and historical journal.
+- Reject duplicate JSON properties and unknown startup arguments; optional policies fail closed on read/parse errors, invalid UI asset prevents listener startup.
+- Add Windows isolated HTTP smoke and policy-only regression, CI recipe and DBA read-only probe; preserve existing tests and update current offline test target.
+- Preserve all live profiles, policies, history and existing SQL generation. No dependencies updated; no Windows binary or enterprise approval implied.
+
+## 3.0.0-dev.1 — Major Desktop development baseline (2026-12-07)
+- New WPF + WebView2 shell, single-instance lifecycle, native password prompt, fixed local virtual origin, restricted read-only bridge and save dialog.
+- Split shared Application/Infrastructure; preserve legacy HTTP regression host and Oracle query/transaction/security logic.
+- Single source generates offline, legacy and desktop UI; added Desktop sidebar; Desktop uses local script CSP, offline hash CSP.
+- New solution, deterministic build, Windows test/publish tools, Desktop policy and mock UI checks. Full source delivery without private config/build outputs.
+- Direct execution, commit and Desktop enterprise-enabled connections remain disabled. Native Windows build, runtime, Oracle and distribution acceptance outstanding.
+
+## 3.0.0-dev.1 — Desktop policy test hotfix 1
+- Use a unique synthetic PasswordEnv per test profile; verify duplicate rejection separately and assert exact policy error codes. Production policy unchanged.
+- Clarify build-only versus launch behavior in PowerShell and README. No runtime version or dependency change.

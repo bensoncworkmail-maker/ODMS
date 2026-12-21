@@ -1,0 +1,44 @@
+name: ODMS Desktop Development
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows-development:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          python -m pip install playwright openpyxl
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m playwright install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify generated sources
+        run: python tools/build-webui.py --check
+      - name: Build solution
+        run: ./tools/Build-Desktop.ps1
+      - name: Policy and UI tests
+        run: ./tools/Test-Desktop.ps1
+      - name: NuGet audit (all solution projects)
+        run: |
+          $report = dotnet list ODMS.sln package --vulnerable --include-transitive --format json | Out-String
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $data = $report | ConvertFrom-Json
+          if ($data.version -ne 1 -or -not $data.projects) { throw 'Unrecognized audit output' }
+          foreach ($p in $data.projects) {
+            if ($p.problems) { throw 'Audit reported problems' }
+            foreach ($f in $p.frameworks) {
+              if (@($f.topLevelPackages | Where-Object { $_.vulnerabilities }).Count -or @($f.transitivePackages | Where-Object { $_.vulnerabilities }).Count) { throw 'Vulnerable package found' }
+            }
+          }
+      - name: Publish unsigned release candidate and verify archive
+        if: github.event_name == 'workflow_dispatch'
+        run: ./tools/Publish-Desktop.ps1

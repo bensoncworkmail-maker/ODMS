@@ -1,0 +1,31 @@
+Baseline: v3.0.0-dev.1 + Hotfix 1
+Apply to solution root. No deletions.
+
+NEW      Build-And-Run.cmd
+NEW      Build-Desktop.cmd
+MODIFIED CHANGELOG.md
+MODIFIED Connector/OracleDataMaintenance.Connector.csproj
+MODIFIED Connector/wwwroot/index.html
+MODIFIED ODMS_Offline.html
+NEW      Publish-Desktop.cmd
+MODIFIED README.md
+NEW      Start-Desktop.cmd
+NEW      Test-Desktop.cmd
+NEW      docs/TEST_REPORT_v3.0.0-dev.2.md
+MODIFIED docs/WINDOWS_ACCEPTANCE.md
+MODIFIED src/ODMS.Desktop/MainWindow.xaml.cs
+MODIFIED src/ODMS.Desktop/ODMS.Desktop.csproj
+NEW      src/ODMS.Desktop/WindowPreferences.cs
+MODIFIED src/ODMS.WebUI/dist/desktop/connection.js
+MODIFIED src/ODMS.WebUI/dist/desktop/desktop-workspace.js
+MODIFIED src/ODMS.WebUI/dist/desktop/index.html
+MODIFIED src/ODMS.WebUI/dist/desktop/styles.css
+MODIFIED src/ODMS.WebUI/modules/connection.js
+MODIFIED src/ODMS.WebUI/modules/desktop-workspace.js
+MODIFIED src/ODMS.WebUI/styles/desktop.css
+MODIFIED tests/DesktopPolicyChecks/Program.cs
+MODIFIED tests/test_desktop_ui.py
+MODIFIED tools/Build-Desktop.ps1
+MODIFIED tools/build-webui.py
+NEW      docs/DEV2_CHANGED_FILES.txt
+MODIFIED SHA256SUMS.txt

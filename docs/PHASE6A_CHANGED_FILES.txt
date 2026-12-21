@@ -1,0 +1,27 @@
+Only new/modified files; no deletion required.
+NEW  .github/workflows/phase6a.yml
+NEW  CHANGELOG.md
+MODIFIED  Connector/CommitPolicy.cs
+NEW  Connector/ConnectionDiagnostics.cs
+MODIFIED  Connector/Db.cs
+MODIFIED  Connector/EnterprisePolicy.cs
+MODIFIED  Connector/ExecutionPilot.cs
+MODIFIED  Connector/GovernancePolicy.cs
+MODIFIED  Connector/OracleDataMaintenance.Connector.csproj
+NEW  Connector/PolicyFile.cs
+MODIFIED  Connector/Program.cs
+MODIFIED  Connector/Start-Connector.ps1
+NEW  Connector/Test-Connector.ps1
+MODIFIED  Connector/wwwroot/index.html
+NEW  Oracle_Data_Maintenance_Studio_v2.3.0.html
+NEW  PHASE6A.md
+MODIFIED  README.md
+NEW  docs/BASELINE_v2.2.1_SHA256SUMS.txt
+NEW  docs/PHASE6A_TEST_REPORT.md
+NEW  tests/oracle/phase6a_readonly_probe.sql
+MODIFIED  tests/test_connected_ui.py
+NEW  tests/test_diagnostics_ui.py
+MODIFIED  tests/test_excel.py
+MODIFIED  tests/test_offline.py
+NEW  tests/test_phase6a_policy.py
+NEW  docs/PHASE6A_CHANGED_FILES.txt

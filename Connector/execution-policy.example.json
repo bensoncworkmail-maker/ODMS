@@ -1,0 +1,23 @@
+{
+  "enabled": false,
+  "routines": [
+    {
+      "id": "DEV_ROLLBACK_PROBE",
+      "profileId": "HR_DEV_EXEC",
+      "owner": "ODMS_TEST",
+      "name": "P_ODMS_PROBE",
+      "objectId": 0,
+      "subprogramId": 0,
+      "lastDdlTime": "REPLACE_FROM_METADATA",
+      "reviewTicket": "REPLACE_AFTER_DBA_REVIEW",
+      "reviewedNoInternalCommitOrSideEffects": false,
+      "resultParameter": "P_RESULT",
+      "successCode": 0,
+      "arguments": [
+        {"name":"P_ID","mode":"IN","type":"VARCHAR2","nullable":false,"exposeOutput":false},
+        {"name":"P_RESULT","mode":"OUT","type":"NUMBER","nullable":false,"exposeOutput":true},
+        {"name":"P_DATA","mode":"OUT","type":"SYS_REFCURSOR","nullable":false,"exposeOutput":true}
+      ]
+    }
+  ]
+}

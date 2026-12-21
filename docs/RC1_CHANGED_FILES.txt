@@ -1,0 +1,25 @@
+Apply to directory containing ODMS.sln. No deletions.
+MODIFIED .github/workflows/desktop-dev.yml
+MODIFIED CHANGELOG.md
+MODIFIED Connector/OracleDataMaintenance.Connector.csproj
+MODIFIED Connector/wwwroot/index.html
+MODIFIED ODMS_Offline.html
+MODIFIED README.md
+MODIFIED SHA256SUMS.txt
+NEW      docs/PORTABLE_README.txt
+NEW      docs/RC1_CHANGED_FILES.txt
+NEW      docs/RELEASE_GATE_v3.1.0-rc.1.md
+NEW      docs/TEST_REPORT_v3.1.0-rc.1.md
+MODIFIED docs/WINDOWS_ACCEPTANCE.md
+MODIFIED src/ODMS.Application/DesktopReadService.cs
+MODIFIED src/ODMS.Desktop/MainWindow.xaml
+MODIFIED src/ODMS.Desktop/MainWindow.xaml.cs
+MODIFIED src/ODMS.Desktop/ODMS.Desktop.csproj
+MODIFIED src/ODMS.Desktop/PasswordDialog.xaml.cs
+MODIFIED src/ODMS.WebUI/dist/desktop/index.html
+MODIFIED tests/DesktopPolicyChecks/Program.cs
+MODIFIED tools/Publish-Desktop.ps1
+MODIFIED tools/Test-Desktop.ps1
+NEW      tools/Test-Portable.ps1
+NEW      tools/Verify-Portable.ps1
+MODIFIED tools/build-webui.py

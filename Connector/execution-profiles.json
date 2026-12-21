@@ -1,0 +1,26 @@
+[
+  {
+    "enabled": true,
+    "id": "MHR_DEV",
+    "label": "HR Internal Development (INTDEV)",
+    "environment": "DEV",
+    "host": "10.10.2.115",
+    "port": 9999,
+    "service": "INTDEV",
+    "serverCertificateDn": "",
+    "user": "MOBADM",
+    "passwordEnv": "ODMS_MHR_DEV_PASSWORD",
+    "expectedDbUniqueName": "RDSCDB_A",
+    "expectedContainer": "INTDEV",
+    "expectedService": "intdev",
+    "owners": [
+      "MOBADM"
+    ],
+    "proceduresView": "SYS.ALL_PROCEDURES",
+    "argumentsView": "SYS.ALL_ARGUMENTS",
+    "views": [],
+    "transport": "TCP_NNE",
+    "connectNameType": "SERVICE_NAME",
+    "metadataScope": "ExplicitAllowlist"
+  }
+]

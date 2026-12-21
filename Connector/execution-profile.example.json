@@ -1,0 +1,24 @@
+{
+  "enabled": false,
+  "id": "HR_DEV_EXEC",
+  "label": "Isolated DEV execution account (example only)",
+  "environment": "DEV",
+  "host": "db-dev.example.invalid",
+  "port": 2484,
+  "service": "hrdev.example.invalid",
+  "serverCertificateDn": "CN=db-dev.example.invalid",
+  "user": "ODMS_EXEC_TEST",
+  "passwordEnv": "ODMS_HR_DEV_EXEC_PASSWORD",
+  "expectedDbUniqueName": "HRDEV",
+  "expectedContainer": "HRPDB",
+  "expectedService": "hrdev.example.invalid",
+  "owners": [
+    "ODMS_TEST"
+  ],
+  "proceduresView": "SYS.ALL_PROCEDURES",
+  "argumentsView": "SYS.ALL_ARGUMENTS",
+  "views": [],
+  "metadataScope": "ExplicitAllowlist",
+  "transport": "TCPS",
+  "connectNameType": "SERVICE_NAME"
+}

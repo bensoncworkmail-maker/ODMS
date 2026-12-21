@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "authority": "https://idp.example.invalid/tenant",
+  "issuer": "https://idp.example.invalid/tenant",
+  "audience": "api://odms-dev",
+  "requiredScope": "odms.access",
+  "auditEndpoint": "https://audit.example.invalid/v1/odms/events",
+  "members": [
+    {"id":"DEV_OPERATOR","subject":"REPLACE_WITH_IDP_SUBJECT_A","role":"OPERATOR","profileIds":["HR_DEV_EXEC"]},
+    {"id":"DEV_READER","subject":"REPLACE_WITH_IDP_SUBJECT_B","role":"READER","profileIds":["HR_DEV"]}
+  ],
+  "reviewers": [{"keyId":"DEV_REVIEWER","subject":"REPLACE_WITH_IDP_SUBJECT_C"}]
+}

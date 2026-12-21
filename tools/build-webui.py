@@ -1,0 +1,29 @@
+"""Deterministic build: one source, three editions. No external packages or network."""
+from pathlib import Path
+import argparse, hashlib, base64
+root=Path(__file__).resolve().parents[1]; ui=root/'src/ODMS.WebUI'
+parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');args=parser.parse_args()
+modules=['state','data-parser','sql-generator','workspace','native-bridge','object-explorer','ai-context','connection','desktop-workspace']
+sidebar='''<aside class="desktop-rail" aria-label="桌面工作區"><div class="rail-brand"><strong>ODMS</strong><button id="desktopRailToggle" type="button" aria-label="收合導覽" aria-expanded="true" title="收合導覽">«</button></div><small>DESKTOP / DEV</small><div class="rail-label">工作區</div><button id="desktopConnections" type="button" title="資料庫連線"><span aria-hidden="true">◇</span><span class="rail-text">資料庫連線</span></button><button id="desktopImport" type="button" title="快速匯入"><span aria-hidden="true">＋</span><span class="rail-text">快速匯入</span></button><nav aria-label="工作區頁面"><button data-page="data" type="button" title="資料工作區"><span aria-hidden="true">01</span><span class="rail-text">資料工作區</span></button><button data-page="procedure" type="button" title="參數映射"><span aria-hidden="true">02</span><span class="rail-text">參數映射</span></button><button data-page="policy" type="button" title="執行策略"><span aria-hidden="true">03</span><span class="rail-text">執行策略</span></button></nav><div class="rail-label">工具</div><button id="desktopObjects" type="button" title="物件瀏覽"><span aria-hidden="true">▦</span><span class="rail-text">物件瀏覽</span></button><button id="desktopAi" type="button" title="AI Context Export"><span aria-hidden="true">AI</span><span class="rail-text">AI Context Export</span></button><button data-dock="validation" type="button" title="資料驗證"><span aria-hidden="true">✓</span><span class="rail-text">資料驗證</span></button><button data-dock="verify" type="button" title="核對與日誌"><span aria-hidden="true">≡</span><span class="rail-text">核對與日誌</span></button><button data-dock="output" type="button" title="SQL 預覽"><span aria-hidden="true">⌘</span><span class="rail-text">SQL 預覽</span></button><button id="desktopTemplates" type="button" title="範本庫"><span aria-hidden="true">▤</span><span class="rail-text">範本庫</span></button><div class="rail-foot">唯讀開發版<br>Direct Execution 禁用</div></aside>'''
+def write(p,s):
+    b=s.encode('utf-8')
+    if args.check:
+        assert p.is_file() and p.read_bytes()==b,f'Stale generated file: {p}'
+    else:
+        p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.html'),('legacy','Legacy Connector (development)',root/'Connector/wwwroot/index.html'),('desktop','Desktop Release Candidate',ui/'dist/desktop/index.html')]:
+    text=(ui/'index.template.html').read_text(encoding='utf-8'); code='const ODMS_EDITION="'+edition+'";\n'; scripts=[(m+'.js',(ui/'modules'/f'{m}.js').read_text(encoding='utf-8')) for m in modules];css=(ui/'styles/base.css').read_text(encoding='utf-8')
+    if edition=='desktop':
+        target=output.parent;write(target/'edition.js',code);write(target/'styles.css',css+'\n'+(ui/'styles/desktop.css').read_text(encoding='utf-8'))
+        for name,body in scripts:write(target/name,body)
+        js='\n'.join('<script src="'+name+'"></script>' for name in ['edition.js']+[n for n,_ in scripts]);styles='<link rel="stylesheet" href="styles.css">';csp="script-src 'self'"
+        text=text.replace("style-src 'unsafe-inline'","style-src 'self' 'unsafe-inline'").replace("form-action 'none'","form-action 'none'; frame-src 'none'; worker-src 'none'")
+        text=text.replace('沒有長駐 DB Session','沒有長駐 DB Session；15 分鐘閒置或 2 小時後需重新連線').replace('Database Connector · 安全連線','Desktop · 安全連線').replace('不會保存或要求 Oracle 密碼','Oracle 密碼僅暫存於原生記憶體，不傳入 WebView、不寫入磁碟').replace('Connector 啟動器','Desktop 原生視窗').replace('直接開啟 HTML 不會連接資料庫。請依 ZIP 內 README 啟動 C# Connector，並使用終端顯示的私人啟動連結。現有離線功能仍可使用。','Native Bridge 尚未就緒；請從 ODMS.Desktop.exe 啟動。現有離線功能仍可使用。')
+    else:
+        combined=code+'\n'.join(body for _,body in scripts);js='<script>\n'+combined+'</script>';styles='<style>\n'+css+'</style>';csp="script-src 'unsafe-inline'"
+        if edition=='offline':
+            digest=base64.b64encode(hashlib.sha256(('\n'+combined).encode('utf-8')).digest()).decode('ascii')
+            csp="script-src 'sha256-"+digest+"'"
+    text=text.replace('<!-- ODMS_SCRIPTS -->',js).replace('<!-- ODMS_STYLES -->',styles).replace('__ODMS_SCRIPT_CSP__',csp).replace('__ODMS_EDITION_LABEL__',label+' · Oracle 19c · v3.1.0-rc.6').replace('__ODMS_BODY_CLASS__','desktop' if edition=='desktop' else '').replace('<!-- ODMS_SIDEBAR -->',sidebar if edition=='desktop' else '')
+    write(output,text)
+print('PASS generated WebUI artifacts' if args.check else 'Built Desktop / Offline / legacy WebUI')

@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "reviewers": [
+    { "id": "DEV_REVIEWER", "publicKeyPem": "REPLACE_WITH_REVIEWER_PUBLIC_KEY_PEM", "profileIds": ["HR_DEV_EXEC"] }
+  ]
+}

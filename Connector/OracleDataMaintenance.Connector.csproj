@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><Version>3.1.0-rc.6</Version></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../src/ODMS.Application/ODMS.Application.csproj"/></ItemGroup>
+</Project>

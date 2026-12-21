@@ -1,0 +1,54 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ODMS.Desktop", "src\ODMS.Desktop\ODMS.Desktop.csproj", "{802812EF-A578-5246-9E04-6FE7453C67B6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ODMS.Application", "src\ODMS.Application\ODMS.Application.csproj", "{49EDEA0E-613D-5B4A-9424-134FEC4B011B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ODMS.Infrastructure", "src\ODMS.Infrastructure\ODMS.Infrastructure.csproj", "{ECBD3E8A-CF9A-570F-B4E2-CCDF19543C35}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OracleDataMaintenance.Connector", "Connector\OracleDataMaintenance.Connector.csproj", "{FDEE7C1E-E208-5B0F-8489-7D460C6C184E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GovernanceChecks", "tests\GovernanceChecks\GovernanceChecks.csproj", "{6F41F74C-E0A3-5581-BE3C-3CC4BE2D1DBD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EnterpriseChecks", "tests\EnterpriseChecks\EnterpriseChecks.csproj", "{22AF1F4C-2295-56C3-95ED-6F78C9AF98B0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DesktopPolicyChecks", "tests\DesktopPolicyChecks\DesktopPolicyChecks.csproj", "{2AEC893F-BC9B-523D-ADA3-A7254AC5258C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{802812EF-A578-5246-9E04-6FE7453C67B6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{802812EF-A578-5246-9E04-6FE7453C67B6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{802812EF-A578-5246-9E04-6FE7453C67B6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{802812EF-A578-5246-9E04-6FE7453C67B6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{49EDEA0E-613D-5B4A-9424-134FEC4B011B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{49EDEA0E-613D-5B4A-9424-134FEC4B011B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{49EDEA0E-613D-5B4A-9424-134FEC4B011B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{49EDEA0E-613D-5B4A-9424-134FEC4B011B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ECBD3E8A-CF9A-570F-B4E2-CCDF19543C35}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ECBD3E8A-CF9A-570F-B4E2-CCDF19543C35}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ECBD3E8A-CF9A-570F-B4E2-CCDF19543C35}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ECBD3E8A-CF9A-570F-B4E2-CCDF19543C35}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FDEE7C1E-E208-5B0F-8489-7D460C6C184E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FDEE7C1E-E208-5B0F-8489-7D460C6C184E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FDEE7C1E-E208-5B0F-8489-7D460C6C184E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FDEE7C1E-E208-5B0F-8489-7D460C6C184E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6F41F74C-E0A3-5581-BE3C-3CC4BE2D1DBD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F41F74C-E0A3-5581-BE3C-3CC4BE2D1DBD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6F41F74C-E0A3-5581-BE3C-3CC4BE2D1DBD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6F41F74C-E0A3-5581-BE3C-3CC4BE2D1DBD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{22AF1F4C-2295-56C3-95ED-6F78C9AF98B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{22AF1F4C-2295-56C3-95ED-6F78C9AF98B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{22AF1F4C-2295-56C3-95ED-6F78C9AF98B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{22AF1F4C-2295-56C3-95ED-6F78C9AF98B0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2AEC893F-BC9B-523D-ADA3-A7254AC5258C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2AEC893F-BC9B-523D-ADA3-A7254AC5258C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2AEC893F-BC9B-523D-ADA3-A7254AC5258C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2AEC893F-BC9B-523D-ADA3-A7254AC5258C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

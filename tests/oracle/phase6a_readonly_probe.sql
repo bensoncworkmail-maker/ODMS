@@ -1,0 +1,24 @@
+-- Oracle 19c, isolated DBA-approved DEV only; run in a NEW dedicated session.
+-- Verify connection descriptor/account first. No passwords or application data.
+-- Expected values must be compared to the configured profile by the tester.
+-- A PASS here does not certify the Connector's driver or a write procedure.
+SET SERVEROUTPUT ON
+SET FEEDBACK ON
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+SET TRANSACTION READ ONLY;
+SELECT SYS_CONTEXT('USERENV','DB_UNIQUE_NAME') AS DB_UNIQUE_NAME,
+       SYS_CONTEXT('USERENV','CON_NAME') AS CON_NAME,
+       SYS_CONTEXT('USERENV','SERVICE_NAME') AS SERVICE_NAME,
+       SYS_CONTEXT('USERENV','SESSION_USER') AS SESSION_USER,
+       SYS_CONTEXT('USERENV','NETWORK_PROTOCOL') AS NETWORK_PROTOCOL
+FROM SYS.DUAL;
+-- TCP_NNE only: separately verify AES and SHA-2 banners from this session.
+-- SELECT NETWORK_SERVICE_BANNER FROM SYS.V_$SESSION_CONNECT_INFO
+-- WHERE SID=TO_NUMBER(SYS_CONTEXT('USERENV','SID'));
+SELECT OWNER, OBJECT_NAME, PROCEDURE_NAME, OBJECT_ID, SUBPROGRAM_ID
+FROM SYS.ALL_PROCEDURES WHERE 1=0;
+SELECT OWNER, OBJECT_ID, SUBPROGRAM_ID, ARGUMENT_NAME, DATA_TYPE
+FROM SYS.ALL_ARGUMENTS WHERE 1=0;
+SELECT 1 AS READ_ONLY_PROBE FROM SYS.DUAL;
+ROLLBACK;
+-- No DML, DDL, COMMIT or procedure calls. Actual transaction gate remains BLOCKED.

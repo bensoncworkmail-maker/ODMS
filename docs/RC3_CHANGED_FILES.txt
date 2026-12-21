@@ -1,0 +1,35 @@
+Baseline: v3.1.0-rc.2
+No deletions. Paths relative to ODMS.sln.
+
+MODIFIED CHANGELOG.md
+MODIFIED Connector/OracleDataMaintenance.Connector.csproj
+MODIFIED Connector/wwwroot/index.html
+MODIFIED ODMS_Offline.html
+MODIFIED README.md
+MODIFIED SHA256SUMS.txt
+MODIFIED docs/PORTABLE_README.txt
+NEW docs/RC3_CHANGED_FILES.txt
+NEW docs/RELEASE_GATE_v3.1.0-rc.3.md
+NEW docs/TEST_REPORT_v3.1.0-rc.3.md
+MODIFIED docs/WINDOWS_ACCEPTANCE.md
+NEW src/ODMS.Application/ReadOnlySession.cs
+MODIFIED src/ODMS.Desktop/MainWindow.xaml
+MODIFIED src/ODMS.Desktop/MainWindow.xaml.cs
+MODIFIED src/ODMS.Desktop/ODMS.Desktop.csproj
+MODIFIED src/ODMS.Desktop/PasswordDialog.xaml
+MODIFIED src/ODMS.Desktop/PasswordDialog.xaml.cs
+MODIFIED src/ODMS.WebUI/dist/desktop/connection.js
+MODIFIED src/ODMS.WebUI/dist/desktop/desktop-workspace.js
+MODIFIED src/ODMS.WebUI/dist/desktop/index.html
+MODIFIED src/ODMS.WebUI/dist/desktop/native-bridge.js
+MODIFIED src/ODMS.WebUI/dist/desktop/object-explorer.js
+MODIFIED src/ODMS.WebUI/dist/desktop/styles.css
+MODIFIED src/ODMS.WebUI/modules/connection.js
+MODIFIED src/ODMS.WebUI/modules/desktop-workspace.js
+MODIFIED src/ODMS.WebUI/modules/native-bridge.js
+MODIFIED src/ODMS.WebUI/modules/object-explorer.js
+MODIFIED src/ODMS.WebUI/styles/desktop.css
+MODIFIED tests/DesktopPolicyChecks/Program.cs
+MODIFIED tests/test_desktop_ui.py
+MODIFIED tools/Publish-Desktop.ps1
+MODIFIED tools/build-webui.py

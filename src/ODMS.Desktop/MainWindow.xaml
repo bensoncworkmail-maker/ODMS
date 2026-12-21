@@ -1,0 +1,21 @@
+<Window x:Class="ODMS.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf" Title="Oracle Data Maintenance Studio — Release Candidate" Width="1440" Height="900" MinWidth="900" MinHeight="620" WindowStartupLocation="CenterScreen" Background="#EDF1F6">
+  <DockPanel>
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="設定">
+        <MenuItem Header="Connection Profile Manager（草稿）" Click="OpenProfileManager"/>
+        <MenuItem Header="匯入已核准新 Profile…" Click="ImportApprovedProfiles"/>
+        <MenuItem Header="開啟設定資料夾" Click="OpenConfigurationFolder"/>
+        <MenuItem Header="驗證目前連線及政策" Click="ValidateConfiguration"/>
+        <MenuItem Header="檢查 Profile 草稿（不匯入）" Click="ValidateProfileDraft"/>
+      </MenuItem>
+      <MenuItem Header="工具">
+        <MenuItem Header="離線 SQL Studio" Click="OpenOfflineStudio"/>
+        <MenuItem Header="Connection Profile Generator" Click="OpenProfileGenerator"/>
+        <MenuItem Header="Execution Journal Viewer" Click="OpenJournalViewer"/>
+      </MenuItem>
+      <MenuItem Header="說明"><MenuItem Header="關於 ODMS" Click="ShowAbout"/></MenuItem>
+    </Menu>
+    <Border DockPanel.Dock="Bottom" Background="#F4F6F8" BorderBrush="#D5DCE4" BorderThickness="0,1,0,0" Padding="12,6"><TextBlock x:Name="HostStatus" Foreground="#435365" Text="正在初始化 Desktop · 唯讀開發版" TextWrapping="Wrap"/></Border>
+    <Grid><wv:WebView2 x:Name="Browser"/><TextBlock x:Name="StartupMessage" Text="正在載入本機工作區…" FontSize="18" TextWrapping="Wrap" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid>
+  </DockPanel>
+</Window>
