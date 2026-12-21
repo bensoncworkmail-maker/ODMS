@@ -55,7 +55,7 @@ with sync_playwright() as pw:
         page.fill('.devModal textarea',text)
         page.locator('.devModal').get_by_role('button',name='匯入',exact=True).click()
     paste_rows("000323\tTEST\tA\tO'Brien\n000324\tTEST\tB\t中文")
-    dev_click('產生 SQL')
+    page.keyboard.press('Control+Enter')
     result=page.input_value('#devOutput')
     assert "O''Brien" in result and "'000323'" in result and '中文' in result, result
     page.locator('[aria-label="佔位符"]').first.select_option(index=2)
@@ -332,5 +332,48 @@ with sync_playwright() as pw:
     page.evaluate("""()=>{window.originalAiFixture=window.aiFixture;window.aiFixture=m=>{const d=originalAiFixture(m);if(m.command==='structure'&&m.payload.section==='columns'&&d.sections.includes('columns')){d.rows=Array.from({length:100},(_,i)=>['CAP_'+(m.payload.offset+i),'NUMBER']);d.hasMore=true;}return d;};}""")
     page.select_option('#aiPreset','sql');page.click('#aiCollect');expect(page.locator('#aiAck')).to_be_enabled(timeout=20000);assert 'Page limit reached.' in page.input_value('#aiPreview');expect(page.locator('#aiSummary')).to_contain_text('部分結果');page.check('#aiAck');page.click('#aiSaveJSON');limited=json.loads(page.evaluate('captured.at(-1).data'));assert limited['coverage']['incomplete'] and any(t['status']=='truncated' and len(t['rows'])==3000 for o in limited['objects'] for t in o['sections']);page.evaluate('()=>{window.aiFixture=window.originalAiFixture;}');assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2');print('PASS AI paging cap explicitly marked incomplete')
     page.set_viewport_size({'width':900,'height':620});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2');page.set_viewport_size({'width':1440,'height':900});page.evaluate('window.hold=true');page.click('#aiCollect');expect(page.locator('#aiCancel')).to_be_enabled();page.click('#aiCancel');expect(page.locator('#aiStatus')).to_contain_text('已取消');expect(page.locator('#aiSaveJSON')).to_be_disabled();assert page.input_value('#aiPreview')=='';page.evaluate('window.hold=false');page.evaluate('window.chrome.webview.emitExpiry()');expect(page.locator('#aiObjectList .ai-list-row')).to_have_count(0);expect(page.locator('#aiCollect')).to_be_disabled();assert page.input_value('#aiPreview')==''
-    assert not errors,errors;assert not external,external;assert page.evaluate("requests.every(r=>['profiles','test','catalog','structure','search','arguments','cancel','disconnect'].includes(r.command))");print('PASS AI arguments/source, inert preview, secret warning, invalidation, cancellation, expiry, responsive layout and no new bridge commands');b.close()
-
+    assert not errors,errors;assert not external,external;assert page.evaluate("requests.every(r=>['profiles','test','catalog','structure','search','arguments','cancel','disconnect'].includes(r.command))");print('PASS AI arguments/source, inert preview, secret warning, invalidation, cancellation, expiry, responsive layout and no new bridge commands')
+    page.evaluate('delete window.aiFixture')
+    page.click('#signal');page.select_option('#dbProfile','DEV_READ');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV')
+    page.keyboard.press('Escape')
+    page.evaluate("""()=>{
+       window.aiFixture=m=>{
+          let p=m.payload,row=['PKG_DEMO','PACKAGE BODY','INVALID','123',null,null,null];
+          const base={identity:responses.test.identity,owner:p.owner,offset:p.offset,hasMore:false,limitReached:false};
+          if(m.command==='catalog')return {...base,rows:[row]};
+          if(m.command==='structure'){
+             const d={...base,section:p.section,item:row,sections:['source','errors'],headers:['Line','Source'],rows:[]};
+             if(p.section==='source'){
+               d.hasMore=p.offset===0;
+               d.rows=p.offset?[['101','PROCEDURE TWO IS'],['102','BEGIN NULL; END;']]:Array.from({length:100},(_,i)=>[String(i+1),i?'-- TEST':'PROCEDURE ONE IS'])
+             }
+             if(p.section==='errors')d.rows=[['101','1','ERROR','synthetic']];
+             return d
+          }
+       }
+    }""")
+    page.click('#side [data-go=explore]')
+    db=page.locator('#databaseWorkspace')
+    db.get_by_text('PACKAGE BODY',exact=True).first.click()
+    db.locator('.node').first.click()
+    db.get_by_text('接續載入',exact=True).click()
+    expect(db.locator('#L101')).to_contain_text('TWO')
+    db.get_by_text('比較',exact=True).click()
+    db.get_by_text('建立本次快照',exact=True).click()
+    db.get_by_text('比較',exact=True).click()
+    db.locator('.pop').get_by_text(re.compile('^比對 ')).click()
+    expect(db.locator('.pop')).to_contain_text('0 行差異')
+    db.locator('.pop button').first.click()
+    db.get_by_text('編譯錯誤',exact=True).click()
+    db.get_by_text('跳至行 101',exact=True).click()
+    expect(db.locator('#L101.target')).to_be_visible()
+    db.get_by_text('＋ AI 片段',exact=True).first.click()
+    expect(page.locator('#aiObjectList')).to_contain_text('101–102')
+    page.select_option('#aiPreset','plsql');page.click('#aiCollect')
+    expect(page.locator('#aiAck')).to_be_enabled()
+    text=page.input_value('#aiPreview')
+    assert 'PROCEDURE TWO IS' in text and 'PROCEDURE ONE IS' not in text
+    expect(page.locator('#aiSaveJSON')).to_be_disabled()
+    assert not errors and not external,(errors,external)
+    print('PASS append source, snapshots, error jump, scoped AI review')
+    b.close()

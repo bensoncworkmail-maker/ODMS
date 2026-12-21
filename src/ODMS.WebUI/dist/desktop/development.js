@@ -237,10 +237,17 @@ function statement(r,seen,warn){
         output.value=g.sql=g.sql.split(/('(?:''|[^'])*')/).map((v,j)=>j%2?v:v.replace(/, /g,',\n    ')).join('')
     }
  }
+ // Rebuilding the grid can return focus to the document body after paste.
+ document.addEventListener('keydown',e=>{
+    if(e.ctrlKey&&e.key==='Enter'&&!e.isComposing&&output?.isConnected&&
+       !document.querySelector('dialog[open]')&&document.body.classList.contains('editing')){
+        e.preventDefault();generate(true)
+    }
+ });
  function render(){
     if(!g)return create();
     const doc=el('div',undefined,'devDoc'),layoutBox=el('div',undefined,'devZones'+(layout?' devSplit':''));
-    doc.tabIndex=-1;doc.onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();generate(true)}};
+
     const tabs=sheets.map((s,i)=>btn((i+1)+'　'+s.name,()=>{g=s;zoom=-1;render()},s===g?'active':''));
     doc.append(box(...tabs,btn('＋',()=>create()),btn('×',()=>{
         if(!confirm('關閉本分頁並捨棄內容？'))return;
