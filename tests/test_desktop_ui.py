@@ -45,6 +45,43 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     expect(page.locator('#aboutDialog')).to_be_hidden()
     print('PASS Desktop version, host revision, mismatch and history')
+    # Unified Workspace: local documents must not talk to the bridge.
+    before=page.evaluate('requests.length')
+    page.click('#side [data-go=generator]')
+    def dev_click(label):
+        page.locator('.devDoc').get_by_role('button',name=label,exact=True).first.click(timeout=4000)
+    def paste_rows(text):
+        dev_click('貼上資料')
+        page.fill('.devModal textarea',text)
+        page.locator('.devModal').get_by_role('button',name='匯入',exact=True).click()
+    paste_rows("000323\tTEST\tA\tO'Brien\n000324\tTEST\tB\t中文")
+    dev_click('產生 SQL')
+    result=page.input_value('#devOutput')
+    assert "O''Brien" in result and "'000323'" in result and '中文' in result, result
+    page.locator('[aria-label="佔位符"]').first.select_option(index=2)
+    expect(page.locator('#devTpl')).to_have_value(re.compile(r'\{ORGAN_ID\}'))
+    dev_click('產生 SQL')
+    page.click('#side [data-go=audit]')
+    page.click('#side [data-go=generator]')
+    assert result==page.input_value('#devOutput')
+    dev_click('SQL Builder')
+    page.select_option('.devDoc [aria-label="SQL 類型"]',label='DELETE')
+    dev_click('產生 SQL')
+    expect(page.locator('.devNotice')).to_contain_text('WHERE')
+    assert not page.input_value('#devOutput')
+    dev_click('欄位設定')
+    page.locator('.devModal input[type=checkbox]').first.check()
+    page.locator('.devModal').get_by_text('套用',exact=True).click()
+    for op in ['INSERT','UPDATE','MERGE','SELECT','DELETE']:
+        page.select_option('.devDoc [aria-label="SQL 類型"]',label=op)
+        dev_click('產生 SQL')
+        assert page.input_value('#devOutput').startswith(op)
+    dev_click('草稿')
+    expect(page.locator('#devEditor')).to_have_value(re.compile('WHERE'))
+    assert page.evaluate('requests.length')==before
+    assert not page.evaluate("""Object.keys(localStorage).some(k=>localStorage.getItem(k).includes('000323'))""")
+    print('PASS Unified Workspace template escaping, tabs, five builders, draft, no native requests')
+    page.click('#side [data-go=start]')
     expect(page.locator('#liveRows')).to_contain_text('尚未匯入')
     page.set_viewport_size({'width':560,'height':780})
     page.click('#navBtn')
@@ -87,6 +124,33 @@ with sync_playwright() as pw:
     assert page.evaluate("requests.some(r=>r.command==='profiles')"), errors
     expect(page.locator('#dbProfile option')).to_have_count(2)
     assert page.locator('#dbEnterprise').is_hidden();page.fill('#desktopProfileSearch','not matched');expect(page.locator('#dbProfile option')).to_have_count(1);page.fill('#desktopProfileSearch','dev');expect(page.locator('#dbProfile option')).to_have_count(2);page.select_option('#dbProfile','DEV_READ');expect(page.locator('#desktopProfileSummary')).to_contain_text('DEV_READ');page.fill('#desktopProfileSearch','not matched');assert page.input_value('#dbProfile')=='DEV_READ';expect(page.locator('#desktopProfileSummary')).to_contain_text('尚未驗證');page.fill('#desktopProfileSearch','');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside');expect(page.locator('#dbDialog')).to_be_hidden();expect(page.locator('#desktopObjectPage')).to_be_visible();assert page.locator('#dbObjectCard').evaluate("e=>!e.closest('dialog')");expect(page.locator('#objectPageIdentity')).to_contain_text('已連線');page.click('#dbObjectFind');expect(page.locator('#dbObjects')).to_contain_text('F_STAFF');page.click('#dbObjects button');expect(page.locator('#dbColumns')).to_contain_text('STAFF_ID');expect(page.locator('#objectTab-constraints')).to_be_visible();page.fill('#objectDetailFilter','not found');expect(page.locator('#dbColumns')).to_contain_text('沒有符合');page.fill('#objectDetailFilter','');expect(page.locator('#dbColumns')).to_contain_text('STAFF_ID');assert page.evaluate('requests.every(r=>Object.keys(r).sort().join()===\'command,id,payload\'&&!JSON.stringify(r).includes(\'password\'))');print('PASS profiles, verified identity, objects, no credential or HTTP transport')
+    page.evaluate("""()=>{
+        window.aiFixture=m=>{
+          if(m.command!=='structure')return responses[m.command];
+          const column=(n,t,pk)=>[n,t,'32','32','C',null,null,'N','1','NO','NO','NO',null,pk,null];
+          return {...responses.structure,rows:[column('STAFF_ID','VARCHAR2','1'),column('SEQ_NO','NUMBER','2'),column('LABEL','VARCHAR2',null)]};
+        }
+    }""")
+    page.click('#side [data-go=explore]')
+    explorer=page.locator('#databaseWorkspace')
+    expect(explorer.locator('#bottom')).to_have_class(re.compile('closed'))
+    explorer.get_by_text('TABLE',exact=True).first.click()
+    explorer.locator('.node').first.click(button='right')
+    explorer.get_by_text('產生 SQL',exact=True).click()
+    paste_rows("001\t2\tTest")
+    page.select_option('.devDoc [aria-label="SQL 類型"]',label='UPDATE')
+    dev_click('產生 SQL')
+    assert "WHERE STAFF_ID = '001' AND SEQ_NO = 2" in page.input_value('#devOutput')
+    paste_rows("001\t2\tA\n001\t2\tB")
+    dev_click('產生 SQL')
+    expect(page.locator('.devNotice')).to_contain_text('重複')
+    assert not page.input_value('#devOutput')
+    print('PASS metadata-assisted composite keys and duplicate refusal')
+    page.evaluate("delete window.aiFixture")
+    page.click('#side [data-go=explore]')
+    explorer.locator('#filter').press('Enter')
+    explorer.locator('#toggle').click()
+    explorer.locator('#help').click()
     page.evaluate("""()=>{
       window.aiFixture=m=>{
         const p=m.payload,base={identity:responses.test.identity,owner:p.owner,offset:p.offset,hasMore:false,limitReached:false};

@@ -104,13 +104,21 @@ if(desktopMode){
     const connect=el('button','連線設定','small');connect.id='objectPageConnection';connect.type='button';connect.onclick=open;
     const disconnect=el('button','中斷連線','small');disconnect.id='objectPageDisconnect';disconnect.type='button';disconnect.onclick=()=>$('dbDisconnect').click();
     databaseExplorer=createDatabaseExplorer({
+        addAi:(owner,rows,range)=>aiContext.add(owner,rows,range),
+        routine:(owner,name)=>{
+            open();$('dbOwner').value=owner;$('dbOwner').onchange();
+            $('dbSearch').value=name;$('dbSearch').oninput();$('dbFind').click()
+        },
         owners:()=>Array.from($('dbOwner').options,o=>o.value).filter(Boolean),
         label:()=>active.label,busy:()=>busy,cancel,
         request:(path,payload,after)=>request(path,{profileId:active.id,...payload},after)
     });
     function exploreDatabase(){
         if(busy)return;
-        if(verified)databaseExplorer.show();
+        if(verified){
+            if($('dbDialog').open)$('dbDialog').close();
+            databaseExplorer.show($('desktopDatabase').dataset.inline==='yes')
+        }
         else if(!$('dbDialog').open)open();
         else status('請先選擇 Profile 並測試連線。');
     }

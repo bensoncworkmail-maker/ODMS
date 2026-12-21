@@ -18,6 +18,23 @@ main{min-width:0;display:grid;grid-template-columns:var(--tree) 5px 1fr;min-heig
 #viewStatus span,#count span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #count{min-width:0}
 #dock b,#toggle{flex:none}
+#shell{--blue:#086c63;position:relative}
+:host-context(.inWorkspace) #shell{height:calc(100dvh - 56px);grid-template-rows:45px minmax(0,1fr) 26px}
+header .logo,header strong,header small,header .tag,header .sim{display:none}
+header{background:#fff;color:#173c4b;border-bottom:1px solid var(--line);gap:5px}
+header button,header #quick,header #menu,header #help{background:#f3f8fa;color:#173c4b;border:1px solid var(--line)}
+header #quick{min-width:80px;flex:1;max-width:390px}
+.pop{position:absolute;z-index:15;top:52px;right:12px;max-height:calc(100% - 80px);max-width:95%;min-width:min(300px,90%);padding:12px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 40px #1234}
+.pop>.bar{position:sticky;top:0;background:white;z-index:6}
+.pop>button,.branches>button{display:block;text-align:left;width:100%;margin:4px 0}
+.pop td{white-space:pre-wrap;overflow-wrap:anywhere;min-width:60px}
+.pop tr.diff td{background:#fff0d8}
+.resize{display:block;resize:horizontal;overflow:auto;min-width:65px}
+#page th:first-child,#page td:first-child{position:sticky;left:0;background:#f4f8fa}
+#page th:first-child{z-index:4}
+#find,.row,header{overflow:auto}
+#find button,.row button{flex:none}
+@media(max-width:680px){header{padding:0 3px}header .grow{display:none}header button{padding:4px}}
 </style><div id="shell">
 <header><button id="menu" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="help" title="返回工作區">返回</button></header>
 <main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="篩選名稱後按 Enter…"><div id="tree"></div><div class="bar muted" id="treeInfo"></div></aside>

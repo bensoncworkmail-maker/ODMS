@@ -15,6 +15,7 @@ try {
     Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"ddl\"}")) is StructureRequest { Offset:0 },"DDL typed request");
     Reject(()=>service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"ddl\",\"offset\":100}")),"DDL nonzero page rejected");
     Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"relationships\"}")) is StructureRequest,"relationships typed request");
+    Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"errors\"}")) is StructureRequest,"errors typed request");
     Check(service.Parse("catalog",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"searchMode\":\"source\",\"query\":\"ABC\"}")) is CatalogRequest { SearchMode:"source" },"source search typed");
     Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA",null,"A",0,"sql")),"unknown search mode");
     Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA",null," ",0,"source")),"empty source scan");

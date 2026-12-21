@@ -210,7 +210,24 @@ public partial class MainWindow : Window {
             Browser.CoreWebView2.PostWebMessageAsJson(json);
         }catch{/* renderer closed; never log request data */}
     }
-    void OnClosing(object? sender,CancelEventArgs e){
+    bool checkingDrafts,confirmedClose;
+    async void OnClosing(object? sender,CancelEventArgs e){
+        if(checkingDrafts){e.Cancel=true;return;}
+        if(!confirmedClose&&!allowClose&&!closing&&!initializing&&Trusted(Browser.Source?.AbsoluteUri)){
+            // Cancel this request before awaiting. Read one Boolean, never document contents.
+            e.Cancel=true;
+            checkingDrafts=true;
+            bool warn=true;
+            try{
+                var result=await Browser.CoreWebView2.ExecuteScriptAsync("window.odmsHasDrafts?.()").WaitAsync(TimeSpan.FromSeconds(2));
+                warn=result!="false";
+            }catch{ /* Renderer unavailable: let the user decide. */ }
+            checkingDrafts=false;
+            if(warn&&MessageBox.Show(this,"工作區可能有尚未儲存的資料、範本或 SQL。關閉後將會遺失。繼續關閉？","ODMS",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            confirmedClose=true;
+            Dispatcher.BeginInvoke(new Action(Close));
+            return;
+        }
         sessionTimer.Stop();ClearSession();
         if(allowClose){WindowPreferences.Save(this,dataDirectory);Browser.Dispose();return;}
         if(initializing||operation is not null){e.Cancel=true;closing=true;operation?.Cancel();HostStatus.Text="正在取消唯讀請求並安全關閉…";return;}

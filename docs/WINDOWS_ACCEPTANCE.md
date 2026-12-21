@@ -62,3 +62,9 @@ The supplied Oracle SQL probe (`tests/oracle/phase6a_readonly_probe.sql`) is for
 - C64: Open source/DDL in SQL editor, edit, search, wrap, compare, restore, cancel, copy/save after review; disconnect/expiry clears editor even when open. No execution route or SQL autosave; test large source, line cap, 100/125/150% DPI.
 - C65: Create/load/overwrite/delete multiple named AI sets, restart to verify persistence; inspect WebView2 preferences for categories/name only and old format compatibility. Changing template invalidates preview/ack.
 - C66: Windows build with warnings-as-errors, .NET policy suites, HTTP smoke, NuGet audit, publish portable, validate manifest/extract, clean VM and signing/installer requirements still apply.
+
+## RC10 additional gate
+
+Run the [Unified Workspace walkthroughs](RELEASE_GATE_v3.1.0-rc.10.md) with existing
+settings and a clean test user. Confirm the close prompt defaults to No, dismissal
+leaves the session intact and confirmed close still cancels outstanding requests.

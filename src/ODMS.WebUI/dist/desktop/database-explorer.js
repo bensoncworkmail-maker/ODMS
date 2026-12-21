@@ -21,7 +21,7 @@ function syntax(s,q){
  return s.split(/(--.*|'[^']*'|\b(?:CREATE|OR|REPLACE|PACKAGE|BODY|AS|IS|IN|BEGIN|END|SELECT|FROM|WHERE|AND|IF|THEN|NUMBER|VARCHAR2|RETURN|PROCEDURE|FUNCTION|EXCEPTION|WHEN|INTO|CONSTANT|VIEW|TABLE|DATE|TRIGGER|FOR|ON|PRIMARY|KEY|TYPE|NULL)\b|\b\d+\b)/gi).map((x,i)=>i%2?'<span class="'+(x.startsWith('--')?'com':x.startsWith("'")?'str':/^\d/.test(x)?'num':'kw')+'">'+esc(x)+'</span>':esc(x)).join('')
 }
 const types=['TABLE','VIEW','MATERIALIZED VIEW','PACKAGE','PACKAGE BODY','FUNCTION','PROCEDURE','TRIGGER','INDEX','SEQUENCE','SYNONYM','TYPE','TYPE BODY','JAVA SOURCE'];
-const labels={columns:'欄位',constraints:'約束',indexes:'索引',triggers:'觸發器',source:'原始碼',dependencies:'依賴',dependents:'被引用',properties:'屬性',attributes:'屬性欄位',partitions:'分割區',subpartitions:'子分割區',ddl:'DDL',relationships:'關聯'};
+const labels={errors:'編譯錯誤',columns:'欄位',constraints:'約束',indexes:'索引',triggers:'觸發器',source:'原始碼',dependencies:'依賴',dependents:'被引用',properties:'屬性',attributes:'屬性欄位',partitions:'分割區',subpartitions:'子分割區',ddl:'DDL',relationships:'關聯'};
 let current,tabs=[],closed=[],favorites=new Map(),only=false,job,search,schemas=[];
 function button(text,fn,cls){
     const b=el('button',text,cls);
@@ -45,6 +45,103 @@ function showProgress(area,message){
         if(!scanning)status.hidden=true;
     };
 }
+// Session-only tools. Always resolve metadata with the same owner and object revision.
+let trail=[],cursor=-1,going=false,baseline=null,dragKey,overlay;
+function clearTools(){
+    overlay?.remove();overlay=null;
+}
+function popup(title,...nodes){
+    clearTools();overlay=el('div',undefined,'pop');
+    overlay.setAttribute('role','dialog');
+    const bar=el('div',undefined,'bar');bar.append(el('b',title,'grow'),button('關閉 ×',clearTools));
+    overlay.append(bar,...nodes);$('shell').append(overlay);bar.lastChild.focus()
+}
+function historyMove(delta){
+    const entry=trail[cursor+delta];if(!entry||job)return;
+    cursor+=delta;going=true;
+    openItem(entry,entry.section,entry.offset,entry.line).finally(()=>going=false)
+}
+async function sectionData(t,key,offset=0){
+    const data=await read('structure',{owner:t.owner,objectId:Number(t.row[3]),section:key,offset},'viewer','正在讀取 '+(labels[key]||key)+'…');
+    if(!data)return;
+    if(data.section!==key||!data.sections.includes(key)||[0,1,3,4,6].some(i=>data.item[i]!==t.row[i]))return note('權限或物件已變更，請重新查詢');
+    return data
+}
+async function generateFor(t){
+    clearTools();
+    const d=await sectionData(t,'columns');if(!d)return;
+    const rows=d.rows.filter(r=>r[9]!=='YES'&&r[10]!=='YES'&&r[11]!=='YES');
+    if(d.hasMore||d.limitReached||!rows.length||rows.some(r=>r.length<14||!/^[A-Z][A-Z0-9_$#]{0,127}$/.test(r[0]))||!/^[A-Z][A-Z0-9_$#]{0,127}$/.test(t.name)||d.rows.some(r=>r[13]&&!rows.includes(r)))
+        return popup('不能自動映射',el('p','欄位中繼資料不完整、超過 100 欄或含不可編輯主鍵。請改用手動 SQL Builder。'));
+    exit();document.dispatchEvent(new CustomEvent('odms-generate',{detail:{name:t.owner+'.'+t.name,rows}}))
+}
+function ai(t,range){
+    if(ctx.busy())return note('請等候查詢完成');
+    exit();ctx.addAi(t.owner,[t.row],range);document.dispatchEvent(new CustomEvent('odms-route',{detail:'ai'}))
+}
+function actions(t){
+    const items=[button('開啟物件',()=>{clearTools();openItem(t)}),button('複製完整名稱',()=>copyText(t.owner+'.'+t.name)),
+        button('依賴樹',()=>dependencies(t)),button('影響分析',()=>impact(t)),button('尋找引用',()=>references(t.name)),button('加入 AI Context',()=>ai(t))];
+    if(t.type==='TABLE'&&!t.row[4])items.unshift(button('產生 SQL',()=>generateFor(t)),button('ER 關聯圖',()=>{clearTools();openItem(t,'relationships')}));
+    if(['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION'].includes(t.type))items.push(button('程序參數與映射',()=>{exit();ctx.routine(t.owner,t.name)}));
+    popup(t.owner+'.'+t.name,...items)
+}
+function references(name){
+    clearTools();dock(true);$('q').value=name;$('kind').value='原始碼';$('scope').value=current?.owner||'';
+    $('searchbar').requestSubmit()
+}
+async function locate(owner,name,type){
+    if(!name||name.length>128)return note('請選取物件名稱');
+    const res=await read('catalog',{owner,objectType:type||null,query:name,offset:0},'viewer','正在尋找定義…');
+    if(!res)return;
+    const rows=res.rows.filter(r=>r[0].toUpperCase()===name.toUpperCase()&&(!type||type===r[1]));
+    if(!rows.length)return popup('查無定義',el('p','核准 Schema 的首批結果沒有完全相同的名稱，可透過全域搜尋繼續。'));
+    if(rows.length===1){clearTools();return openItem(item(owner,rows[0]))}
+    popup('選擇定義',...rows.map(r=>button(r[0]+' · '+r[1],()=>{clearTools();openItem(item(owner,r))})))
+}
+async function dependencies(t){
+    clearTools();const d=await sectionData(t,'dependencies');if(!d)return;
+    const list=el('div',undefined,'branches');
+    for(const r of d.rows)list.append(button('↳ '+r[0]+' · '+r[1],()=>locate(t.owner,r[0],r[1])));
+    popup(t.name+' · 同 Schema 直接依賴',el('p',d.rows.length?'開啟節點可繼續追蹤依賴。':'未找到可見依賴'),list,
+        button(d.hasMore?'完整分頁 →':'檢視依賴',()=>{clearTools();openItem(t,'dependencies')}))
+}
+async function impact(t){
+    clearTools();const a=await sectionData(t,'dependencies');if(!a)return;
+    const b=await sectionData(t,'dependents');if(!b)return;
+    const text=[t.owner+'.'+t.name,'僅同 Schema 可見直接關係，不涵蓋動態 SQL。',...[a,b].flatMap(d=>[
+        labels[d.section]+(d.hasMore||d.limitReached?'（僅首批）':''),...d.rows.map(r=>'  '+r.join(' · '))])].join('\n');
+    popup('影響分析',el('pre',text),button('匯出報告',()=>downloadText('impact.txt',text,'text/plain')))
+}
+function snapshot(t,d){
+    const text=d.rows.map(r=>t.section==='source'?r[1]?.replace(/[\r\n]+$/,''):t.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
+    const title=ctx.label()+' · '+t.owner+'.'+t.name+' · '+labels[t.section]+' · '+t.range+(d.hasMore||t.offset?'（部分）':'');
+    const compare=(other,label)=>{
+        const a=other.split(/\r?\n/),b=text.split(/\r?\n/),table=el('table'),delta=[];
+        if(Math.max(a.length,b.length)>10000)return popup('檔案過大',el('p','請選擇一萬行以內的檔案'));
+        for(let i=0;i<Math.max(a.length,b.length);i++){
+            const tr=table.insertRow();
+            if(a[i]!==b[i]){tr.className='diff';delta.push(tr)}
+            for(const v of [i+1,a[i],b[i]])tr.insertCell().textContent=v??''
+        }
+        let i=-1;
+        const jump=n=>{if(delta.length)delta[i=(i+n+delta.length)%delta.length].scrollIntoView({block:'center'})};
+        popup(delta.length+' 行差異 · 按行號比較',el('p','左側 '+label+'　／　右側 '+title),button('上一處',()=>jump(-1)),button('下一處',()=>jump(1)),table)
+    };
+    const f=el('input');f.type='file';f.accept='.sql,.txt,.json';
+    f.onchange=async()=>{
+        const file=f.files[0],active=overlay;if(!file)return;
+        if(file.size>1024*1024)return alert('本機檔案上限 1 MB');
+        const content=await file.text();if(overlay===active)compare(content,file.name)
+    };
+    const items=[el('p',title),el('p','比對目前已載入內容。快照只保留到斷線。跨環境請先核准並另存，再切換連線及選取檔案。'),
+        button('建立本次快照',()=>{baseline={text,title};clearTools();note('已建立快照')}),
+        button('另存目前內容',()=>{if(confirm('請先確認可將此中繼資料儲存至本機。'))downloadText('snapshot.txt',text,'text/plain')}),
+        el('b','本機 SQL 或其他環境快照'),f];
+    if(baseline)items.push(button('比對 '+baseline.title,()=>compare(baseline.text,baseline.title)));
+    popup('比較與快照',...items)
+}
+
 function stop(){
     if(!job)return;
     job.clear();
@@ -52,10 +149,12 @@ function stop(){
     ctx.cancel();
 }
 function reset(){
-    stop();dialog.close();root.replaceChildren();
+    clearTools();trail=[];cursor=-1;baseline=null;stop();dialog.close();root.replaceChildren();
     current=search=null;tabs=[];closed=[];favorites.clear();only=false;schemas=[];
 }
+document.addEventListener('odms-leave-explorer',()=>{if(dialog.open)exit()});
 function exit(){
+    clearTools();
     if(job){
         const scanning=job.area==='results';
         stop();note('已取消請求');
@@ -86,6 +185,7 @@ function item(owner,row){
 }
 function node(d){
     const b=button('',()=>openItem(d),'node');
+    b.oncontextmenu=e=>{e.preventDefault();actions(d)};
     b.dataset.key=d.key;b.title=d.owner+'.'+d.name+' · '+d.type;
     b.append(el('span',d.name),el('small',(favorites.has(d.key)?'★ ':'')+d.type+(d.row[2]==='INVALID'?' !':'')));
     b.classList.toggle('on',current?.key===d.key);
@@ -141,6 +241,11 @@ function tree(){
     }
 }
 function select(t){
+    if(t&&!going&&current!==t){
+        trail.splice(cursor+1);
+        const {owner,row,section,offset,name,type,key,line}=t;
+        trail.push({owner,row,section,offset,name,type,key,line});if(trail.length>40)trail.shift();cursor=trail.length-1
+    }
     if(current?.panel){current.top=$('page').scrollTop;current.left=$('page').scrollLeft}
     current=t;
     $('viewer').replaceChildren();$('tabs').replaceChildren();
@@ -154,6 +259,11 @@ function select(t){
             closed.unshift(entry);closed.length=Math.min(5,closed.length);
             tabs=tabs.filter(x=>x!==entry);select(entry===current?tabs.at(-1):current);
         });
+        tab.draggable=true;tab.ondragstart=()=>dragKey=entry.key;
+        tab.ondragover=e=>e.preventDefault();tab.ondrop=e=>{
+            e.preventDefault();const from=tabs.findIndex(x=>x.key===dragKey),to=tabs.indexOf(entry);
+            if(from>=0&&to>=0){tabs.splice(to,0,tabs.splice(from,1)[0]);select(current)}
+        };
         close.title='關閉分頁';close.disabled=entry.pin;tab.append(pick,close);$('tabs').append(tab);
     }
     if(closed.length)$('tabs').append(button('重開分頁',()=>{if(tabs.length>=12)return note('請先關閉分頁');const x=closed.shift();tabs.push(x);select(x)}));
@@ -174,6 +284,7 @@ async function openItem(d,section,offset=0,line=0,term=''){
     const data=await read('structure',{owner:d.owner,objectId:Number(d.row[3]),section,offset},
         'viewer',action+'… '+d.owner+'.'+d.name+' · 第 '+(offset/100+1)+' 頁');
     if(!data)return;
+    if(prev&&!tabs.includes(prev))return;
     if(data.section!==section||[0,1,3,4,6].some(i=>data.item[i]!==d.row[i]))return note('物件已變更，請重新搜尋。');
     const t={...d,section,offset,line,term,pin:prev?.pin,wrap:prev?.wrap};
     closed=closed.filter(x=>x.key!==t.key);
@@ -193,6 +304,19 @@ function render(t,d){
     const {section,offset,panel}=t;
     const heading=el('div',undefined,'row'),title=el('div',undefined,'grow');
     title.append(el('small',t.owner+' / '+t.type,'muted'),el('h2',t.name));
+    if(section==='source'&&d.hasMore){
+        toolsAppend();
+        function toolsAppend(){
+            const more=button('接續載入',async()=>{
+                const offset=t.offset+d.rows.length;
+                const next=await sectionData(t,'source',offset);
+                if(!next||current!==t)return;
+                d.rows.push(...next.rows);d.hasMore=next.hasMore;d.limitReached=next.limitReached;
+                t.panel.replaceChildren();render(t,d);select(t);focusLine(offset+1)
+            });
+            more.disabled=d.rows.length>=5000;heading.append(more)
+        }
+    }
     const star=button(favorites.has(t.key)?'★':'☆',()=>{
         if(favorites.has(t.key))favorites.delete(t.key);
         else favorites.set(t.key,item(t.owner,t.row));
@@ -201,7 +325,7 @@ function render(t,d){
     });
     star.title='本次連線收藏';
     const pin=button(t.pin?'取消固定':'固定',()=>{t.pin=!t.pin;pin.textContent=t.pin?'取消固定':'固定';select(t)});
-    heading.append(title,el('span',d.item[2],d.item[2]==='VALID'?'good':'bad'),star,pin);
+    heading.append(title,button('比較',()=>snapshot(t,d)),button('＋ AI',()=>ai(t)),button('⋯',()=>actions(t)),el('span',d.item[2],d.item[2]==='VALID'?'good':'bad'),star,pin);
     const tools=el('div',undefined,'tools'),body=el('div',undefined,'body'),page=el('div');
     page.id='page';body.append(page);panel.append(heading,tools,body);
     for(const s of d.sections)tools.append(button(labels[s]||s,()=>openItem(t,s),s===section?'on':''));
@@ -213,7 +337,7 @@ function render(t,d){
         if(match)openItem(item(t.owner,match));else note('本頁找不到配對，請用全域搜尋');
     }));
     if(offset)tools.append(button('上一頁',()=>openItem(t,section,offset-100,0,t.term)));
-    if(d.hasMore)tools.append(button('下一頁',()=>openItem(t,section,offset+100,0,t.term)));
+    if(d.hasMore)tools.append(button('下一頁',()=>openItem(t,section,offset+d.rows.length,0,t.term)));
     t.range=(d.rows.length?(offset+1)+'–'+(offset+d.rows.length):'0')+(d.limitReached?' · 已達上限':'');
     if(!d.rows.length){
         page.append(el('p',!d.sections.includes(section)?'此物件或 Profile 不提供此區段，請選擇其他頁籤。':d.ddlStatus||'沒有資料','empty'));
@@ -221,10 +345,22 @@ function render(t,d){
     }
     if(section==='source'&&d.sections.includes('source'))return source(t,d.rows,page,body,tools);
     const table=el('table'),head=table.createTHead().insertRow();
-    for(const h of d.headers)head.append(el('th',h));
+    for(const h of d.headers){const cell=el('th');cell.append(el('span',h,'resize'));head.append(cell)}
+    if(['dependencies','dependents','errors'].includes(section))head.prepend(el('th','導覽'));
     const rows=table.createTBody();
+    if(section==='relationships'){
+        const graph=el('div',undefined,'branches');
+        for(const [child,fk,parent,pk] of d.rows){
+            const edge=el('div');
+            edge.append(button(child+'.'+fk,()=>locate(t.owner,child,'TABLE')),el('span','　N ─────▶ 1　'),button(parent+'.'+pk,()=>locate(t.owner,parent,'TABLE')));
+            graph.append(edge)
+        }
+        page.append(graph)
+    }
     d.rows.forEach((r,i)=>{
         const tr=rows.insertRow();tr.id='L'+(offset+i+1);
+        if(section==='errors'&&Number(r[0])>0)tr.insertCell().append(button('跳至行 '+r[0],()=>openItem(t,'source',Math.floor((Number(r[0])-1)/100)*100,Number(r[0]))));
+        if(section==='dependencies'||section==='dependents')tr.insertCell().append(button('開啟',()=>locate(t.owner,r[0],r[1])));
         for(const v of r){const cell=tr.insertCell();cell.textContent=v??'';cell.style.whiteSpace='pre'}
     });
     page.append(table);
@@ -256,16 +392,26 @@ function source(t,rows,page,body,tools){
         const n=go.valueAsNumber;
         if(!Number.isInteger(n)||n<1||n>1000100)return note('請輸入有效行號');
         const start=Math.floor((n-1)/100)*100;
-        if(start===t.offset)focusLine(n);else openItem(t,'source',start,n,t.term);
+        if(n>t.offset&&n<=t.offset+rows.length)focusLine(n);else openItem(t,'source',start,n,t.term);
     }
     go.onkeydown=e=>{if(e.key==='Enter')jump()};
     needle.oninput=paint;needle.onkeydown=e=>{if(e.key==='Enter')move(e.shiftKey?-1:1)};
     find.append(needle,button('↑',()=>move(-1)),button('↓',()=>move(1)),total,go,button('跳行',jump));
     body.before(find);page.append(code);body.append(outline);
-    outline.append(el('b','本頁大綱'));
+    const selection=()=>window.getSelection()?.toString().trim()||needle.value.trim();
+    find.append(button('到定義',()=>locate(t.owner,selection().split('.').at(-1))),button('找引用',()=>references(selection())));
+    outline.append(el('b','已載入大綱'));
     for(const [n,text] of rows){
         const m=/^\s*(?:PROCEDURE|FUNCTION|PACKAGE(?: BODY)?)\s+([\w$#".]+)/i.exec(text);
-        if(m)outline.append(button(n+'  '+m[1],()=>focusLine(n)));
+        if(m){
+            outline.append(button(n+'  '+m[1],()=>focusLine(n)));
+            if(/^\s*(PROCEDURE|FUNCTION)\s/i.test(text))outline.append(button('＋ AI 片段',()=>{
+                const start=rows.findIndex(r=>r[0]===n);
+                const next=rows.slice(start+1).find(r=>/^\s*(PROCEDURE|FUNCTION)\s/i.test(r[1]));
+                const end=next?Number(next[0])-1:Number(rows.at(-1)[0]);
+                if(confirm('只選取已載入第 '+n+'–'+end+' 行。依大綱分段，可能不完整，請審閱。'))ai(t,{start:Number(n),end})
+            }))
+        }
     }
     outline.hidden=outline.children.length===1;
     tools.append(button('折行',()=>{t.wrap=!t.wrap;code.classList.toggle('wrap',t.wrap)}),
@@ -314,15 +460,21 @@ function setTreeHidden(hidden){
     $('shell').classList.toggle('hide',hidden);
     $('menu').setAttribute('aria-expanded',String(!hidden));
 }
-function show(){
-    dialog.showModal();
+function show(docked=false){
+    dialog.classList.toggle('inWorkspace',docked);
+    if(!dialog.open){if(docked)dialog.show();else dialog.showModal()}
     if($('shell'))return;
     root.append(document.getElementById('databaseTemplate').content.cloneNode(true));
     root.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=icon(e.dataset.i));
     schemas=ctx.owners();$('profile').textContent=ctx.label();
     for(const o of schemas)$('scope').append(new Option(o,o));
     $('scope').options[0].textContent='全部已載入 Schema';
+    if(docked)dock(false);
     $('help').onclick=exit;
+    $('quick').before(button('←',()=>historyMove(-1)),button('→',()=>historyMove(1)),button('最近',()=>{
+        const recent=[...new Map(trail.map(x=>[x.key,x])).values()].reverse();
+        popup('最近物件',...recent.map(x=>button(x.owner+'.'+x.name,()=>{clearTools();openItem(x)})))
+    }));
     $('menu').onclick=()=>setTreeHidden(!$('shell').classList.contains('hide'));
     $('fav').onclick=()=>{only=!only;tree()};
     $('fold').onclick=()=>root.querySelectorAll('details').forEach(g=>g.open=false);
@@ -347,13 +499,17 @@ function show(){
     for(const axis of ['x','y']){
         const g=$(axis),x=axis==='x';
         const size=n=>$('shell').style.setProperty(x?'--tree':'--panel',(x?Math.max(215,Math.min(480,n,innerWidth-490)):Math.max(132,Math.min(innerHeight*.36,n)))+'px');
+        try{const v=Number(localStorage.getItem('odms.explorer.'+axis));if(v>0)size(v)}catch{}
+        const remember=()=>{try{localStorage.setItem('odms.explorer.'+axis,String(x?$('tree').offsetWidth:$('bottom').offsetHeight))}catch{}};
+        g.onpointerup=remember;g.addEventListener('keyup',remember);
         g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);if(!x)dock(true)};
-        g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))size(x?e.clientX:innerHeight-e.clientY-28)};
+        g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))size(x?e.clientX-dialog.getBoundingClientRect().left:innerHeight-e.clientY-28)};
         g.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();size((x?$('tree').offsetWidth:$('bottom').offsetHeight)+(['ArrowRight','ArrowUp'].includes(e.key)?16:-16))}};
     }
     tree();select(null);note('選擇類型以載入物件');
 }
 dialog.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();if(overlay)clearTools();else exit();return}
     if(!e.ctrlKey)return;
     const k=e.key.toLowerCase();
     const target=k==='f'?(e.shiftKey?'quick':'needle'):k==='g'?'go':null;

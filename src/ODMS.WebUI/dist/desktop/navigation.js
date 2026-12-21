@@ -9,7 +9,40 @@ const paths={
  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',ai:'M10 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM19 2v6M16 5h6',
  gear:'M3 6h5m4 0h9M3 18h9m4 0h5M8 3h4v6H8zM12 15h4v6h-4z',info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v1',next:'M9 5l7 7-7 7',plus:'M12 4v16M4 12h16',link:'M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8',folder:'M2 5h8l2 3h10v12H2z',copy:'M8 8h13v13H8zM4 16H2V2h14v2',upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
-const sections=[['start','工作首頁','house'],'工作流程',['batch','批次處理','grid'],['audit','核對與日誌','check'],['templates','範本庫','folder'],'資料庫',['dev','資料庫開發','db'],['browse','物件結構與比較','code'],['ai','AI Context','ai'],'管理',['connection','連線管理','link'],['settings','設定與工具','gear']];
+const sections=[['start','工作首頁','house'],'資料庫開發',['explore','Database Explorer','db'],['generator','SQL Generator','code'],['browse','比較與快照','grid'],['editor','SQL 編輯器','file'],['ai','AI Context','ai'],'資料維護',['batch','批次處理','grid'],['audit','核對與日誌','check'],['view','核准 View 查詢','search'],'資源管理',['templates','範本庫','folder'],['connection','連線管理','link'],'系統管理',['dev','開發指南','info'],['settings','設定與工具','gear']];
+const dev=createDevelopment(stage,go);
+window.odmsHasDrafts=()=>!!(dev.hasDrafts()||S.rows.length||get('paste').value||get('objectSqlText')?.value);
+const density=get('density');
+function applyDensity(){
+ body.classList.toggle('dense',density.selectedIndex===1);
+ body.classList.toggle('focused',density.selectedIndex===2);
+ try{localStorage.setItem('odms.density.v1',String(density.selectedIndex))}catch{}
+}
+try{density.selectedIndex=localStorage.getItem('odms.density.v1')==='1'?1:0}catch{}
+density.onchange=applyDensity;applyDensity();
+document.addEventListener('keydown',e=>{
+ if(e.key==='F8'&&!document.querySelector('dialog:modal')){e.preventDefault();density.selectedIndex=density.selectedIndex===2?0:2;applyDensity()}
+});
+const transfer=el('button','送至產生器','small');transfer.onclick=dev.fromBatch;get('rangeToggle').after(transfer);
+const settings=el('details'),summary=el('summary','匯入選項');
+get('drop').after(settings);settings.append(summary,get('encoding').closest('.grid2'));
+new MutationObserver(()=>{if(!get('sheetWrap').hidden)settings.open=true}).observe(get('sheetWrap'),{attributes:true,attributeFilter:['hidden']});
+get('preview').addEventListener('dblclick',e=>{
+ const c=e.target.closest('td');
+ if(!c||c.cellIndex<2||S.pending||S.importFailed)return;
+ const r=S.rows.find(r=>String(r.line)===c.parentNode.cells[1].textContent);
+ if(!r)return;
+ const i=c.cellIndex-2,v=prompt('修改 '+S.headers[i],r.values[i]);
+ if(v===null||v===r.values[i])return;
+ if(v.length>LIMIT.text)return alert('超出欄位長度上限');
+ r.values[i]=v;invalidate();renderData()
+});
+get('preview').title='按兩下資料格修改，修改後需重新驗證';
+window.addEventListener('beforeunload',e=>{if(S.rows.length||get('paste').value){e.preventDefault();e.returnValue=''}});
+const fixed=el('div',undefined,'batchActions');document.body.append(fixed);
+document.addEventListener('odms-generate',e=>dev.create(e.detail));
+document.addEventListener('odms-route',e=>go(e.detail));
+
 get('side').innerHTML='<div class="brand">'+icon('db')+'<span>ODMS</span></div>'+sections.map(a=>typeof a==='string'?'<div class="groupLabel">'+a+'</div>':'<button data-go="'+a[0]+'" title="'+a[1]+'">'+icon(a[2])+'<span>'+a[1]+'</span></button>').join('')+'<div class="spacer"></div><button data-go="about" title="更新歷史">'+icon('clock')+'<span>更新歷史</span></button><div class="version">v'+get('aboutDialog').dataset.version+' · 唯讀</div>';
 get('navBtn').innerHTML=icon('menu');get('look').innerHTML=icon('search')+'<span>搜尋功能</span><kbd>Ctrl K</kbd>';get('about2').innerHTML=icon('info');
 const nav=get('navBtn');
@@ -19,6 +52,7 @@ function syncNav(){
  nav.setAttribute('aria-controls','side');
 }
 nav.onclick=()=>{
+ if(density.selectedIndex===2){density.selectedIndex=0;applyDensity();return}
  if(innerWidth<=850)body.classList.toggle('openNav');
  else hit('desktopRailToggle');
  syncNav();
@@ -28,6 +62,7 @@ syncNav();
 get('about2').onclick=()=>hit('aboutOpen');
 get('signal').onclick=()=>hit('desktopConnections');
 const commands=[
+ ['generator','SQL Generator 快速範本與資料庫輔助'],['editor','SQL 編輯器與草稿'],['view','核准 View 查詢'],['sqlTemplates','SQL 範本庫'],
  ['start','工作首頁'],['s0','匯入與選取 Excel / CSV'],['file','快速匯入檔案'],['s1','參數映射'],['s2','執行策略'],['s3','SQL 預覽'],
  ['validate','資料驗證'],['templates','範本庫'],['dev','資料庫開發'],['connection','連線管理、程序與 View 查詢'],
  ['explore','Database Explorer 物件樹與原始碼搜尋'],['browse','物件結構與比較 DDL'],['ai','AI Context Export'],
@@ -48,7 +83,7 @@ function matches(){
 input.oninput=matches;
 input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();list.querySelector('button')?.click()}};
 function palette(){
- if(document.querySelector('dialog[open]'))return;
+ if(document.querySelector('dialog:modal'))return;
  input.value='';matches();home.showModal();input.focus();
 }
 get('look').onclick=palette;
@@ -77,11 +112,17 @@ function welcome(){
  if(S.rows.length)get('liveRows').append(table);else get('liveRows').innerHTML='<div class="pad">尚未匯入資料。請選擇檔案或載入範例。</div>';
 }
 function batch(n){
+ const controls=['topStatus','validateBtn','genBtn'].map(get);fixed.replaceChildren(el('span','步驟 '+(n+1)+' / 4　·　僅預覽'),el('div',undefined,'spacer'));
+ function action(name,f,cls){const b=el('button',name,cls);b.onclick=f;fixed.append(b)}
+ if(n)action('上一步',()=>go('s'+(n-1)));
+ fixed.append(...controls);
+ fixed.classList.toggle('withNext',n<3);
+
  step=n;screen='batch';body.classList.remove('ai-page','object-page');body.classList.add('work');body.classList.toggle('result',n===3);body.classList.toggle('split',split&&n!==3);
  document.querySelector('[data-page="'+(['data','procedure','policy'][Math.min(n,2)])+'"]').click();
  if(n===3)hit(S.generated?'dockTab-output':'dockTab-validation');
  else if(split===body.classList.contains('dock-collapsed'))hit('desktopDockOpen');
- title('批次處理','依序完成資料設定，再審閱 SQL。',n!==3?btn('split',split?'單欄檢視':'並排結果')+btn('s'+(n+1),'下一步 '+icon('next'),'go'):btn('s2','返回執行策略'));
+ title('批次處理','依序完成資料設定，再審閱 SQL。',n!==3?btn('split',split?'單欄檢視':'並排結果')+btn('s'+(n+1),'下一步 '+icon('next'),'go nextFixed'):btn('s2','返回執行策略'));
  stage.innerHTML='<div class="box steps">'+tags.map((t,i)=>btn('s'+i,'<b>'+(i+1)+'</b>'+t,i===step?'active':'')).join('')+'</div>';
 }
 // Keep native tools and credential handling in the Windows menu.
@@ -97,21 +138,36 @@ function highlight(key){
  }
 }
 function go(k){
+ if(k!=='explore')document.dispatchEvent(new Event('odms-leave-explorer'));
+ if(k==='view'){hit('desktopConnections');if(!get('dbReadCard').hidden)get('dbView').focus();return}
+ if(k==='sqlTemplates'){dev.templates();return}
+ if(k==='batchTemplates'){hit('desktopTemplates');return}
  body.classList.remove('openNav');syncNav();
- const dialogs={connection:'desktopConnections',templates:'desktopTemplates',about:'railHistory',csv:'compareOpen',log:'logOpen',check:'checkOpen',sample:'sampleBtn'};
+ const dialogs={connection:'desktopConnections',about:'railHistory',csv:'compareOpen',log:'logOpen',check:'checkOpen',sample:'sampleBtn'};
  if(dialogs[k]){hit(dialogs[k]);if(k==='sample'&&screen==='start')welcome();return}
- if(k==='explore'){hit('desktopDatabase');return}
+ if(k==='explore'){
+    const trigger=get('desktopDatabase');
+    trigger.dataset.inline=screen==='dev'?'no':'yes';hit('desktopDatabase');delete trigger.dataset.inline;
+    if(get('databaseWorkspace')?.open){highlight('explore');get('crumb').textContent='Database Explorer'}
+    return
+ }
  if(k==='file'){go('s0');hit('fileBtn');return}
  if(k==='validate'){go('s3');hit('validateBtn');return}
  if(k==='split'){split=!split;k='s'+step}
  body.classList.remove('work','result','split','object-page','ai-page');intro.replaceChildren();stage.replaceChildren();
- screen=k;
+ screen=k;body.classList.toggle('editing',k==='generator'||k==='editor');
  if(k==='start')welcome();
+ else if(k==='generator')dev.render();
+ else if(k==='editor')dev.editor();
+ else if(k==='templates'){
+    title('範本庫','批次參數與本機 SQL 草稿分開管理。');
+    stage.innerHTML=cols(box('Procedure',act('batchTemplates','grid','參數映射範本','沿用已儲存設定')),box('SQL / 文字',act('sqlTemplates','code','SQL 範本庫','管理常用範本、匯入及匯出 JSON')))
+ }
  else if(k==='batch'||/^s\d$/.test(k))batch(k==='batch'?step:+k[1]);
  else if(k==='browse'||k==='ai')hit(k==='browse'?'desktopObjects':'desktopAi');
  else if(k==='dev'){
  title('資料庫開發','依照工作目的選擇瀏覽、比較或匯出。',btn('connection',icon('link')+'連線管理'));
- stage.innerHTML=cols('<div class="box hero">'+icon('db')+'<h2>Database Explorer</h2><p>展開 Schema 瀏覽物件，切換多個物件分頁。按 Ctrl + Shift + F 搜尋欄位名稱，點擊結果跳到對應的原始碼。</p>'+btn('explore','開啟物件樹 '+icon('next'))+'</div>'+box('結構與文件',act('browse','code','物件結構與比較','查看 DDL、欄位、索引及關聯，建立比較基準')+act('ai','ai','AI Context','先從物件結構加入清單，再審閱和匯出')),box('開發工具',act('connection','search','程序與唯讀查詢','測試連線後，搜尋程序或以鍵值核對 View')+act('settings','file','原生工具位置','離線 SQL Studio 與設定工具'))+tip('請先選擇已批准的 Profile 並連線，再從連線視窗開啟 Database Explorer。'));
+ stage.innerHTML=cols(act('generator','code','快速範本','貼上 Excel 資料並產生 SQL。資料庫輔助可從物件樹右鍵資料表啟動。')+'<div class="box hero">'+icon('db')+'<h2>Database Explorer</h2><p>展開 Schema 瀏覽物件，切換多個物件分頁。按 Ctrl + Shift + F 搜尋欄位名稱，點擊結果跳到對應的原始碼。</p>'+btn('explore','開啟物件樹 '+icon('next'))+'</div>'+box('結構與文件',act('browse','code','物件結構與比較','查看 DDL、欄位、索引及關聯，建立比較基準')+act('ai','ai','AI Context','先從物件結構加入清單，再審閱和匯出')),box('開發工具',act('connection','search','程序與唯讀查詢','測試連線後，搜尋程序或以鍵值核對 View')+act('settings','file','原生工具位置','離線 SQL Studio 與設定工具'))+tip('請先選擇已批准的 Profile 並連線，再從連線視窗開啟 Database Explorer。'));
  }else if(k==='audit'){
  title('核對與日誌','依序準備核對查詢、比對結果及追蹤交易。');
  stage.innerHTML=cols(box('資料核對',act('check','code','產生 Pre / Post-check SQL','使用已選資料的鍵值建立核對腳本')+act('csv','copy','比對前後 CSV','依指定鍵欄位比對兩份檔案')+act('connection','db','唯讀 View 查詢','選擇已批准的 View，輸入核對鍵')),box('日誌分析',act('log','file','匯入執行日誌','檢視批次結果及錯誤列')+act('settings','clock','Execution Journal Viewer 位置','從原生工具選單檢視交易與異常紀錄'))+tip('交易結果不明時，請先核對日誌及實際狀態，避免重複執行。'));
@@ -139,5 +195,8 @@ new MutationObserver(()=>{
 }).observe(body,{attributes:true,attributeFilter:['class']});
 // Refresh the bounded preview after asynchronous imports without retaining hidden rows.
 new MutationObserver(()=>{if(screen==='start')welcome()}).observe(get('rowCount'),{childList:true});
+get('databaseWorkspace')?.addEventListener('close',()=>{
+    if(!get('databaseWorkspace').open){highlight(screen);get('crumb').textContent=sections.find(a=>a[0]===screen)?.[1]||'工作區'}
+});
 go('start');
 })();
