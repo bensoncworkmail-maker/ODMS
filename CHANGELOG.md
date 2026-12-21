@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 1.1: require Microsoft.Bcl.Cryptography 10.0.16 in Infrastructure to resolve transitive NU1903 (GHSA-jhxf-6qff-p2jg). Keep warnings-as-errors and full NuGet audit.
 - Phase 1 (OD-01, OD-06): untrack local profile and IDE state. Back up existing copies before pulling (see README). Exclude local settings from Connector output and reject them in portable verification.
 - OD-02, OD-03: document clean setup and migration, pin checkout line endings and verify tracked source integrity in CI.
 - OD-04, OD-05: report all stale assets even under Python optimization and derive Connector messages from assembly metadata. Product version remains 3.1.0-rc.6.
