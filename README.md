@@ -1,15 +1,22 @@
-<<<<<<< HEAD
-# ODMS
-=======
 # Oracle Data Maintenance Studio · v3.1.0-rc.6
 
 Windows Desktop **unsigned release candidate**, based on the verified dev.1 full source plus Hotfix 1, dev.2 and RC1–RC5 patches. This is source, not an approved Stable or production release. The previous dev.1 build/start was reported successful; RC Windows and Oracle verification are still required. Direct Execution/Commit remain disabled in both hosts.
 
-## Quick start (Windows development)
+## Before updating an existing checkout
+
+Close Desktop and Connector. **Before pulling**, privately back up any local
+`Connector/execution-profiles.json` and `ODMS.v12.suo` outside the checkout.
+Git may remove previously tracked copies when updating. Preserve approved
+settings, policies and journal separately. Never clear UNKNOWN records.
+The extra profile is not the Connector input. Do not activate it or rename
+it to profiles.json. Ask the owner to review historical exposure privately.
+Untracking files does not remove older Git objects.
+
+## Clean clone (Windows Desktop development)
 
 Requirements: Windows, .NET 10 SDK, Microsoft Edge WebView2 Evergreen Runtime, normal user rights. No Python needed to build the checked-in assets. NuGet restore requires access to the approved package source.
 
-1. Close Desktop and Connector. Apply the v3.1.0-rc.6 Upgrade Only ZIP to the RC5 root (the folder containing ODMS.sln). Back up source, approved policies and journal separately. Never apply to v2.x or clear UNKNOWN transaction records. No deletion required.
+1. Clone the repository and open the directory containing `ODMS.sln`. Use a clean checkout without overlaying an upgrade ZIP.
 2. Double-click `Build-And-Run.cmd` (build then launch). Alternatively run `Build-Desktop.cmd` (build only), `Start-Desktop.cmd` (launch existing Debug build, requires SDK), `Test-Desktop.cmd` (tests only) or `Publish-Desktop.cmd` (publish). The .cmd build wrappers explicitly use `powershell.exe -NoProfile -File`; they do not bypass Windows execution policy. If launching from CMD manually, use `powershell.exe -NoProfile -File .\tools\Build-Desktop.ps1 -Run`. In PowerShell at the root:
 
 ```powershell
@@ -27,6 +34,19 @@ dotnet run --project src/ODMS.Desktop/ODMS.Desktop.csproj --no-build --no-restor
 ```
 
 The development binary is normally `src/ODMS.Desktop/bin/Debug/net10.0-windows/ODMS.Desktop.exe`. Do not use a stale binary if build fails. No localhost server or Connector launcher is needed for Desktop. An absent runtime or asset failure is reported in the native shell; use Offline Edition if necessary.
+
+## Historical RC5 upgrade only
+
+For the original RC6 upgrade ZIP only, back up the verified RC5 installation
+and approved settings first. Apply only to that RC5 root, never to v2.x,
+a new clone or a newer checkout. Do not mix old binaries with current sources.
+
+## Legacy Connector (optional)
+
+After a Debug build, use `Connector/Start-Connector.ps1` only with approved
+DEV/UAT settings at `Connector/profiles.json`. Keep the local launch URL
+private. For synthetic smoke testing use `Connector/Test-Connector.ps1`
+without switches. Desktop and Offline need no HTTP host.
 
 ## Offline mode
 
@@ -62,9 +82,23 @@ One source of truth: change `src/ODMS.WebUI/index.template.html`, `styles/` or `
 
 The Desktop bridge has an explicit eight-command read-only allowlist, request ID, 64 KiB request/8 MiB response cap, one active operation, cancellation/deadline, source validation and no generic host objects. WebView2 uses a virtual local host, local assets and no HTTP API. Desktop CSP uses external local scripts; Offline script uses a hash. Styles retain inline compatibility for existing code. This is a defense-in-depth design for a trusted local workstation, not a sandbox against the same Windows user or administrator.
 
+## Source integrity (Python 3.10+ and Git)
+
+Run `python tools/source-integrity.py --check` from the repository root.
+The manifest covers every tracked working file except the root manifest
+itself, sorted by path. Stage new files and removals first. Untracked files
+are outside the scope. Tracked local settings, build debris and conflict
+markers fail the check. Git stores text as LF. CMD checkouts use CRLF,
+converted to LF only for source checks. Other files are hashed as read.
+After reviewing an intentional change run `python tools/source-integrity.py --write`, stage SHA256SUMS.txt and check again. Do not blindly regenerate
+to suppress a failure. This check is not publisher authentication.
+Portable manifests use exact packaged bytes with no conversion.
+
 ## Regression testing
 
 ```powershell
+python tools/build-webui.py --check
+python tests/test_baseline.py
 python -m pip install playwright openpyxl
 python -m playwright install chromium
 .\tools\Test-Desktop.ps1
@@ -107,4 +141,3 @@ Use Object Explorer to add selected objects to AI Context, select metadata and r
 - SQL Editor: local text scratchpad or open current source/DDL. Find next, wrap, restore original, bounded line difference, copy/save after review. Clears on disconnect, timeout or close; no SQL execution or autosave. Object comparison has a side-by-side exact-row view; not cross-profile schema comparison or semantic diff.
 - AI Context > My export templates: save/load/delete up to 20 named category sets. Do not use secret names. No stored task prompts, selected objects or data; preview/review gate remains mandatory. Existing one-set preference remains compatible.
 - See `docs/PRODUCTIVITY_RC6.md`, `docs/RELEASE_GATE_v3.1.0-rc.6.md`, and `docs/TEST_REPORT_v3.1.0-rc.6.md`.
->>>>>>> master

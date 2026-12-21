@@ -18,3 +18,7 @@ execution-journal/
 
 profile-drafts.json
 *.draft.json
+*.suo
+execution-profiles.json
+execution-profile.json
+execution-profiles*.backup.json

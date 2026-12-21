@@ -5,10 +5,14 @@ root=Path(__file__).resolve().parents[1]; ui=root/'src/ODMS.WebUI'
 parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');args=parser.parse_args()
 modules=['state','data-parser','sql-generator','workspace','native-bridge','object-explorer','ai-context','connection','desktop-workspace']
 sidebar='''<aside class="desktop-rail" aria-label="桌面工作區"><div class="rail-brand"><strong>ODMS</strong><button id="desktopRailToggle" type="button" aria-label="收合導覽" aria-expanded="true" title="收合導覽">«</button></div><small>DESKTOP / DEV</small><div class="rail-label">工作區</div><button id="desktopConnections" type="button" title="資料庫連線"><span aria-hidden="true">◇</span><span class="rail-text">資料庫連線</span></button><button id="desktopImport" type="button" title="快速匯入"><span aria-hidden="true">＋</span><span class="rail-text">快速匯入</span></button><nav aria-label="工作區頁面"><button data-page="data" type="button" title="資料工作區"><span aria-hidden="true">01</span><span class="rail-text">資料工作區</span></button><button data-page="procedure" type="button" title="參數映射"><span aria-hidden="true">02</span><span class="rail-text">參數映射</span></button><button data-page="policy" type="button" title="執行策略"><span aria-hidden="true">03</span><span class="rail-text">執行策略</span></button></nav><div class="rail-label">工具</div><button id="desktopObjects" type="button" title="物件瀏覽"><span aria-hidden="true">▦</span><span class="rail-text">物件瀏覽</span></button><button id="desktopAi" type="button" title="AI Context Export"><span aria-hidden="true">AI</span><span class="rail-text">AI Context Export</span></button><button data-dock="validation" type="button" title="資料驗證"><span aria-hidden="true">✓</span><span class="rail-text">資料驗證</span></button><button data-dock="verify" type="button" title="核對與日誌"><span aria-hidden="true">≡</span><span class="rail-text">核對與日誌</span></button><button data-dock="output" type="button" title="SQL 預覽"><span aria-hidden="true">⌘</span><span class="rail-text">SQL 預覽</span></button><button id="desktopTemplates" type="button" title="範本庫"><span aria-hidden="true">▤</span><span class="rail-text">範本庫</span></button><div class="rail-foot">唯讀開發版<br>Direct Execution 禁用</div></aside>'''
+errors=[]
 def write(p,s):
     b=s.encode('utf-8')
     if args.check:
-        assert p.is_file() and p.read_bytes()==b,f'Stale generated file: {p}'
+        if not p.is_file():
+            errors.append(f'Missing generated file: {p.relative_to(root)}')
+        elif p.read_bytes()!=b:
+            errors.append(f'Stale generated file: {p.relative_to(root)}')
     else:
         p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
 for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.html'),('legacy','Legacy Connector (development)',root/'Connector/wwwroot/index.html'),('desktop','Desktop Release Candidate',ui/'dist/desktop/index.html')]:
@@ -26,4 +30,6 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
             csp="script-src 'sha256-"+digest+"'"
     text=text.replace('<!-- ODMS_SCRIPTS -->',js).replace('<!-- ODMS_STYLES -->',styles).replace('__ODMS_SCRIPT_CSP__',csp).replace('__ODMS_EDITION_LABEL__',label+' · Oracle 19c · v3.1.0-rc.6').replace('__ODMS_BODY_CLASS__','desktop' if edition=='desktop' else '').replace('<!-- ODMS_SIDEBAR -->',sidebar if edition=='desktop' else '')
     write(output,text)
+if errors:
+    raise SystemExit('\n'.join(errors+['Regenerate with python tools/build-webui.py and review the diff.']))
 print('PASS generated WebUI artifacts' if args.check else 'Built Desktop / Offline / legacy WebUI')

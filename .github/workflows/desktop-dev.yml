@@ -15,6 +15,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify tracked source
+        run: python tools/source-integrity.py --check
+      - name: Exercise baseline failure cases
+        run: python tests/test_baseline.py
       - name: Install test dependencies
         run: |
           python -m pip install playwright openpyxl
@@ -24,10 +28,12 @@ jobs:
       - name: Verify generated sources
         run: python tools/build-webui.py --check
       - name: Build solution
+        id: build
         run: ./tools/Build-Desktop.ps1
       - name: Policy and UI tests
         run: ./tools/Test-Desktop.ps1
       - name: NuGet audit (all solution projects)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           $report = dotnet list ODMS.sln package --vulnerable --include-transitive --format json | Out-String
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
