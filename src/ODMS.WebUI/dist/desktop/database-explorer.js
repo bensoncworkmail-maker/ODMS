@@ -132,7 +132,7 @@ async function openItem(d,section,offset=0,line=0,term=''){
     if(prev)tabs[tabs.indexOf(prev)]=t;else tabs.push(t);
     t.panel=el('div');t.panel.style.display='contents';
     render(t,data);select(t);
-    if(innerWidth<=760)$('shell').classList.add('hide');
+    if(innerWidth<=760)setTreeHidden(true);
     if(line)focusLine(line);
 }
 function focusLine(n){
@@ -233,7 +233,7 @@ async function batch(){
     const s=search,table=el('table'),head=table.createTHead().insertRow();
     for(const h of ['物件','類型','符合位置','內容'])head.append(el('th',h));
     const rows=table.createTBody();
-    $('results').replaceChildren(table);$('count').textContent='搜尋中…';
+    $('results').replaceChildren();$('count').textContent='搜尋中…';
     // Bound empty scans too. Each continuation resumes the current owner and mode.
     for(let i=0;i<6&&s.jobs.length&&rows.rows.length<100;i++){
         const task=s.jobs[0],{owner,mode,offset}=task;
@@ -252,6 +252,7 @@ async function batch(){
         }
         if(d.hasMore)task.offset+=100;else s.jobs.shift();
     }
+    $('results').replaceChildren(table);
     $('more').hidden=!s.jobs.length;
     $('count').textContent=rows.rows.length+' 筆'+(s.jobs.length?' · 尚有範圍未查':' · 完成')+(s.restricted?' · 原始碼受限':'')+(s.limit?' · 達上限':'');
     $('results').scrollTop=0;
@@ -259,6 +260,10 @@ async function batch(){
 function dock(open){
     $('bottom').classList.toggle('closed',!open);
     $('toggle').textContent=open?'收合':'展開';
+}
+function setTreeHidden(hidden){
+    $('shell').classList.toggle('hide',hidden);
+    $('menu').setAttribute('aria-expanded',String(!hidden));
 }
 function show(){
     dialog.showModal();
@@ -269,7 +274,7 @@ function show(){
     for(const o of schemas)$('scope').append(new Option(o,o));
     $('scope').options[0].textContent='全部已載入 Schema';
     $('help').onclick=exit;
-    $('menu').onclick=()=>$('shell').classList.toggle('hide');
+    $('menu').onclick=()=>setTreeHidden(!$('shell').classList.contains('hide'));
     $('fav').onclick=()=>{only=!only;tree()};
     $('fold').onclick=()=>root.querySelectorAll('details').forEach(g=>g.open=false);
     $('filter').onkeydown=e=>{if(e.key==='Enter')tree()};

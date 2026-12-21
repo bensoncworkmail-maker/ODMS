@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.9 — Desktop 工作區與側欄修正 (2026-12-21)
+
+- 新增工作首頁、四步批次流程、功能搜尋、核對與日誌及設定導覽，沿用現有側欄與結果面板設定。
+- 修正 Database Explorer 收合物件樹後內容消失，保留開啟分頁及搜尋結果。
+- Offline 及 Legacy 更新版本與歷史，保留原有操作。
+
 ## 3.1.0-rc.8 — Desktop Database Explorer (2026-12-21)
 
 - Desktop 新增唯讀物件樹、多分頁、跨 Schema 搜尋及原始碼檢視器。

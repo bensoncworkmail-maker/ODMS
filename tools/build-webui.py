@@ -37,7 +37,9 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
     if edition=='desktop':
         scripts.insert(modules.index('connection'),('database-explorer.js',(ui/'modules/database-explorer.js').read_text(encoding='utf-8')))
         text=text.replace('</body>',(ui/'database-explorer.html').read_text(encoding='utf-8')+'</body>')
-        target=output.parent;write(target/'edition.js',code);write(target/'styles.css',css+'\n'+(ui/'styles/desktop.css').read_text(encoding='utf-8'))
+        scripts.append(('navigation.js',(ui/'modules/navigation.js').read_text(encoding='utf-8')))
+        text=text.replace('<header>',(ui/'navigation.html').read_text(encoding='utf-8')+'<header>',1)
+        target=output.parent;write(target/'edition.js',code);write(target/'styles.css',css+'\n'+(ui/'styles/desktop.css').read_text(encoding='utf-8')+'\n'+(ui/'styles/navigation.css').read_text(encoding='utf-8'))
         for name,body in scripts:write(target/name,body)
         js='\n'.join('<script src="'+name+'"></script>' for name in ['edition.js']+[n for n,_ in scripts]);styles='<link rel="stylesheet" href="styles.css">';csp="script-src 'self'"
         text=text.replace("style-src 'unsafe-inline'","style-src 'self' 'unsafe-inline'").replace("form-action 'none'","form-action 'none'; frame-src 'none'; worker-src 'none'")

@@ -1,0 +1,143 @@
+'use strict';
+(()=>{
+const get=id=>document.getElementById(id),hit=id=>get(id).click(),body=document.body,ui=get('ui'),stage=get('stage'),home=get('commands'),intro=get('intro');
+
+const paths={
+ db:'M3 6a9 4 0 1 0 18 0A9 4 0 1 0 3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0',
+ house:'M3 10l9-8 9 8v11h-7v-7h-4v7H3Z',menu:'M3 6h18M3 12h18M3 18h18',grid:'M3 4h18v16H3zM3 10h18M9 10v10M15 10v10M3 15h18',
+ code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',check:'M4 4h16v16H4zM8 12l3 3 6-7',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+ file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',ai:'M10 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM19 2v6M16 5h6',
+ gear:'M3 6h5m4 0h9M3 18h9m4 0h5M8 3h4v6H8zM12 15h4v6h-4z',info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v1',next:'M9 5l7 7-7 7',plus:'M12 4v16M4 12h16',link:'M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8',folder:'M2 5h8l2 3h10v12H2z',copy:'M8 8h13v13H8zM4 16H2V2h14v2',upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5'};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+const sections=[['start','工作首頁','house'],'工作流程',['batch','批次處理','grid'],['audit','核對與日誌','check'],['templates','範本庫','folder'],'資料庫',['dev','資料庫開發','db'],['browse','物件結構與比較','code'],['ai','AI Context','ai'],'管理',['connection','連線管理','link'],['settings','設定與工具','gear']];
+get('side').innerHTML='<div class="brand">'+icon('db')+'<span>ODMS</span></div>'+sections.map(a=>typeof a==='string'?'<div class="groupLabel">'+a+'</div>':'<button data-go="'+a[0]+'" title="'+a[1]+'">'+icon(a[2])+'<span>'+a[1]+'</span></button>').join('')+'<div class="spacer"></div><button data-go="about" title="更新歷史">'+icon('clock')+'<span>更新歷史</span></button><div class="version">v'+get('aboutDialog').dataset.version+' · 唯讀</div>';
+get('navBtn').innerHTML=icon('menu');get('look').innerHTML=icon('search')+'<span>搜尋功能</span><kbd>Ctrl K</kbd>';get('about2').innerHTML=icon('info');
+const nav=get('navBtn');
+function syncNav(){
+ const mobile=innerWidth<=850;
+ nav.setAttribute('aria-expanded',String(mobile?body.classList.contains('openNav'):!body.classList.contains('rail-collapsed')));
+ nav.setAttribute('aria-controls','side');
+}
+nav.onclick=()=>{
+ if(innerWidth<=850)body.classList.toggle('openNav');
+ else hit('desktopRailToggle');
+ syncNav();
+};
+window.addEventListener('resize',()=>{body.classList.remove('openNav');syncNav()});
+syncNav();
+get('about2').onclick=()=>hit('aboutOpen');
+get('signal').onclick=()=>hit('desktopConnections');
+const commands=[
+ ['start','工作首頁'],['s0','匯入與選取 Excel / CSV'],['file','快速匯入檔案'],['s1','參數映射'],['s2','執行策略'],['s3','SQL 預覽'],
+ ['validate','資料驗證'],['templates','範本庫'],['dev','資料庫開發'],['connection','連線管理、程序與 View 查詢'],
+ ['explore','Database Explorer 物件樹與原始碼搜尋'],['browse','物件結構與比較 DDL'],['ai','AI Context Export'],
+ ['audit','核對與日誌'],['check','Pre / Post-check SQL'],['csv','比對前後 CSV'],['log','匯入執行日誌'],
+ ['settings','設定與工具 · Profile Manager / Generator、離線 SQL Studio、Journal Viewer'],['about','版本與更新歷史']
+];
+const input=get('findCommand'),list=get('commandList');
+function matches(){
+ list.replaceChildren();
+ for(const [key,name] of commands){
+  if(!name.toLowerCase().includes(input.value.trim().toLowerCase()))continue;
+  const button=el('button',name);
+  button.onclick=()=>{home.close();go(key)};
+  list.append(button);
+ }
+ if(!list.children.length)list.textContent='沒有符合的功能';
+}
+input.oninput=matches;
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();list.querySelector('button')?.click()}};
+function palette(){
+ if(document.querySelector('dialog[open]'))return;
+ input.value='';matches();home.showModal();input.focus();
+}
+get('look').onclick=palette;
+get('closeCommands').onclick=()=>home.close();
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palette()}
+ if(e.key==='Escape'){body.classList.remove('openNav');syncNav()}
+});
+const act=(key,i,name,sub)=>'<button class="act" data-go="'+key+'"><span>'+icon(i)+'</span><div><strong>'+name+'</strong><small>'+sub+'</small></div>'+icon('next')+'</button>';
+const btn=(key,name,cls='')=>'<button data-go="'+key+'" class="'+cls+'">'+name+'</button>';
+const box=(title,items,right='')=>'<div class="box"><div class="sectiontop"><h2>'+title+'</h2><div class="spacer"></div>'+right+'</div>'+items+'</div>';
+const tip=text=>'<div class="tip">'+icon('info')+'<div>'+text+'</div></div>';
+const title=(name,sub,actions='')=>{intro.innerHTML='<div class="hrow"><div><h1>'+name+'</h1><p>'+sub+'</p></div><span class="spacer"></span>'+actions+'</div>'};
+const cols=(a,b)=>'<div class="cols"><div class="stack">'+a+'</div><div class="stack">'+b+'</div></div>';
+const tags=['匯入與選取','參數映射','執行策略','驗證與 SQL'];
+let screen='start',step=0,split=!body.classList.contains('dock-collapsed');
+function welcome(){
+ title('工作首頁','從目前批次繼續，或直接瀏覽資料庫。',btn('sample','載入範例')+btn('batch',icon('plus')+'開啟批次工作區','go'));
+ const stats='<div class="numbers">'+[['資料列',S.rows.length],['已選取',S.selected.size],['已定義參數',S.params.length]].map(a=>'<div><small>'+a[0]+'</small><strong>'+a[1]+'</strong></div>').join('')+'</div>';
+ const path=tags.map((name,i)=>'<button class="path" data-go="s'+i+'"><b>'+(i+1)+'</b><div><strong>'+name+'</strong><small>'+['檔案、貼上或手動選取資料列','檢查來源欄位與 OUT 參數','設定回傳碼和交易處理方式','檢查資料、審閱及匯出腳本'][i]+'</small></div>'+icon('next')+'</button>').join('');
+ stage.innerHTML=cols(box('目前批次',stats+'<div class="tablebox" id="liveRows"></div><div class="rowline pad"><small id="srcName"></small><span class="spacer"></span>'+btn('s0','編輯資料','link')+btn('s1','設定映射 '+icon('next'),'go')+'</div>','<span class="tag">'+(S.generated?'已有 SQL':'尚未產生 SQL')+'</span>')+box('常用操作',act('explore','db','Database Explorer','搜尋物件、欄位、原始碼和狀態')+act('csv','copy','比對前後 CSV','依鍵值查看新增、刪除及變更')),box('批次流程',path)+tip('首頁最多預覽前 6 列及 5 欄。選取會同步至批次處理，變更選取後需重新驗證。只產生 SQL，不直接執行。'));
+ get('srcName').textContent=get('fileName').textContent;
+ const table=document.createElement('table'),head=table.createTHead().insertRow(),rows=table.createTBody();
+ const label=['選取',...S.headers.slice(0,5)];label.forEach(s=>{const th=document.createElement('th');th.textContent=s;head.append(th)});
+ S.rows.slice(0,6).forEach((r,i)=>{const tr=rows.insertRow(),check=document.createElement('input');check.type='checkbox';check.checked=S.selected.has(i);check.disabled=S.pending||S.importFailed;check.setAttribute('aria-label','選取第 '+(i+1)+' 列');check.onchange=()=>{check.checked?S.selected.add(i):S.selected.delete(i);renderData();invalidate();welcome()};tr.insertCell().append(check);r.values.slice(0,5).forEach(v=>tr.insertCell().textContent=String(v??'').slice(0,160))});
+ if(S.rows.length)get('liveRows').append(table);else get('liveRows').innerHTML='<div class="pad">尚未匯入資料。請選擇檔案或載入範例。</div>';
+}
+function batch(n){
+ step=n;screen='batch';body.classList.remove('ai-page','object-page');body.classList.add('work');body.classList.toggle('result',n===3);body.classList.toggle('split',split&&n!==3);
+ document.querySelector('[data-page="'+(['data','procedure','policy'][Math.min(n,2)])+'"]').click();
+ if(n===3)hit(S.generated?'dockTab-output':'dockTab-validation');
+ else if(split===body.classList.contains('dock-collapsed'))hit('desktopDockOpen');
+ title('批次處理','依序完成資料設定，再審閱 SQL。',n!==3?btn('split',split?'單欄檢視':'並排結果')+btn('s'+(n+1),'下一步 '+icon('next'),'go'):btn('s2','返回執行策略'));
+ stage.innerHTML='<div class="box steps">'+tags.map((t,i)=>btn('s'+i,'<b>'+(i+1)+'</b>'+t,i===step?'active':'')).join('')+'</div>';
+}
+// Keep native tools and credential handling in the Windows menu.
+const nativeTools=()=>box('Windows 原生選單',
+ '<div class="pad"><h3>設定</h3><p>開啟 Connection Profile Manager 建立草稿，檢查草稿後再匯入已核准的 Profile。此選單亦可開啟設定資料夾和驗證目前政策。</p></div>'+
+ '<div class="pad"><h3>工具</h3><p>從視窗上方的「工具」選單開啟離線 SQL Studio、Connection Profile Generator 或 Execution Journal Viewer。</p></div>');
+function highlight(key){
+ for(const b of get('side').querySelectorAll('button')){
+  const selected=b.dataset.go===key;
+  b.classList.toggle('active',selected);
+  if(selected)b.setAttribute('aria-current','page');
+  else b.removeAttribute('aria-current');
+ }
+}
+function go(k){
+ body.classList.remove('openNav');syncNav();
+ const dialogs={connection:'desktopConnections',templates:'desktopTemplates',about:'railHistory',csv:'compareOpen',log:'logOpen',check:'checkOpen',sample:'sampleBtn'};
+ if(dialogs[k]){hit(dialogs[k]);if(k==='sample'&&screen==='start')welcome();return}
+ if(k==='explore'){hit('desktopDatabase');return}
+ if(k==='file'){go('s0');hit('fileBtn');return}
+ if(k==='validate'){go('s3');hit('validateBtn');return}
+ if(k==='split'){split=!split;k='s'+step}
+ body.classList.remove('work','result','split','object-page','ai-page');intro.replaceChildren();stage.replaceChildren();
+ screen=k;
+ if(k==='start')welcome();
+ else if(k==='batch'||/^s\d$/.test(k))batch(k==='batch'?step:+k[1]);
+ else if(k==='browse'||k==='ai')hit(k==='browse'?'desktopObjects':'desktopAi');
+ else if(k==='dev'){
+ title('資料庫開發','依照工作目的選擇瀏覽、比較或匯出。',btn('connection',icon('link')+'連線管理'));
+ stage.innerHTML=cols('<div class="box hero">'+icon('db')+'<h2>Database Explorer</h2><p>展開 Schema 瀏覽物件，切換多個物件分頁。按 Ctrl + Shift + F 搜尋欄位名稱，點擊結果跳到對應的原始碼。</p>'+btn('explore','開啟物件樹 '+icon('next'))+'</div>'+box('結構與文件',act('browse','code','物件結構與比較','查看 DDL、欄位、索引及關聯，建立比較基準')+act('ai','ai','AI Context','先從物件結構加入清單，再審閱和匯出')),box('開發工具',act('connection','search','程序與唯讀查詢','測試連線後，搜尋程序或以鍵值核對 View')+act('settings','file','原生工具位置','離線 SQL Studio 與設定工具'))+tip('請先選擇已批准的 Profile 並連線，再從連線視窗開啟 Database Explorer。'));
+ }else if(k==='audit'){
+ title('核對與日誌','依序準備核對查詢、比對結果及追蹤交易。');
+ stage.innerHTML=cols(box('資料核對',act('check','code','產生 Pre / Post-check SQL','使用已選資料的鍵值建立核對腳本')+act('csv','copy','比對前後 CSV','依指定鍵欄位比對兩份檔案')+act('connection','db','唯讀 View 查詢','選擇已批准的 View，輸入核對鍵')),box('日誌分析',act('log','file','匯入執行日誌','檢視批次結果及錯誤列')+act('settings','clock','Execution Journal Viewer 位置','從原生工具選單檢視交易與異常紀錄'))+tip('交易結果不明時，請先核對日誌及實際狀態，避免重複執行。'));
+ }else if(k==='settings'){
+ title('設定與工具','連線及範本可在此管理，設定檔及獨立工具由 Windows 選單開啟。');
+ stage.innerHTML=cols(box('工作區',act('connection','link','連線管理','選擇 Profile、測試連線及診斷')+act('templates','folder','範本庫','管理映射與範本檔案')+act('about','info','版本與更新歷史','檢查版本及發行紀錄')),nativeTools()+tip('按 Ctrl + K 搜尋功能，左上角按鈕可收合導覽。'));
+ }
+ get('crumb').textContent=sections.find(a=>a[0]===screen)?.[1]||'工作區';
+ highlight(screen);
+ window.scrollTo(0,0);
+}
+ui.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t)go(t.dataset.go);else if(e.target===ui)body.classList.remove('openNav')});
+for(const id of ['validateBtn','validateBtn2','genBtn','mappingPreview'])get(id).addEventListener('click',()=>{if(screen==='batch'&&!split&&step!==3){go('s3');hit('dockTab-validation')}});
+get('approveGenerate').addEventListener('click',()=>{if(S.generated)go('s3')});
+get('dbApply').addEventListener('click',()=>{if(!get('dbDialog').open)go('s1')});
+
+const sync=()=>get('signal').textContent=get('dbWork').hidden?'未連線':'唯讀 · '+get('dbProfile').value;
+new MutationObserver(sync).observe(get('dbWork'),{attributes:true,attributeFilter:['hidden']});sync();
+new MutationObserver(()=>{
+ const active=body.classList.contains('ai-page')?'ai':body.classList.contains('object-page')?'browse':null;
+ if(!active||screen===active)return;
+ screen=active;body.classList.remove('work','split','result');stage.replaceChildren();intro.replaceChildren();
+ get('crumb').textContent=active==='ai'?'AI Context':'物件結構與比較';
+ highlight(active);
+}).observe(body,{attributes:true,attributeFilter:['class']});
+// Refresh the bounded preview after asynchronous imports without retaining hidden rows.
+new MutationObserver(()=>{if(screen==='start')welcome()}).observe(get('rowCount'),{childList:true});
+go('start');
+})();

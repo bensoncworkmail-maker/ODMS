@@ -33,7 +33,7 @@ with sync_playwright() as pw:
         print('NOTE mock inline harness; production origin/CSP and external asset loading NOT RUN')
     else:
         page.goto('https://odms.local/index.html')
-    page.click('#railHistory')
+    page.click('#side [data-go=about]')
     expect(page.locator('#releaseHistory')).to_be_visible()
     page.click('#aboutClose')
     page.evaluate("""()=>window.chrome.webview.emitVersion({buildRevision:'abc123456def',
@@ -45,17 +45,44 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     expect(page.locator('#aboutDialog')).to_be_hidden()
     print('PASS Desktop version, host revision, mismatch and history')
-    expect(page.locator('#desktopConnections')).to_be_visible();expect(page.locator('#data')).to_be_visible();expect(page.locator('#procedure')).to_be_hidden();
-    page.click('#desktopNext');expect(page.locator('#procedure')).to_be_visible();expect(page.locator('#data')).to_be_hidden();page.click('#desktopPolicyNext');expect(page.locator('#policy')).to_be_visible();page.click('[data-page=data]');
-    page.click('#desktopRailToggle');assert page.locator('body').evaluate("b=>b.classList.contains('rail-collapsed')");page.click('#desktopRailToggle');
-    page.click('#desktopDockToggle');expect(page.locator('#desktopDockContent')).to_be_hidden();page.click('#desktopDockOpen');expect(page.locator('#output')).to_be_visible();
+    expect(page.locator('#liveRows')).to_contain_text('尚未匯入')
+    page.set_viewport_size({'width':560,'height':780})
+    page.click('#navBtn')
+    expect(page.locator('#side')).to_be_visible()
+    page.click('#side [data-go=audit]')
+    expect(page.locator('#side')).to_be_hidden()
+    page.set_viewport_size({'width':1440,'height':900})
+    expect(page.locator('#stage')).to_contain_text('比對前後 CSV')
+    page.click('#side [data-go=settings]')
+    expect(page.locator('#stage')).to_contain_text('Profile Manager')
+    page.keyboard.press('Control+k')
+    page.fill('#findCommand','匯入與選取')
+    page.press('#findCommand','Enter')
+    expect(page.locator('#signal')).to_be_visible();expect(page.locator('#data')).to_be_visible();expect(page.locator('#procedure')).to_be_hidden();
+    page.click('#intro [data-go=s1]');expect(page.locator('#procedure')).to_be_visible();expect(page.locator('#data')).to_be_hidden();page.click('#intro [data-go=s2]');expect(page.locator('#policy')).to_be_visible();page.click('#stage [data-go=s0]');
+    page.click('#navBtn');assert page.locator('body').evaluate("b=>b.classList.contains('rail-collapsed')");page.click('#navBtn');
+    page.click('#intro [data-go=split]');expect(page.locator('#desktopDockContent')).to_be_hidden();page.click('#intro [data-go=split]');expect(page.locator('#output')).to_be_visible();
     page.locator('#desktopSplitter').focus();page.keyboard.press('ArrowLeft');assert page.locator('#desktopSplitter').get_attribute('aria-valuenow')=='40';page.keyboard.press('Home');assert page.locator('#desktopSplitter').get_attribute('aria-valuenow')=='30';
     page.click('#dockTab-validation');expect(page.locator('#validation')).to_be_visible();page.keyboard.press('ArrowRight');expect(page.locator('#verify')).to_be_visible();
     print('PASS independent workspace, keyboard tabs, dock resize/collapse and rail')
+    page.click('#intro [data-go=split]')
+    page.click('#stage [data-go=s3]')
+    expect(page.locator('#desktopDockContent')).to_be_visible()
+    page.click('#stage [data-go=s0]')
+    expect(page.locator('main>.right')).to_be_hidden()
+    assert page.evaluate("JSON.parse(localStorage.getItem('odms.desktop.layout.v1')).dock")
+    page.click('#intro [data-go=split]')
     page.click('#sampleBtn');page.click('#genBtn');page.check('#reviewMapping');page.check('#reviewTransaction');page.click('#approveGenerate');assert 'ROLLBACK TO' in page.input_value('#sql');expect(page.locator('#output')).to_be_visible();print('PASS desktop module bodies and existing SQL workflow')
     # Headless Chromium may omit the chrome namespace. Require a working mock before UI assertions.
     assert page.evaluate("typeof window.chrome?.webview?.postMessage === 'function' && !!nativeHost"), errors
-    page.click('#desktopConnections')
+    page.click('#side [data-go=start]')
+    expect(page.locator('#liveRows input:checked')).to_have_count(3)
+    page.click('#liveRows input >> nth=0')
+    page.click('#side [data-go=batch]')
+    expect(page.locator('#selCount')).to_have_text('2')
+    assert page.input_value('#sql')==''
+    page.click('#stage [data-go=s0]');page.click('#allRows')
+    page.click('#signal')
     expect(page.locator('#dbDialog')).to_be_visible()
     assert page.evaluate("requests.some(r=>r.command==='profiles')"), errors
     expect(page.locator('#dbProfile option')).to_have_count(2)
@@ -69,7 +96,7 @@ with sync_playwright() as pw:
           headers:['Column'],rows:p.section==='source'?[[String(p.offset+1),'PROCEDURE SAMPLE IS'],[String(p.offset+2),'-- <img> SAMPLE']]:[['STAFF_ID']]};
       };
     }""")
-    page.click('#desktopDatabase')
+    page.click('#side [data-go=dev]');page.click('#stage [data-go=explore]')
     db=page.locator('#databaseWorkspace')
     db.get_by_text('TABLE',exact=True).first.click(timeout=3000)
     db.locator('.node').first.click()
@@ -78,6 +105,23 @@ with sync_playwright() as pw:
     db.locator('#kind').select_option(label='原始碼')
     db.locator('#q').press('Enter')
     db.locator('#results button').click(timeout=4000)
+    db.locator('#x').focus()
+    page.keyboard.press('ArrowRight')
+    tree_width=db.locator('aside').evaluate('e=>e.offsetWidth')
+    for width in (1440,900,560):
+        page.set_viewport_size({'width':width,'height':820})
+        if db.locator('#menu').get_attribute('aria-expanded')=='false':
+            db.locator('#menu').click()
+        before=db.locator('section').evaluate('e=>e.offsetWidth')
+        db.locator('#menu').click()
+        expect(db.locator('#menu')).to_have_attribute('aria-expanded','false')
+        assert db.locator('section').evaluate('e=>e.offsetWidth')>=width-2
+        expect(db.locator('#results button')).to_have_count(1)
+        expect(db.locator('.tab')).to_have_count(2)
+        db.locator('#menu').click()
+        assert db.locator('section').evaluate('e=>e.offsetWidth')==before
+    page.set_viewport_size({'width':1440,'height':900})
+    assert db.locator('aside').evaluate('e=>e.offsetWidth')==tree_width
     expect(db.locator('#L102.target')).to_contain_text('<img>')
     assert db.locator('img').count()==0
     expect(db.locator('.tab')).to_have_count(2)
@@ -93,11 +137,12 @@ with sync_playwright() as pw:
     db.get_by_text('重開分頁').click()
     expect(db.locator('.tab')).to_have_count(2)
     db.locator('#help').click()
-    page.click('#desktopDatabase')
+    page.click('#side [data-go=dev]');page.click('#stage [data-go=explore]')
     expect(db.locator('.tab')).to_have_count(2)
     db.locator('#help').click()
     page.evaluate("delete window.aiFixture")
     print('PASS Database Explorer tree, source search, cross-page navigation, escaping, tabs and reopen')
+    page.click('#side [data-go=browse]')
     page.click('#objectFavorite');expect(page.locator('#objectFavorite')).to_contain_text('已收藏');assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==1
     page.check('#objectRememberFavorites');assert page.evaluate("JSON.parse(localStorage.getItem('odms.object.bookmarks.v1'))['A'.repeat(64)]")==[['HR_SCHEMA','F_STAFF','TABLE',None]]
     page.locator('.object-compare-tools summary').click();page.click('#objectCompareBase');expect(page.locator('.object-compare-output')).to_contain_text('F_STAFF');page.click('#objectCompare');expect(page.locator('.object-compare-output')).to_contain_text('新增 / 變更後：0');expect(page.locator('#objectDiffPanel')).to_contain_text('沒有差異');assert page.evaluate("objectMetadataDiff([['A'],['A'],['B']],[['A'],['C']])") == {'removed':[['A'],['B']],'added':[['C']]}
@@ -128,10 +173,10 @@ with sync_playwright() as pw:
     n=page.evaluate('requests.length');assert page.evaluate("odmsNativeRequest('pilot/run',{},new AbortController().signal).then(r=>r.status)")==403;assert page.evaluate("odmsNativeRequest('profiles/save',{},new AbortController().signal).then(r=>r.status)")==403;assert page.evaluate('requests.length')==n;print('PASS unsupported bridge command and policy mutation blocked client-side')
     page.evaluate("window.nextError='BUSY'");page.click('#dbObjectFind');expect(page.locator('#objectPageStatus')).to_contain_text('上一個請求');expect(page.locator('#objectPageIdentity')).to_contain_text('已連線');expect(page.locator('#dbObjectFind')).to_be_enabled();print('PASS busy response preserves verified session, no automatic retry');page.evaluate('window.hold=true');page.click('#dbObjectFind');expect(page.locator('#dbObjectFind')).to_be_disabled();expect(page.locator('#objectPageStatus')).to_contain_text('處理唯讀');page.click('#objectPageDisconnect');expect(page.locator('#objectPageEmpty')).to_be_visible();assert page.evaluate("requests.at(-1).command==='disconnect'&&requests.at(-2).command==='cancel'&&requests.at(-2).id===requests.at(-3).id");assert page.locator('#dbIdentity').is_hidden();assert page.locator('#dbObjects').inner_text()=='';assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==0;print('PASS cancellation and cleared stale results')
     expect(db.locator('#shell')).to_have_count(0)
-    page.evaluate('window.hold=false');page.click('#objectPageConnection');page.select_option('#dbProfile','DEV_READ');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside');expect(page.locator('#dbDialog')).to_be_hidden();expect(page.locator('#objectRememberFavorites')).to_be_checked();assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==1;page.click('#objectSqlScratch');page.fill('#objectSqlText','SELECT 1 FROM DUAL');page.evaluate("window.chrome.webview.emitExpiry()");expect(page.locator('#objectSqlEditor')).to_be_hidden();assert page.input_value('#objectSqlText')=='';expect(page.locator('#objectPageEmpty')).to_be_visible();expect(page.locator('#objectPageStatus')).to_contain_text('逾時');print('PASS expiry notification clears workspace and requires reconnect');page.click('[data-page=data]');expect(page.locator('#desktopObjectPage')).to_be_hidden();expect(page.locator('#data')).to_be_visible();page.set_viewport_size({'width':1280,'height':720});assert page.evaluate('document.documentElement.scrollWidth===innerWidth');page.set_viewport_size({'width':900,'height':620});assert page.evaluate('document.documentElement.scrollWidth===innerWidth');assert not errors,errors;assert not external,external;print('PASS desktop 1440/1280/900 widths, no external HTTP, no JS errors')
+    page.evaluate('window.hold=false');page.click('#objectPageConnection');page.select_option('#dbProfile','DEV_READ');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside');expect(page.locator('#dbDialog')).to_be_hidden();expect(page.locator('#objectRememberFavorites')).to_be_checked();assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==1;page.click('#objectSqlScratch');page.fill('#objectSqlText','SELECT 1 FROM DUAL');page.evaluate("window.chrome.webview.emitExpiry()");expect(page.locator('#objectSqlEditor')).to_be_hidden();assert page.input_value('#objectSqlText')=='';expect(page.locator('#objectPageEmpty')).to_be_visible();expect(page.locator('#objectPageStatus')).to_contain_text('逾時');print('PASS expiry notification clears workspace and requires reconnect');page.click('#side [data-go=batch]');page.click('#stage [data-go=s0]');expect(page.locator('#desktopObjectPage')).to_be_hidden();expect(page.locator('#data')).to_be_visible();page.set_viewport_size({'width':1280,'height':720});assert page.evaluate('document.documentElement.scrollWidth===innerWidth');page.set_viewport_size({'width':900,'height':620});assert page.evaluate('document.documentElement.scrollWidth===innerWidth');assert not errors,errors;assert not external,external;print('PASS desktop 1440/1280/900 widths, no external HTTP, no JS errors')
     # AI Context: same authorized bridge, synthetic metadata pages only. Capture local download bytes,
     # not evidence of WPF native save/clipboard integration.
-    page.set_viewport_size({'width':1440,'height':900});page.click('#desktopConnections');page.select_option('#dbProfile','DEV_READ');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside')
+    page.set_viewport_size({'width':1440,'height':900});page.click('#signal');page.select_option('#dbProfile','DEV_READ');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside')
     page.evaluate("""()=>{
       const table=['F_STAFF','TABLE','VALID','123',null,'2026-01-01','2026-01-02'], pkg=['PKG_SAMPLE','PACKAGE','VALID','456',null,null,null],body=['PKG_SAMPLE','PACKAGE BODY','VALID','457',null,null,null],related=['OTHER_TABLE','TABLE','VALID','789',null,null,null];
       const identity=responses.test.identity;window.aiSecret=false;window.aiFixture=m=>{const p=m.payload,base={identity,owner:p.owner,offset:p.offset,hasMore:false,limitReached:false};
