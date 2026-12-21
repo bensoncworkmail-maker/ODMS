@@ -8,7 +8,7 @@ const desktopMode=ODMS_EDITION==='desktop'&&location.origin==='https://odms.loca
 if(desktopMode){token='native';$('dbEnterprise').parentElement.hidden=true;}
 // Read-only Connection Manager: filtered view of the native policy-approved catalog.
 // Never modify configuration or retain credentials/profile selections on disk.
-let profileFilter=null,profileSummary=null,profileCount=null,profileBusy=null,objectExplorer=null,aiContext=null;
+let profileFilter=null,profileSummary=null,profileCount=null,profileBusy=null,databaseExplorer=null,objectExplorer=null,aiContext=null;
 if(desktopMode){
     $('dbTitle').textContent='Connection Manager · 唯讀連線';
     const field=$('dbProfile').parentElement;
@@ -48,7 +48,7 @@ function badge(){ $('dbBadgeText').textContent=verified?'唯讀 · '+active.envi
 function resetRead(){ $('dbReadResults').replaceChildren();setNotice('dbReadInfo','');$('dbReadAck').checked=false;buttons(); }
 function resetRoutine(){routine=null;result=null;$('dbRoutineName').textContent='請先選擇程序';$('dbArguments').replaceChildren();buttons();}
 function resetObjects(){if(objectExplorer){objectExplorer.reset();return;} $('dbObjects').replaceChildren();$('dbColumns').replaceChildren();$('dbObjectCount').textContent='';$('dbColumnTitle').textContent='欄位 Metadata'; }
-function clearWork(){aiContext?.reset();$('dbDiagnosticPanel').hidden=true;$('dbDiagnosticSummary').textContent='';$('dbDiagnosticSteps').replaceChildren();verified=null;clearPilot();$('pilotCard').hidden=true;resetObjects();$('dbObjectCard').hidden=true;resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';$('dbKeys').value='';resetRead();$('dbIdentity').hidden=true;$('dbWork').hidden=true;$('dbReadCard').hidden=true;badge();buttons();}
+function clearWork(){databaseExplorer?.reset();aiContext?.reset();$('dbDiagnosticPanel').hidden=true;$('dbDiagnosticSummary').textContent='';$('dbDiagnosticSteps').replaceChildren();verified=null;clearPilot();$('pilotCard').hidden=true;resetObjects();$('dbObjectCard').hidden=true;resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';$('dbKeys').value='';resetRead();$('dbIdentity').hidden=true;$('dbWork').hidden=true;$('dbReadCard').hidden=true;badge();buttons();}
 function cancel(){if(pilotRunning)return;const wasBusy=busy;epoch++;controller?.abort();controller=null;busy=false;buttons();if(desktopMode&&wasBusy)status('已取消目前請求。');}
 function selectProfile(){cancel();if(desktopMode)odmsNativeDisconnect();active=profiles.find(p=>p.id===$('dbProfile').value)||null;clearWork();status(active?'請測試連線，確認實際資料庫身分。':'請選擇已批准的 Profile。');}
 async function request(path,payload,after){if(!token||busy)return;busy=true;const e=++epoch;controller=new AbortController();buttons();status(path.startsWith('pilot/')?'處理 DEV 受控執行請求…':'處理唯讀請求…');try{const r=desktopMode?await odmsNativeRequest(path,payload,controller.signal):await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ODMS-Token':token,...(enterpriseToken?{'Authorization':'Bearer '+enterpriseToken}:{})},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});if(e!==epoch)return;let data=null;try{data=await r.json()}catch{}if(e!==epoch)return;if(!desktopMode&&(r.status===401||String(data?.error||'').startsWith('ENTERPRISE_TOKEN'))){$('dbEnterprise').open=true;}if(!r.ok)throw Error(typeof data?.error==='string'&&/^[A-Z0-9_-]{1,80}$/.test(data.error)?data.error:'HTTP '+r.status);if(path!=='profiles'&&path!=='diagnostics'){if(!validIdentity(data.identity))throw Error('INVALID_IDENTITY');if(path!=='test'&&(!verified||identityOf(data.identity)!==identityOf(verified)))throw Error('DB_IDENTITY_MISMATCH');}after(data);if(e===epoch&&path!=='diagnostics')status(desktopMode?({profiles:`已載入 ${profiles.length} 個可用 Profile。`,test:'連線成功；工作階段已建立。',catalog:'物件清單已更新。',structure:'物件結構已更新。',search:'程序搜尋完成。',arguments:'參數已取得。',read:'唯讀查詢完成。'}[path]||'已完成請求。'):'完成。','ok');return e===epoch;}catch(err){if(e!==epoch)return;if(desktopMode&&err.message==='BUSY'){if(path==='catalog'||path==='structure')resetObjects();status('上一個請求仍在處理或取消中；請稍後再試。');return;}if(desktopMode)odmsNativeDisconnect();clearWork();if(path==='profiles'&&profileCount)profileCount.textContent='無法取得 Profile；請核對設定後重試。';status('請求失敗：'+String(err.message).slice(0,120)+'。已清除驗證及查詢結果；請重新測試連線。'+(path==='pilot/run'?' 批次結果未確認，請核對 execution-journal，禁止直接重跑。':''),'error');}finally{if(e===epoch){busy=false;controller=null;buttons();}}}
@@ -103,7 +103,23 @@ if(desktopMode){
     const actions=el('div',undefined,'object-bar'),identity=el('span','未連線','object-connection-state');identity.id='objectPageIdentity';identity.setAttribute('role','status');
     const connect=el('button','連線設定','small');connect.id='objectPageConnection';connect.type='button';connect.onclick=open;
     const disconnect=el('button','中斷連線','small');disconnect.id='objectPageDisconnect';disconnect.type='button';disconnect.onclick=()=>$('dbDisconnect').click();
-    actions.append(identity,connect,disconnect,objectExplorer.forget);top.append(label,actions);
+    databaseExplorer=createDatabaseExplorer({
+        owners:()=>Array.from($('dbOwner').options,o=>o.value).filter(Boolean),
+        label:()=>active.label,busy:()=>busy,cancel,
+        request:(path,payload,after)=>request(path,{profileId:active.id,...payload},after)
+    });
+    function exploreDatabase(){
+        if(busy)return;
+        if(verified)databaseExplorer.show();
+        else if(!$('dbDialog').open)open();
+        else status('請先選擇 Profile 並測試連線。');
+    }
+    $('desktopDatabase').onclick=exploreDatabase;
+    const launch=el('button','Database Explorer','small');
+    launch.type='button';launch.onclick=exploreDatabase;
+    const inside=launch.cloneNode(true);inside.onclick=exploreDatabase;
+    $('dbTest').parentElement.append(inside);
+    actions.append(identity,connect,disconnect,launch,objectExplorer.forget);top.append(label,actions);
     const notice=el('div',undefined,'notice neutral');notice.id='objectPageStatus';notice.hidden=true;notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
     const empty=el('div',undefined,'object-empty');empty.id='objectPageEmpty';const start=el('button','選擇 Profile 並連線','primary');start.type='button';start.onclick=open;empty.append(el('h3','尚未連線'),el('p','先驗證已批准的唯讀 Profile，再瀏覽物件。','hint'),start);
     page.append(top,notice,empty,$('dbObjectCard'));document.querySelector('main').append(page);

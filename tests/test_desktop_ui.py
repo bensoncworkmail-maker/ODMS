@@ -60,6 +60,44 @@ with sync_playwright() as pw:
     assert page.evaluate("requests.some(r=>r.command==='profiles')"), errors
     expect(page.locator('#dbProfile option')).to_have_count(2)
     assert page.locator('#dbEnterprise').is_hidden();page.fill('#desktopProfileSearch','not matched');expect(page.locator('#dbProfile option')).to_have_count(1);page.fill('#desktopProfileSearch','dev');expect(page.locator('#dbProfile option')).to_have_count(2);page.select_option('#dbProfile','DEV_READ');expect(page.locator('#desktopProfileSummary')).to_contain_text('DEV_READ');page.fill('#desktopProfileSearch','not matched');assert page.input_value('#dbProfile')=='DEV_READ';expect(page.locator('#desktopProfileSummary')).to_contain_text('尚未驗證');page.fill('#desktopProfileSearch','');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside');expect(page.locator('#dbDialog')).to_be_hidden();expect(page.locator('#desktopObjectPage')).to_be_visible();assert page.locator('#dbObjectCard').evaluate("e=>!e.closest('dialog')");expect(page.locator('#objectPageIdentity')).to_contain_text('已連線');page.click('#dbObjectFind');expect(page.locator('#dbObjects')).to_contain_text('F_STAFF');page.click('#dbObjects button');expect(page.locator('#dbColumns')).to_contain_text('STAFF_ID');expect(page.locator('#objectTab-constraints')).to_be_visible();page.fill('#objectDetailFilter','not found');expect(page.locator('#dbColumns')).to_contain_text('沒有符合');page.fill('#objectDetailFilter','');expect(page.locator('#dbColumns')).to_contain_text('STAFF_ID');assert page.evaluate('requests.every(r=>Object.keys(r).sort().join()===\'command,id,payload\'&&!JSON.stringify(r).includes(\'password\'))');print('PASS profiles, verified identity, objects, no credential or HTTP transport')
+    page.evaluate("""()=>{
+      window.aiFixture=m=>{
+        const p=m.payload,base={identity:responses.test.identity,owner:p.owner,offset:p.offset,hasMore:false,limitReached:false};
+        const table=['F_STAFF','TABLE','VALID','123',null,null,null],pkg=['PKG_SAMPLE','PACKAGE BODY','VALID','456',null,null,null];
+        if(m.command==='catalog')return {...base,rows:p.searchMode==='source'?[[...pkg,'102','-- <img> SAMPLE']]:[table]};
+        if(m.command==='structure')return {...base,item:p.objectId===123?table:pkg,sections:[p.section],section:p.section,
+          headers:['Column'],rows:p.section==='source'?[[String(p.offset+1),'PROCEDURE SAMPLE IS'],[String(p.offset+2),'-- <img> SAMPLE']]:[['STAFF_ID']]};
+      };
+    }""")
+    page.click('#desktopDatabase')
+    db=page.locator('#databaseWorkspace')
+    db.get_by_text('TABLE',exact=True).first.click(timeout=3000)
+    db.locator('.node').first.click()
+    expect(db.locator('#page')).to_contain_text('STAFF_ID')
+    db.locator('#q').fill('SAMPLE')
+    db.locator('#kind').select_option(label='原始碼')
+    db.locator('#q').press('Enter')
+    db.locator('#results button').click(timeout=4000)
+    expect(db.locator('#L102.target')).to_contain_text('<img>')
+    assert db.locator('img').count()==0
+    expect(db.locator('.tab')).to_have_count(2)
+    db.locator('#go').fill('1')
+    db.locator('#go').press('Enter')
+    expect(db.locator('#L1.target')).to_contain_text('PROCEDURE')
+    db.locator('#needle').fill('sample')
+    expect(db.locator('#code mark')).to_have_count(2)
+    db.locator('.tab').first.locator('button').first.click()
+    expect(db.locator('#page')).to_contain_text('STAFF_ID')
+    db.locator('.tab.active button').last.click()
+    expect(db.locator('.tab')).to_have_count(1)
+    db.get_by_text('重開分頁').click()
+    expect(db.locator('.tab')).to_have_count(2)
+    db.locator('#help').click()
+    page.click('#desktopDatabase')
+    expect(db.locator('.tab')).to_have_count(2)
+    db.locator('#help').click()
+    page.evaluate("delete window.aiFixture")
+    print('PASS Database Explorer tree, source search, cross-page navigation, escaping, tabs and reopen')
     page.click('#objectFavorite');expect(page.locator('#objectFavorite')).to_contain_text('已收藏');assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==1
     page.check('#objectRememberFavorites');assert page.evaluate("JSON.parse(localStorage.getItem('odms.object.bookmarks.v1'))['A'.repeat(64)]")==[['HR_SCHEMA','F_STAFF','TABLE',None]]
     page.locator('.object-compare-tools summary').click();page.click('#objectCompareBase');expect(page.locator('.object-compare-output')).to_contain_text('F_STAFF');page.click('#objectCompare');expect(page.locator('.object-compare-output')).to_contain_text('新增 / 變更後：0');expect(page.locator('#objectDiffPanel')).to_contain_text('沒有差異');assert page.evaluate("objectMetadataDiff([['A'],['A'],['B']],[['A'],['C']])") == {'removed':[['A'],['B']],'added':[['C']]}
@@ -89,6 +127,7 @@ with sync_playwright() as pw:
     assert page.evaluate("requests.filter(r=>r.command==='test').length===1");page.locator('.object-resizer').focus();page.keyboard.press('ArrowRight');assert page.locator('.object-resizer').get_attribute('aria-valuenow')=='36';print('PASS catalog pagination, quick filters, structure section routing, inert source, filter reset and responsive independent workspace')
     n=page.evaluate('requests.length');assert page.evaluate("odmsNativeRequest('pilot/run',{},new AbortController().signal).then(r=>r.status)")==403;assert page.evaluate("odmsNativeRequest('profiles/save',{},new AbortController().signal).then(r=>r.status)")==403;assert page.evaluate('requests.length')==n;print('PASS unsupported bridge command and policy mutation blocked client-side')
     page.evaluate("window.nextError='BUSY'");page.click('#dbObjectFind');expect(page.locator('#objectPageStatus')).to_contain_text('上一個請求');expect(page.locator('#objectPageIdentity')).to_contain_text('已連線');expect(page.locator('#dbObjectFind')).to_be_enabled();print('PASS busy response preserves verified session, no automatic retry');page.evaluate('window.hold=true');page.click('#dbObjectFind');expect(page.locator('#dbObjectFind')).to_be_disabled();expect(page.locator('#objectPageStatus')).to_contain_text('處理唯讀');page.click('#objectPageDisconnect');expect(page.locator('#objectPageEmpty')).to_be_visible();assert page.evaluate("requests.at(-1).command==='disconnect'&&requests.at(-2).command==='cancel'&&requests.at(-2).id===requests.at(-3).id");assert page.locator('#dbIdentity').is_hidden();assert page.locator('#dbObjects').inner_text()=='';assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==0;print('PASS cancellation and cleared stale results')
+    expect(db.locator('#shell')).to_have_count(0)
     page.evaluate('window.hold=false');page.click('#objectPageConnection');page.select_option('#dbProfile','DEV_READ');page.click('#dbTest');expect(page.locator('#dbIdentity')).to_contain_text('DEV');page.click('#objectJumpInside');expect(page.locator('#dbDialog')).to_be_hidden();expect(page.locator('#objectRememberFavorites')).to_be_checked();assert page.locator('#objectShortcuts optgroup[label=收藏] option').count()==1;page.click('#objectSqlScratch');page.fill('#objectSqlText','SELECT 1 FROM DUAL');page.evaluate("window.chrome.webview.emitExpiry()");expect(page.locator('#objectSqlEditor')).to_be_hidden();assert page.input_value('#objectSqlText')=='';expect(page.locator('#objectPageEmpty')).to_be_visible();expect(page.locator('#objectPageStatus')).to_contain_text('逾時');print('PASS expiry notification clears workspace and requires reconnect');page.click('[data-page=data]');expect(page.locator('#desktopObjectPage')).to_be_hidden();expect(page.locator('#data')).to_be_visible();page.set_viewport_size({'width':1280,'height':720});assert page.evaluate('document.documentElement.scrollWidth===innerWidth');page.set_viewport_size({'width':900,'height':620});assert page.evaluate('document.documentElement.scrollWidth===innerWidth');assert not errors,errors;assert not external,external;print('PASS desktop 1440/1280/900 widths, no external HTTP, no JS errors')
     # AI Context: same authorized bridge, synthetic metadata pages only. Capture local download bytes,
     # not evidence of WPF native save/clipboard integration.

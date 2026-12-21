@@ -9,11 +9,16 @@ try {
     JsonElement Payload(string value){using var d=JsonDocument.Parse(value);return d.RootElement.Clone();}
     Check(service.LoadProfiles().Count==0,"missing profiles => offline only");
     Check(!DesktopReadService.Allows("pilot/run")&&!DesktopReadService.Allows("execute")&&!DesktopReadService.Allows("sql")&&!DesktopReadService.Allows("profiles/save")&&!DesktopReadService.Allows("profiles/delete"),"execution / arbitrary SQL absent from allowlist");
+    Check(!MetadataBrowser.FullSource(new Profile{ProceduresView="HR.FILTERED"})&&!MetadataBrowser.FullSource(new Profile{ArgumentsView="HR.FILTERED"}),"filtered routine metadata blocks source search");
     Check(MetadataBrowser.DdlType("PACKAGE BODY")=="PACKAGE_BODY"&&MetadataBrowser.DdlType("DATABASE LINK")==null&&MetadataBrowser.DdlType("USER")==null,"DDL fixed safe types");
     Check(!MetadataBrowser.DdlAllowed(new Profile{ProceduresView="HR.FILTERED"},"PACKAGE",null)&&!MetadataBrowser.DdlAllowed(new Profile(),"TABLE","P1"),"DDL policy excludes custom metadata and subobjects");
     Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"ddl\"}")) is StructureRequest { Offset:0 },"DDL typed request");
     Reject(()=>service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"ddl\",\"offset\":100}")),"DDL nonzero page rejected");
     Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"relationships\"}")) is StructureRequest,"relationships typed request");
+    Check(service.Parse("catalog",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"searchMode\":\"source\",\"query\":\"ABC\"}")) is CatalogRequest { SearchMode:"source" },"source search typed");
+    Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA",null,"A",0,"sql")),"unknown search mode");
+    Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA",null," ",0,"source")),"empty source scan");
+    Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA","TABLE","X",0,"column")),"ambiguous scope");
     Check(DesktopReadService.Allows("catalog")&&DesktopReadService.Allows("structure"),"metadata catalog and structure allowlisted");
     Check(service.Parse("catalog",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"objectType\":\"PACKAGE BODY\",\"query\":\"PKG\",\"offset\":100}")) is CatalogRequest { Offset:100 },"catalog typed pagination");
     Check(service.Parse("structure",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"source\"}")) is StructureRequest { Offset:0 },"structure typed source");

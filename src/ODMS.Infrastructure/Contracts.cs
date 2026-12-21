@@ -7,5 +7,5 @@ public sealed record ObjectsRequest(string? ProfileId,string? Owner,string? Obje
 public sealed record ColumnsRequest(string? ProfileId,string? Owner,string? ObjectName,string? ObjectType) : RequestBase(ProfileId);
 public sealed record DbIdentity(string DbUniqueName,string Container,string Service,string SessionUser,string Protocol,string? Encryption,string? Integrity);
 public sealed record Routine(string Owner,string ObjectName,string? ProcedureName,string ObjectType,int ObjectId,int SubprogramId,string? Overload);
-public sealed record CatalogRequest(string? ProfileId,string? Owner,string? ObjectType,string? Query,int Offset=0) : RequestBase(ProfileId);
+public sealed record CatalogRequest(string? ProfileId,string? Owner,string? ObjectType,string? Query,int Offset=0,string? SearchMode=null) : RequestBase(ProfileId);
 public sealed record StructureRequest(string? ProfileId,string? Owner,int ObjectId,string? Section,int Offset=0) : RequestBase(ProfileId);

@@ -8,7 +8,9 @@ public static class MetadataBrowser {
     static readonly string[] Sections=["columns","constraints","indexes","triggers","source","dependencies","dependents","properties","attributes","partitions","subpartitions","ddl","relationships"];
     public static void Validate(CatalogRequest r) {
         if(!Policy.Ident(r.Owner)||r.Offset<0||r.Offset>MaxOffset||r.Offset%PageSize!=0)throw new PolicyException("INVALID_CATALOG_REQUEST");
-        _=Policy.SearchText(r.Query);
+        var query=Policy.SearchText(r.Query);
+        if(r.SearchMode!=null && (r.SearchMode is not ("source" or "column" or "status") || query.Length==0 || r.ObjectType!=null))
+            throw new PolicyException("INVALID_SEARCH_MODE");
         if(r.ObjectType is {Length:>23}||r.ObjectType?.Any(c=>!(c is >= 'A' and <= 'Z' or ' ' or '_' or >= '0' and <= '9'))==true)throw new PolicyException("INVALID_OBJECT_TYPE");
     }
     public static void Validate(StructureRequest r) {
@@ -27,10 +29,31 @@ public static class MetadataBrowser {
     const string Page=" OFFSET :offset ROWS FETCH NEXT 101 ROWS ONLY";
     public static async Task<object> Catalog(CatalogRequest r,Profile p,OracleConnection db,DbIdentity identity,CancellationToken ct) {
         Validate(r);await Db.VerifyOwner(db,p,r.Owner,ct);
+        if(r.SearchMode!=null)return await SearchCatalog(r,p,db,identity,ct);
         using var cmd=Command(db,"SELECT "+CatalogColumns+" FROM SYS.ALL_OBJECTS WHERE "+Visible+" AND (:kind IS NULL OR OBJECT_TYPE=:kind) AND (:q IS NULL OR INSTR(UPPER(OBJECT_NAME),:q)>0 OR INSTR(UPPER(SUBOBJECT_NAME),:q)>0) ORDER BY OBJECT_NAME,OBJECT_TYPE,SUBOBJECT_NAME,OBJECT_ID"+Page);
         Bind(cmd,"owner",r.Owner);Bind(cmd,"kind",r.ObjectType);Bind(cmd,"q",Policy.SearchText(r.Query));Bind(cmd,"offset",r.Offset);
         var rows=await Rows(cmd,ct);return new {identity,owner=r.Owner,offset=r.Offset,rows=rows.Take(PageSize),hasMore=rows.Count>PageSize && r.Offset<MaxOffset,limitReached=rows.Count>PageSize && r.Offset==MaxOffset};
     }
+    public static bool FullSource(Profile p)=>p.ProceduresView=="SYS.ALL_PROCEDURES"&&p.ArgumentsView=="SYS.ALL_ARGUMENTS";
+    const string SourceKinds="'PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION','TRIGGER','TYPE','TYPE BODY','JAVA SOURCE'";
+    static async Task<object> SearchCatalog(CatalogRequest r,Profile p,OracleConnection db,DbIdentity identity,CancellationToken ct) {
+        if(r.SearchMode=="source"&&!FullSource(p))
+            return new {identity,owner=r.Owner,offset=r.Offset,rows=Array.Empty<string[]>(),hasMore=false,limitReached=false,restricted=true};
+        const string objects="WITH objs AS (SELECT "+CatalogColumnsForSearch+" FROM SYS.ALL_OBJECTS WHERE "+Visible+" AND SUBOBJECT_NAME IS NULL) ";
+        const string fields="SELECT o.OBJECT_NAME,o.OBJECT_TYPE,o.STATUS,TO_CHAR(o.OBJECT_ID),o.SUBOBJECT_NAME,TO_CHAR(o.CREATED,'YYYY-MM-DD HH24:MI:SS'),TO_CHAR(o.LAST_DDL_TIME,'YYYY-MM-DD HH24:MI:SS')";
+        const string sort=" ORDER BY o.OBJECT_NAME,o.OBJECT_TYPE,o.OBJECT_ID";
+        var sql=r.SearchMode switch {
+            "source"=>fields+",TO_CHAR(s.LINE),SUBSTR(s.TEXT,1,240) FROM objs o JOIN SYS.ALL_SOURCE s ON s.OWNER=o.OWNER AND s.NAME=o.OBJECT_NAME AND s.TYPE=o.OBJECT_TYPE WHERE o.OBJECT_TYPE IN ("+SourceKinds+") AND INSTR(UPPER(s.TEXT),:q)>0"+sort+",s.LINE",
+            "column"=>fields+",TO_CHAR(c.pos),c.COLUMN_NAME FROM objs o JOIN (SELECT OWNER,TABLE_NAME,COLUMN_NAME,ROW_NUMBER() OVER(PARTITION BY OWNER,TABLE_NAME ORDER BY INTERNAL_COLUMN_ID,COLUMN_NAME) pos FROM SYS.ALL_TAB_COLS WHERE OWNER=:owner) c ON c.OWNER=o.OWNER AND c.TABLE_NAME=o.OBJECT_NAME WHERE o.OBJECT_TYPE IN ('TABLE','VIEW','MATERIALIZED VIEW') AND INSTR(UPPER(c.COLUMN_NAME),:q)>0"+sort+",c.pos",
+            "status"=>fields+" FROM objs o WHERE o.STATUS=:q"+sort,
+            _=>throw new PolicyException("INVALID_SEARCH_MODE")
+        };
+        using var cmd=Command(db,objects+sql+Page);
+        Bind(cmd,"owner",r.Owner);Bind(cmd,"q",Policy.SearchText(r.Query));Bind(cmd,"offset",r.Offset);
+        var rows=await Rows(cmd,ct);
+        return new {identity,owner=r.Owner,offset=r.Offset,rows=rows.Take(PageSize),hasMore=rows.Count>PageSize&&r.Offset<MaxOffset,limitReached=rows.Count>PageSize&&r.Offset==MaxOffset};
+    }
+    const string CatalogColumnsForSearch="OWNER,OBJECT_NAME,OBJECT_TYPE,STATUS,OBJECT_ID,SUBOBJECT_NAME,CREATED,LAST_DDL_TIME";
     // Fixed type mapping: deliberately excludes users, grants, database links and credentials.
     public static string? DdlType(string type)=>type switch {
         "TABLE"=>"TABLE", "VIEW"=>"VIEW", "MATERIALIZED VIEW"=>"MATERIALIZED_VIEW",
@@ -38,13 +61,13 @@ public static class MetadataBrowser {
         "PACKAGE BODY"=>"PACKAGE_BODY", "PROCEDURE"=>"PROCEDURE", "FUNCTION"=>"FUNCTION",
         "TRIGGER"=>"TRIGGER", "TYPE"=>"TYPE_SPEC", "TYPE BODY"=>"TYPE_BODY", _=>null
     };
-    public static bool DdlAllowed(Profile p,string type,string? subobject)=>subobject is null&&DdlType(type)!=null&&p.ProceduresView=="SYS.ALL_PROCEDURES"&&p.ArgumentsView=="SYS.ALL_ARGUMENTS";
+    public static bool DdlAllowed(Profile p,string type,string? subobject)=>subobject is null&&DdlType(type)!=null&&FullSource(p);
     static string[] Available(Profile p,string type,string? subobject) {
         if(subobject!=null)return [];
         var sections=new List<string>{"dependencies","dependents"};
         if(type is "TABLE" or "VIEW" or "MATERIALIZED VIEW")sections.InsertRange(0,["columns","constraints","indexes","triggers","properties"]);
         // A filtered routine metadata profile must not be bypassed through raw dictionary source.
-        if(p.ProceduresView=="SYS.ALL_PROCEDURES"&&p.ArgumentsView=="SYS.ALL_ARGUMENTS" && (type is "PACKAGE" or "PACKAGE BODY" or "PROCEDURE" or "FUNCTION" or "TRIGGER" or "TYPE" or "TYPE BODY" or "JAVA SOURCE"))sections.Insert(0,"source");
+        if(FullSource(p) && (type is "PACKAGE" or "PACKAGE BODY" or "PROCEDURE" or "FUNCTION" or "TRIGGER" or "TYPE" or "TYPE BODY" or "JAVA SOURCE"))sections.Insert(0,"source");
         if(type is "SEQUENCE" or "SYNONYM" or "INDEX" or "TRIGGER")sections.Insert(0,"properties");
         if(type=="TYPE")sections.Insert(0,"attributes");
         if(type=="INDEX")sections.Insert(1,"indexes");

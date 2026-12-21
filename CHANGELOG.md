@@ -1,5 +1,10 @@
 # Change history
 
+## 3.1.0-rc.8 — Desktop Database Explorer (2026-12-21)
+
+- Desktop 新增唯讀物件樹、多分頁、跨 Schema 搜尋及原始碼檢視器。
+- 沿用已驗證的連線和 Profile 限制，保留原有物件瀏覽器及設定。Offline 與 Legacy 更新版本及歷史。
+
 ## 3.1.0-rc.7 — 版本識別與更新歷史 (2026-12-21)
 
 - 新增三版共用的版本資訊、搜尋與展開更新歷史、複製版本資訊。
