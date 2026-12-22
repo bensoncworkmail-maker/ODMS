@@ -72,6 +72,8 @@ jobs:
           GATE_BASELINE: ${{ steps.baseline.outcome }}
           GATE_ASSETS: ${{ steps.assets.outcome }}
           GATE_BUILD: ${{ steps.build.outcome }}
+          GATE_PS51: ${{ steps.ps51.outcome }}
+          GATE_PS7: ${{ steps.ps7.outcome }}
           GATE_POLICY: ${{ steps.policy.outcome }}
           GATE_AUDIT: ${{ steps.audit.outcome }}
         run: python tests/acceptance/run.py --ci

@@ -41,5 +41,54 @@ class GateTests(unittest.TestCase):
         self.assertEqual('REVIEW',self.status())
 
 
-if __name__=='__main__':
+    def test_comparison(self):
+        from recovery import compare, projection, decide, REQUIRED
+        from pathlib import Path
+        from unittest.mock import patch
+        meta=dict(revision='a'*40,version='3.1',dirty=False,mode='ci',status='REVIEW',
+                  checks=[dict(name=n,status='PASS') for n in REQUIRED],
+                  rows=self.rows,visual=self.views,sizes=self.sizes)
+        ref=projection(meta)
+        meta['mode']='local'
+        self.assertEqual(compare(meta,ref),('MATCH',[]))
+        self.assertEqual(compare(meta,None)[0],'MISSING')
+        self.assertEqual(compare(meta,dict(ref,revision='b'*40))[0],'MISMATCH')
+        self.assertEqual(compare(meta,dict(ref,items=None))[0],'INVALID')
+        meta['checks'][0]['status']='FAIL'
+        self.assertIn(meta['checks'][0]['name'],compare(meta,ref)[1])
+        with patch.dict('os.environ',{},clear=True):
+            self.assertEqual(decide(meta,Path('missing'))['readiness'],'BLOCKED')
+            meta['checks'].pop(0)
+            self.assertEqual(decide(meta,Path('missing'))['readiness'],'BLOCKED')
+
+    def test_retry(self):
+        from recovery import failed
+        m=dict(mode='local',status='FAIL',revision='abc',dirty=False,
+               checks=[dict(name='Policy',status='FAIL'),dict(name='Connector PS5.1',status='FAIL')])
+        self.assertEqual(failed(m,'abc',False),{'Connector PS5.1'})
+        for rev,dirty in [('def',False),('abc',True)]:
+            with self.assertRaises(ValueError):
+                failed(m,rev,dirty)
+        for k in ('Build','arbitrary command'):
+            m['checks'][1]['name']=k
+            with self.assertRaises(ValueError):
+                failed(m,'abc',False)
+
+    def test_log(self):
+        from recovery import diagnostic
+        self.assertEqual(diagnostic('password=secret PROFILE_ID /private/person',1),'exit=1 · PROFILE_ID')
+
+    def test_policy_inventory(self):
+        from recovery import PROJECTS, PYTHON, POLICY
+        from run import ROOT
+        import re
+        script=(ROOT/'tools/Test-Desktop.ps1').read_text(encoding='utf-8')
+        self.assertEqual(set(re.findall(r"tests/(\w+Checks)",script)),set(PROJECTS))
+        self.assertEqual(set(re.findall(r"test_(\w+)",script)),set(PYTHON)|{'desktop_ui'})
+        for item in ('Test-Connector.ps1','Test-Portable.ps1'):
+            self.assertIn(item,script)
+            self.assertTrue(any(item in str(cmd) for cmd in POLICY.values()))
+
+
+if __name__=="__main__":
     unittest.main()

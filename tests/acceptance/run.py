@@ -1,4 +1,4 @@
-"""Phase 2A. A fresh report per run, no authority to publish or contact Oracle."""
+"""Phase 2B. A fresh report per run, no authority to publish or contact Oracle."""
 import argparse
 import datetime
 import json
@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import shutil
+import re
+from recovery import POLICY, PYTHON, ENGINES, diagnostic, failed, decide
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -68,15 +71,18 @@ def execute(name, args, timeout=300, optional=False):
         code,log=1,type(exc).__name__
     status='PASS' if code==0 else 'NOT RUN' if optional and code==77 else 'FAIL'
     if status!='PASS':
-        print(log[-1500:],flush=True)
-    return dict(name=name,status=status,seconds=round(time.monotonic()-start,1),
-                detail=' '.join(str(x) if x!=PY else 'python' for x in args[:-1] if x!=PY or len(args)>1)
-                if name=='Visual' else ' '.join('python' if x==PY else str(x) for x in args)),log
+        print(diagnostic(log,code),flush=True)
+    display=args[:-1] if name=='Visual' else args
+    detail=' '.join('python' if x==PY else str(x) for x in display)
+    if status!='PASS':
+        detail+=' · '+diagnostic(log,code)
+    return dict(name=name,status=status,seconds=round(time.monotonic()-start,1),detail=detail),log
 
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--ci',action='store_true')
+    parser.add_argument('--retry-failed',action='store_true')
     opts=parser.parse_args()
     if not __debug__ or os.environ.get('PYTHONOPTIMIZE') or os.environ.get('ODMS_TEST_INLINE'):
         raise SystemExit('Use unoptimized Python and a routed desktop harness')
@@ -89,11 +95,22 @@ def main():
     now=datetime.datetime.now(datetime.timezone.utc)
     out=ROOT/'artifacts'/'acceptance'/now.strftime('%Y%m%dT%H%M%S%fZ')
     out.mkdir(parents=True,exist_ok=False)
+    mode='ci' if opts.ci else 'retry' if opts.retry_failed else 'local'
+    selected=None
+    if opts.retry_failed:
+        if opts.ci or not WINDOWS:
+            raise SystemExit('Retry requires a Windows local run')
+        latest=max(out.parent.glob('*/acceptance.json'),default=None)
+        if not latest:
+            raise SystemExit('Run full acceptance first')
+        selected=failed(json.loads(latest.read_text(encoding='utf-8')),revision,dirty)
     checks=[]
     evidence=set()
     def record(name,status,detail):
         checks.append(dict(name=name,status=status,detail=detail,seconds=None))
     def test(name,args,**kwargs):
+        if selected and name not in selected and name not in ('Integrity','Assets','Build'):
+            return False,''
         check,log=execute(name,args,**kwargs)
         checks.append(check)
         return check['status']=='PASS',log
@@ -108,42 +125,81 @@ def main():
         if WINDOWS and all(c['status']=='PASS' for c in checks):
             ok,_=test('Build',SHELL+['tools/Build-Desktop.ps1'],timeout=1200)
             if ok:
-                test('Policy',SHELL+['tools/Test-Desktop.ps1'],timeout=1200)
                 test('Audit',SHELL+['tools/Audit-Desktop.ps1'])
         else:
-            for name in ['Build','Policy','Audit']:
+            for name in ['Build','Audit']:
                 record(name,'NOT RUN','需要 Windows 與成功的前置檢查')
-            if not WINDOWS:
-                for t in 'offline excel connected_ui diagnostics_ui pilot_ui commit_ui enterprise_ui journal_viewer sign_approval'.split():
-                    test(t,[PY,'tests/test_'+t+'.py'])
+    built=WINDOWS and any(c['name']=='Build' and c['status']=='PASS' for c in checks)
+    for name,args in POLICY.items():
+        if selected and name not in selected:
+            continue
+        if not built and (name not in PYTHON or name.endswith('policy') or name=='profile_validation'):
+            record(name,'NOT RUN','需要成功建置的 Windows Desktop')
+        elif name=='sign_approval' and not shutil.which('openssl'):
+            record(name,'NOT RUN','OpenSSL unavailable')
+        else:
+            ok,log=test(name,args)
+            if name in ENGINES:
+                probe=re.search(r'RC16 probe PS=([0-9.]+) array=(True|False) legacyCount=(\d+) legacyFailure=(True|False)',log)
+                if probe:
+                    checks[-1]['detail']+=' · '+probe[0]
+                    print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
+    test('Supplement',[PY,'tests/acceptance/supplement.py'])
     ok,log=test('Desktop',[PY,'tests/test_desktop_ui.py'])
     if ok:
         evidence.update(line[5:].strip() for line in log.splitlines() if line.startswith('PASS '))
+    if not opts.ci and not selected:
+        states={c['status'] for c in checks if c['name'] in set(POLICY)|{'Desktop','Assets'}}
+        record('Policy','FAIL' if 'FAIL' in states else 'PASS' if states=={'PASS'} else 'NOT RUN',
+               '詳見各測試組及兩個 PowerShell 版本')
     data={'screens':{},'sizes':[],'passed':[]}
     with tempfile.TemporaryDirectory() as folder:
         result=Path(folder)/'screens.json'
         ok,_=test('Visual',[PY,'tests/acceptance/visual.py',str(result)])
         if result.exists():
             data=json.loads(result.read_text(encoding='utf-8'))
+        if ok and set(data['passed'])!=EXTRA:
+            checks[-1].update(status='FAIL',detail='Visual evidence incomplete')
         if ok and set(data['passed'])==EXTRA:
             evidence.update(EXTRA)
-    if WINDOWS and any(c['name']=='Build' and c['status']=='PASS' for c in checks):
+    if built:
         ok,log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
         if ok:
             print(log,flush=True)
             checks[-1]['detail']=' · '.join(line for line in log.splitlines() if line.startswith(('WPF ','Runtime ')))
     else:
         record('WPF / WebView2','NOT RUN','需要成功建置的 Windows Desktop')
+    if opts.ci:
+        for name,step in zip(ENGINES,('PS51','PS7')):
+            if os.environ.get('GATE_'+step)!='success':
+                record('CI '+name,'FAIL','Windows Actions engine step failed or missing')
+    errors=[c for c in checks if c['status']=='FAIL']
+    if errors:
+        (out/'failures.json').write_text(json.dumps(dict(revision=revision,errors=errors),ensure_ascii=False,indent=2),encoding='utf-8')
+    if selected:
+        status='FAIL' if any(c['status']!='PASS' for c in checks) or not selected<={c['name'] for c in checks} else 'PASS'
+        (out/'retry.json').write_text(json.dumps(dict(revision=revision,status=status,checks=checks),indent=2),encoding='utf-8')
+        from report import table, h, STYLE
+        report=out/'Retry.html'
+        report.write_text('<!doctype html><meta charset="utf-8">'+STYLE+'<main><h1>重試 '+status+'</h1><p>Build '+revision[:12]+' · 只重試失敗項目及必要前置檢查。合併仍受阻，請重新執行完整驗收。</p>'+table('項目|狀態|依據',[(h(c['name']),h(c['status']),h(c['detail'])) for c in checks])+'</main>',encoding='utf-8')
+        print(status,report,flush=True)
+        os.startfile(report)
+        return int(status=='FAIL')
     for title,detail in [('Oracle 19c','需要獨立授權。沒有執行腳本或使用真實帳號。'),
                          ('Windows DPI','瀏覽器模擬無法替代原生多螢幕、剪貼簿及各種 DPI。'),
                          ('Stable','仍需簽章、乾淨 VM、安裝及回復驗收。')]:
         record(title,'NOT RUN',detail)
     rows=classify(catalog(),evidence)
+    if not any(c['name']=='Supplement' and c['status']=='PASS' for c in checks):
+        for row in rows:
+            if row.get('supplement'):
+                row['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
-    meta=dict(version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
+    meta=dict(mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct']} for k,v in data['screens'].items()})
+    meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
     from report import render
     report=out/'ODMS_Acceptance.html'
@@ -151,7 +207,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### Phase 2A · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. See acceptance artifact. No release approval.\n")
+            f.write(f"### Phase 2B · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

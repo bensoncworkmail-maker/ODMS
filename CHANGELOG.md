@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.17 — Acceptance Recovery and Evidence (2026-12-22)
+
+- 修正 Windows PowerShell 5.1 將空白執行清單誤判為一項的問題。加入雙版本 Connector 驗證與拒絕案例。
+- 分項列出政策測試，自動保存遮蔽後的失敗摘要，支援重試及同版本 CI 結果比較。
+- 補充 57 項需求的檢查，報告列出合併前待確認事項。維持唯讀、人工審批與既有使用者設定。
+
 ## 3.1.0-rc.16 — Automated Acceptance and Visual Regression (2026-12-22)
 
 - 新增 D01–D200 驗收對照、離線 HTML 報告、原型與實際畫面比較及一鍵驗收。

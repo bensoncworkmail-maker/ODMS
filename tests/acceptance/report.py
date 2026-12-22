@@ -31,13 +31,17 @@ def render(meta, screens):
     cards=[('直接證據',totals['PASS']),('部分覆蓋',totals['REVIEW']),('缺少證據',totals['NOT RUN']),('失敗測試組',count)]
     manual=[c['name'] for c in tests if c['status']=='NOT RUN']
     info=''.join('<article><small>'+k+'</small><strong>'+str(v)+'</strong></article>' for k,v in cards)
-    intro=f"""<header><div><span>ODMS　 /　 PHASE 2A　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 PHASE 2B　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
     <nav><a href="#gates">驗收結果</a><a href="#cases">15 個情境</a><a href="#visual">畫面比較</a><a href="#sizes">視窗檢查</a><a href="#index">D01–D200</a></nav>
     <main><div class="cards">{info}</div>
     <aside><strong>發佈仍需覆核</strong>　未執行項目包括 {h('、'.join(manual))}。先檢查 FAIL，再看 REVIEW 與 NOT RUN。這份報告不會授權合併或執行 SQL。</aside>
+    <h2>合併評估 · {h(meta['readiness'])}</h2>
+    <p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
+    <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 包含畫面漂移數值差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
+    <p>若有失敗，請查看同目錄的 failures.json，修正後重開 CMD 選 R。重試不會取代完整驗收。57 項補充檢查包括靜態契約，未能完整驗證的需求仍保留 REVIEW。</p>
     <h2 id="gates">01　驗收結果</h2><p>PASS 代表指定測試完成。REVIEW 代表部分覆蓋、視覺差異或外部驗收待確認。缺少應有證據會使自動檢查失敗。CI 步驟時間請見 Actions。</p>"""
     checks=table('檢查項目|狀態|秒|執行依據',[(h(x['name']),badge(x['status']),x['seconds'] if x['seconds'] is not None else '—',h(x['detail'])) for x in tests])
     cases=[]
@@ -62,7 +66,7 @@ def render(meta, screens):
     sizes+=table('解像度|模擬縮放|畫面|狀態|發現',[(f'{w} × {t}',f'{d}%',names[target],badge('REVIEW' if issues else 'PASS'),h('、'.join(issues) or '—')) for w,t,d,target,issues in meta['sizes']])
     index="""<h2 id="index">05　D01–D200 需求追蹤</h2><p>依 v4–v7 原型、RC12 指南及 RC14 驗收文件整理。每列顯示實際通過的相關檢查點或待補證據。測試名稱可在 test_desktop_ui.py 或 acceptance/visual.py 定位。這些檢查不涵蓋所有資料組合。</p>
     <div class="tools"><input id="search" placeholder="搜尋編號、功能或測試"><select id="filter"><option value="">全部狀態</option><option>PASS</option><option>REVIEW</option><option>NOT RUN</option></select><button onclick="lookup('')">重設</button><span id="total"></span></div>
-    <div id="matrix">"""+table('編號|需求|覆蓋|檢查點',[(x['id'],h(x['title']),badge(x['status']),h(x['test'])) for x in rows])+'</div></main>'
+    <div id="matrix">"""+table('編號|需求|覆蓋|檢查點',[(x['id'],h(x['title']),badge(x['status']),h(x['test'])+(' · 補充契約' if x.get('supplement') else '')) for x in rows])+'</div></main>'
     return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+STYLE+intro+checks+scenarios+visual+sizes+index+SCRIPT+'</html>'
 
 

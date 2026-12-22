@@ -3,7 +3,7 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "ROOT=%~dp0"
 if not exist "%ROOT%tests\acceptance\run.py" set "ROOT=C:\Tools\ODMS-Preview\"
 if not exist "%ROOT%tests\acceptance\run.py" (
- echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.16 checkout.
+ echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.17 checkout.
  goto fail
 )
 pushd "%ROOT%" || goto fail
@@ -27,7 +27,11 @@ if not exist "%ENV_DIR%\Scripts\python.exe" (
 set "PATH=%CD%\%ENV_DIR%\Scripts;%PATH%"
 python -m pip install playwright openpyxl Pillow || goto stop
 python -m playwright install chromium || goto stop
-python tests\acceptance\run.py || goto stop
+set "FLAGS="
+choice /C FR /T 8 /D F /M "F full acceptance (default), R retry failed checks"
+if errorlevel 3 goto stop
+if errorlevel 2 set "FLAGS=--retry-failed"
+python tests\acceptance\run.py %FLAGS% || goto stop
 popd
 echo Checks completed. Review the opened report before making release decisions.
 pause

@@ -1,7 +1,8 @@
 # Windows PowerShell 5.1+ / PowerShell 7. Requires .NET 10 SDK, no Oracle or Python.
 # Default smoke uses disposable synthetic config, never modifies real settings/journal.
 [CmdletBinding()]
-param([switch]$ValidateLocalPolicy)
+param([switch]$ValidateLocalPolicy, [int]$ExpectedMajor=0)
+if ($ExpectedMajor -and ($PSVersionTable.PSVersion.Major -ne $ExpectedMajor -or ($ExpectedMajor -eq 5 -and $PSVersionTable.PSVersion.Minor -ne 1))) { throw 'Incorrect engine' }
 $ErrorActionPreference = 'Stop'
 $dll = Join-Path $PSScriptRoot 'bin/Debug/net10.0/OracleDataMaintenance.Connector.dll'
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 10 SDK required.' }
