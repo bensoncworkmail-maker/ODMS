@@ -93,7 +93,19 @@ internal static class Program
             if (attempt==0) await Capture("home");
             await Check("document.querySelector('#side [data-go=batch]').click(),!!document.querySelector('#data').offsetWidth");
             await Check("document.querySelector('#stage [data-go=s1]').click(),!!document.querySelector('#procedure').offsetWidth");
-            if (attempt==0) await Capture("mapping");
+            if (attempt==0)
+            {
+                await Capture("mapping");
+                foreach (double zoom in new[] {1.25,1.5,1.0})
+                {
+                    window.Browser.ZoomFactor=zoom;
+                    await Task.Delay(400);
+                    if (Math.Abs(window.Browser.ZoomFactor-zoom)>0.02)
+                        throw new InvalidOperationException("Zoom not applied");
+                    await Check("innerWidth>400 && document.querySelector('#procedure').offsetWidth>0 && document.querySelector('#stage').getBoundingClientRect().width<=innerWidth+2");
+                }
+                Console.WriteLine("WPF WebView2 zoom 125%, 150%, 100%");
+            }
             window.Width=960;
             await Task.Delay(350);
             await Check("document.documentElement.scrollWidth<=innerWidth+2 && !window.odmsHasDrafts()");

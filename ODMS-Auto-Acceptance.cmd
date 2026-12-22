@@ -3,7 +3,7 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "ROOT=%~dp0"
 if not exist "%ROOT%tests\acceptance\run.py" set "ROOT=C:\Tools\ODMS-Preview\"
 if not exist "%ROOT%tests\acceptance\run.py" (
- echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.17 checkout.
+ echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.18 checkout.
  goto fail
 )
 pushd "%ROOT%" || goto fail
@@ -25,6 +25,8 @@ if not exist "%ENV_DIR%\Scripts\python.exe" (
  )
 )
 set "PATH=%CD%\%ENV_DIR%\Scripts;%PATH%"
+python tests\acceptance\preflight.py --bootstrap
+if errorlevel 1 echo Resolve missing prerequisites above. Continuing to collect diagnostics.
 python -m pip install playwright openpyxl Pillow || goto stop
 python -m playwright install chromium || goto stop
 set "FLAGS="

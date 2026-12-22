@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.18 — Advanced Automated Acceptance (2026-12-22)
+
+- 擴充物件瀏覽、SQL Generator、批次核對與設定還原的操作測試，追蹤 D01–D200 驗證依據。
+- 新增原生 WebView2 截圖、縮放及重開比較，使用隔離設定並保留所有唯讀限制。
+- 自動檢查驗收環境，分開列出 PR 審閱與 Stable 發佈條件，保留人工驗收項目。
+
 ## 3.1.0-rc.17 — Acceptance Recovery and Evidence (2026-12-22)
 
 - 修正 Windows PowerShell 5.1 將空白執行清單誤判為一項的問題。加入雙版本 Connector 驗證與拒絕案例。

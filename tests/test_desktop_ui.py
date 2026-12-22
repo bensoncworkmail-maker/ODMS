@@ -163,6 +163,8 @@ with sync_playwright() as pw:
         const p=m.payload,base={identity:responses.test.identity,owner:p.owner,offset:p.offset,hasMore:false,limitReached:false};
         const table=['F_STAFF','TABLE','VALID','123',null,null,null],pkg=['PKG_SAMPLE','PACKAGE BODY','VALID','456',null,null,null];
         if(m.command==='catalog')return {...base,rows:p.searchMode==='source'?[[...pkg,'102','-- <img> SAMPLE']]:[table]};
+        if(m.command==='structure'&&p.section==='relationships')return {...base,item:table,section:p.section,
+          sections:['columns','relationships'],headers:['Child','FK','Parent','PK'],rows:[['CHILD','EMP_ID','F_STAFF','ID']]};
         if(m.command==='structure')return {...base,item:p.objectId===123?table:pkg,
           sections:p.objectId===123?['columns','constraints','indexes','triggers','properties','dependencies','dependents','partitions','subpartitions','relationships','ddl']:[p.section],section:p.section,
           headers:['Column'],rows:p.section==='source'?[[String(p.offset+1),'PROCEDURE SAMPLE IS'],[String(p.offset+2),'-- <img> SAMPLE']]:[['STAFF_ID']]};
@@ -221,6 +223,13 @@ with sync_playwright() as pw:
     expect(db.locator('#page')).to_contain_text('STAFF_ID')
     assert db.locator('#page td').first.evaluate("x=>getComputedStyle(x).position==='sticky'")
     assert db.locator('#page th .resize').first.evaluate("x=>getComputedStyle(x).resize==='horizontal'")
+    db.locator('.node').first.click(button='right')
+    db.get_by_text('ER 關聯圖',exact=True).click()
+    expect(db.locator('#page .branches button')).to_have_text(['CHILD.EMP_ID','F_STAFF.ID'])
+    db.locator('#page .branches button').last.click()
+    db.locator('.tools').get_by_text('Columns',exact=True).click()
+    expect(db.locator('#page')).to_contain_text('STAFF_ID')
+    print('PASS RC18 ER edges and parent definition')
     db.locator('.node').first.click(button='right')
     db.get_by_text('影響分析',exact=True).click()
     expect(db.locator('.pop pre')).to_contain_text('STAFF_ID')
@@ -284,6 +293,14 @@ with sync_playwright() as pw:
     db.locator('.pop button').first.click()
     db.locator('#needle').fill('sample')
     expect(db.locator('#code mark')).to_have_count(2)
+    db.locator('#needle').fill('F_STAFF')
+    db.get_by_text('到定義',exact=True).click()
+    expect(db.locator('#page')).to_contain_text('STAFF_ID')
+    for arrow,name in [('←','PKG_SAMPLE'),('→','F_STAFF'),('←','PKG_SAMPLE')]:
+        db.get_by_text(arrow,exact=True).first.click()
+        expect(db.locator('.tab.active')).to_contain_text(name)
+        expect(db.locator('#viewer[aria-busy=true]')).to_have_count(0)
+    print('PASS RC18 definition and back forward trail')
     db.get_by_text('固定',exact=True).click()
     expect(db.locator('.tab.active button').last).to_be_disabled()
     tabs=db.locator('.tab')
@@ -461,6 +478,8 @@ with sync_playwright() as pw:
     expect(page.locator('#routineMember')).to_have_value('TWO')
     expect(page.locator('#dbRoutines button:visible')).to_have_count(2)
     expect(page.locator('#dbApply')).to_be_disabled()
+    assert page.locator('#dbRoutines button:visible').all_inner_texts()[0]!=page.locator('#dbRoutines button:visible').all_inner_texts()[1]
+    print('PASS RC18 outline member identity with overload refusal')
     page.click('#dbClose')
     print('PASS RC15 filtered outline transfer and ambiguous signature selection')
     # RC11: seven v5 walkthroughs using only synthetic table shapes and local events.
@@ -508,6 +527,15 @@ with sync_playwright() as pw:
     page.click('[data-cell="0-0"]')
     page.locator('[data-cell="1-0"]').click(modifiers=['Shift'])
     assert page.locator('.marked').count()==2
+    page.evaluate("window.oldPrompt=window.prompt;window.prompt=()=> 'RANGE18'")
+    dev_click('填入')
+    for i in range(2):
+        expect(page.locator(f'[data-cell="{i}-0"]')).to_have_value('RANGE18')
+    expect(page.locator('[data-cell="0-1"]')).to_have_value('0001')
+    dev_click('復原')
+    expect(page.locator('[data-cell="1-0"]')).to_have_value('North')
+    page.evaluate("window.prompt=window.oldPrompt")
+    print('PASS RC18 Shift fill undo and adjacent isolation')
     page.fill('[data-cell="0-0"]','Changed')
     dev_click('復原')
     expect(page.locator('[data-cell="0-0"]')).to_have_value("O'Brien")
@@ -522,6 +550,17 @@ with sync_playwright() as pw:
     dev_click('自動欄寬')
     page.locator('.colGrip').first.dblclick()
     assert page.locator('.devGrid th button').first.evaluate('b=>b.parentElement.offsetWidth')>=140
+    dev_click('欄位設定')
+    page.locator('.devModal [aria-label="來源欄"]').nth(2).select_option(index=0)
+    page.locator('.devModal').get_by_text('套用',exact=True).click()
+    only=page.get_by_text('只看已映射',exact=True).locator('input')
+    only.check()
+    expect(page.locator('[data-col="0"]')).to_have_count(0)
+    expect(page.locator('.devDoc')).to_contain_text('欄位 2/3')
+    only.uncheck()
+    expect(page.locator('[data-col="0"]')).to_have_count(1)
+    dev_click('復原')
+    print('PASS RC18 mapped filter and grid counters')
     print('PASS v5 header matching, SQL links, Shift range, undo/redo, hide/reveal and auto-fit')
     paste_rows("PARTY_ID\tFROM_DATE\n"+'\n'.join(str(i)+'\t2026-12-21' for i in range(25))+"\n26\t2026-02-30")
     dev_click('產生 SQL')
@@ -615,6 +654,16 @@ with sync_playwright() as pw:
     assert page.input_value('[data-cell="0-1"]').endswith('+08:00')
     dev_click('重做')
     assert page.input_value('[data-cell="1-1"]')=='2026-01-01 00:00:00'
+    paste_rows('1\t2026-01-01T00:00:00Z\t\t\t\t\tTest\n2\t2026-02-01T00:00:00Z\t\t\t\t\tTest')
+    page.locator('.sheetScroll tbody tr').nth(1).locator('input[type=checkbox]').first.uncheck()
+    dev_click('日期轉換')
+    modal.locator('input[type=checkbox]').check()
+    apply.click()
+    assert not page.input_value('[data-cell="0-1"]').endswith('Z')
+    assert page.input_value('[data-cell="1-1"]').endswith('Z')
+    dev_click('復原')
+    assert page.input_value('[data-cell="0-1"]').endswith('Z')
+    print('PASS RC18 isolated temporal range undo')
     temporal_table(['TIMESTAMP(6)','DATE','NUMBER','VARCHAR2'])
     paste_rows("2026-01-01T00:00:00.10\t2026-01-01 01:02:03\t-1.50\tO'Brien\n2026-01-01 00:00:00.100000\t2026-01-01\t1\tTest")
     dev_click('產生 SQL')
@@ -726,11 +775,24 @@ with sync_playwright() as pw:
     expect(page.locator('.connectionFoot')).to_be_in_viewport()
     expect(page.locator('.connectionBody')).to_have_css('overflow-y','auto')
     expect(page.locator('#desktopConnectionBusy')).to_be_in_viewport()
+    page.evaluate("""()=>{const body=document.querySelector('.connectionBody');
+        const gap=document.createElement('div');gap.id='long18';gap.style.height='2200px';
+        body.append(gap);body.scrollTop=0}""")
+    bounds=page.locator('#dbDialog .panel-head').first.bounding_box()
+    foot=page.locator('.connectionFoot').bounding_box()
+    page.locator('.connectionBody').evaluate('e=>e.scrollTop=1200')
+    assert page.locator('.connectionBody').evaluate('e=>e.scrollTop>0')
+    for loc,rect in [('#dbDialog .panel-head',bounds),('.connectionFoot',foot)]:
+        assert abs(page.locator(loc).first.bounding_box()['y']-rect['y'])<1
+    page.evaluate("document.getElementById('long18').remove()")
+    print('PASS RC18 scroll containment and fixed controls')
     click13('取消請求')
     page.evaluate("window.hold=false;window.nextError='TIMEOUT'")
     page.click('#dbTest')
     expect(page.locator('#dbTest')).to_have_text('重新連線')
     expect(page.locator('#dbStatus')).to_be_visible()
+    expect(page.locator('#desktopConnectionBusy')).to_be_hidden()
+    assert page.locator('#dbStatus').inner_text().strip()
     page.click('#dbTest')
     expect(page.locator('#dbIdentity')).to_be_visible()
     assert page.evaluate("localStorage.getItem('odms.last.scope.v1')")==profile['bookmarkScope']
@@ -745,9 +807,13 @@ with sync_playwright() as pw:
     assert all(not re.match(r'^\d+',t) for t in page.locator('#dbDialog h3:visible').all_inner_texts())
     click13('進階 Metadata')
     expect(page.locator('#dbArguments')).to_have_class(re.compile('expandedMeta'))
+    assert all(not re.match(r'^\d\d',t.strip()) for t in page.locator('#dbDialog h3:visible').all_inner_texts())
+    expect(page.locator('#dbArguments')).to_contain_text('NUMBER')
     click13('精簡 Metadata')
     page.click('#dbApply')
     expect(page.locator('#proc')).to_have_value('HR_SCHEMA.P_DEMO')
+    assert page.evaluate("S.params.length===1 && S.params[0].name==='P_ID' && S.params[0].type==='NUMBER'")
+    print('PASS RC18 verified argument mapping and unnumbered routine headings')
     page.click('#side [data-go=view]')
     page.select_option('#dbView','APPROVED')
     page.fill('#dbKeys','DEMO_01')
@@ -766,6 +832,14 @@ with sync_playwright() as pw:
         }""",section)
         page.click('#side [data-go=browse]')
         click13('開始比較')
+        if section=='columns':
+            assert page.locator('.rvMetrics b').all_inner_texts()==['1','1','1','0']
+            cells=page.locator('.rvBody .state3 td')
+            assert {cells.nth(1).inner_text(),cells.nth(2).inner_text()}=={'NUMBER','VARCHAR2'}
+            assert cells.nth(1).bounding_box()['x']<cells.nth(2).bounding_box()['x']
+            headers=page.locator('.rvScroll th').all_inner_texts()
+            assert 'UAT' in str(headers) and 'DEV' in str(headers)
+            print('PASS RC18 DEV UAT comparison metrics and paired values')
         page.select_option('[aria-label=差異狀態]','3')
         page.fill('.reviewSpace input[type=search]','ID' if section=='columns' else 'new')
         expect(page.locator('.rvBody')).to_contain_text('VARCHAR2' if section=='columns' else '<new>')
@@ -782,10 +856,13 @@ with sync_playwright() as pw:
     expect(page.locator('#signal')).to_be_focused()
     page.click('#signal')
     page.click('#profileMenu button:text-is("切換連線")')
-    page.evaluate("window.ask13=window.confirm;window.confirm=()=>false")
+    page.evaluate("window.confirmCount=0")
+    page.evaluate("window.ask13=window.confirm;window.confirm=()=>{window.confirmCount++;return false}")
     page.select_option('#dbProfile','')
     assert page.evaluate('reviewWorkspace.dirty')
     expect(page.locator('#dbIdentity')).to_be_visible()
+    assert page.evaluate("window.confirmCount")>0
+    print("PASS RC18 dirty session cancel retains connection")
     page.evaluate("window.confirm=window.ask13")
     page.click('#dbClose')
     page.click('#signal')
@@ -808,6 +885,10 @@ with sync_playwright() as pw:
     page.click('#validateBtn')
     expect(page.locator('#validation')).to_be_visible()
     assert not errors and not external,(errors,external)
+    expect(page.locator('.batchActions button.primary:visible')).to_have_count(1)
+    expect(page.locator('#validateBtn')).to_be_visible()
+    expect(page.locator('#procedure')).to_be_hidden()
+    print('PASS RC18 primary action and contextual validation')
     print('PASS RC13 automatic batch layout, paste, sample, steps and validation')
     page.click('#stage [data-go=s0]')
     date13='#preview tbody tr:nth-child(2) td:nth-child(5)'
@@ -849,11 +930,15 @@ with sync_playwright() as pw:
     expect(page.locator('#issues')).to_contain_text('確認建議映射')
     page.check('#mappingChecked')
     expect(page.locator('#batchSummary')).to_contain_text('DEMO0')
+    expect(page.locator('#batchSummary .bsCode')).to_contain_text("P_PERSON_ID => 'DEMO0'")
+    expect(page.locator('#batchSummary')).to_contain_text('映射預覽')
     page.click('#batchNext')
     page.select_option('#targetEnv','DEV')
     page.select_option('#batchOutput','select')
     page.check('#noRuleAck')
     assert page.evaluate('validate().errorCount')>0
+    assert 'DEMO.PKG.F_TEST' in page.locator('#batchSummary').inner_text()
+    assert 'DEV' in page.locator('#batchSummary').inner_text()
     page.check('#bsSafe')
     def reviewed_sql():
         page.click('#genBtn')
@@ -868,6 +953,8 @@ with sync_playwright() as pw:
     page.get_by_text('指定成功碼',exact=True).click()
     page.fill('#ruleValue','0')
     sql=reviewed_sql()
+    assert 'DEV (NOT verified)' in sql and 'ROLLBACK TO' in sql
+    print('PASS RC18 explicit environment and transaction review')
     assert 'v_1 <> 0' in sql and '-- COMMIT;' not in sql and 'DEMO52' in sql
     assert page.evaluate("$('aboutDialog').dataset.version") in sql and 'Build ' in sql
     for style in ('Compact','Expanded'):
@@ -903,5 +990,18 @@ with sync_playwright() as pw:
     assert page.locator('.bsScroll tbody tr').count()==2
     page.keyboard.press('Escape')
     assert not errors and not external,(errors,external)
+    page.click('#side [data-go=audit]')
+    page.click('#stage [data-go=log]')
+    page.fill('#logText',evidence)
+    page.click('#logRun')
+    expect(page.locator('#logResult')).to_contain_text('FAILED')
+    expect(page.locator('#logStatus')).not_to_have_text('')
+    page.click('#logClear')
+    expect(page.locator('#logText')).to_have_value('')
+    expect(page.locator('#logResult')).to_have_text('')
+    page.click('#logClose')
+    assert not errors and not external,(errors,external)
+    assert page.evaluate("requests.every(r=>!['pilot/run','pilot/prepare','execute','commit'].includes(r.command))")
+    print('PASS RC18 log import summary and clear')
     print('PASS RC15 batch mapping, SELECT, PL/SQL, result filters and CSV')
     b.close()

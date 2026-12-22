@@ -1,4 +1,4 @@
-"""Phase 2B. A fresh report per run, no authority to publish or contact Oracle."""
+"""Phase 2C. A fresh report per run, no authority to publish or contact Oracle."""
 import argparse
 import datetime
 import json
@@ -27,7 +27,7 @@ SCENARIOS = [
     ('確認交易與環境',[185,186,193]),('切換 SQL 格式',[194,195,196]),
     ('檢閱混合結果',[197]),('篩選及匯出 CSV',[198]),
     ('窄視窗與布局記憶',[144,149,167])]
-EXTRA = {'generator','advanced','layout','collect','results'}
+EXTRA = {'generator','advanced','layout','collect','results','documents','transfer'}
 
 
 def catalog():
@@ -42,7 +42,7 @@ def catalog():
 
 def classify(rows, evidence):
     for row in rows:
-        row['status']=('NOT RUN' if row['test'] not in evidence else
+        row['status']=('NOT RUN' if row['test'] not in evidence or (row.get('extra') and row['extra'] not in evidence) else
                        'REVIEW' if row['scope']=='partial' else 'PASS')
     return rows
 
@@ -118,6 +118,10 @@ def main():
         check,log=execute(name,args,**kwargs)
         checks.append(check)
         return check['status']=='PASS',log
+    from preflight import check
+    probes=check()
+    missing=[k for k,v in probes.items() if not v]
+    record('Preflight','FAIL' if missing else 'PASS','缺少 '+', '.join(missing) if missing else ', '.join(probes))
     if opts.ci:
         for name in ('Integrity','Baseline','Assets','Build','Policy','Audit'):
             result=os.environ.get('GATE_'+name.upper(),'missing')
@@ -126,7 +130,7 @@ def main():
         for name,args in [('Integrity',['tools/source-integrity.py','--check']),
                           ('Baseline',['tests/test_baseline.py']),('Assets',['tools/build-webui.py','--check'])]:
             test(name,[PY,*args])
-        if WINDOWS and all(c['status']=='PASS' for c in checks):
+        if WINDOWS and all(c['status']=='PASS' for c in checks if c['name']!='Preflight'):
             ok,_=test('Build',SHELL+['tools/Build-Desktop.ps1'],timeout=1200)
             if ok:
                 test('Audit',SHELL+['tools/Audit-Desktop.ps1'])
@@ -167,15 +171,18 @@ def main():
             checks[-1].update(status='FAIL',detail='Visual evidence incomplete')
         if ok and set(data['passed'])==EXTRA:
             evidence.update(EXTRA)
+    native={}
+    alerts=[]
     if built:
         ok,log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
         if ok:
-            import base64
-            for line in log.splitlines():
-                if line.startswith('CAPTURE '):
-                    _,scene,content=line.split(' ',2)
-                    if scene in ('home','mapping','narrow','reopen'):
-                        (out/(scene+'.png')).write_bytes(base64.b64decode(content,validate=True))
+            from native import collect, inspect_frames
+            try:
+                native=collect(log,out)
+                alerts=inspect_frames(native)
+            except (ValueError,OSError,KeyError,TypeError):
+                checks[-1].update(status='FAIL',detail='Invalid WebView2 capture or baseline')
+        if ok and native:
             checks[-1]['detail']=' · '.join(line for line in log.splitlines() if line.startswith(('WPF ','Runtime ')))
             print(checks[-1]['detail'],flush=True)
     else:
@@ -206,18 +213,18 @@ def main():
             if row.get('supplement'):
                 row['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
-    meta=dict(mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
+    meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct']} for k,v in data['screens'].items()})
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
     from report import render
     report=out/'ODMS_Acceptance.html'
-    report.write_text(render(meta,data['screens']),encoding='utf-8')
+    report.write_text(render(meta,data['screens'],out),encoding='utf-8')
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### Phase 2B · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. See acceptance artifact. No release approval.\n")
+            f.write(f"### Phase 2C · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

@@ -14,7 +14,7 @@ POLICY['Portable PS7'] = ['pwsh.exe','-NoProfile','-NonInteractive','-File','too
 POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-File','tools/Test-Portable.ps1']
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
-REQUIRED = set(POLICY) | {'Integrity','Baseline','Assets','Build','Audit','Gate tests',
+REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
                          'Desktop','Visual','WPF / WebView2','Policy','Supplement'}
 
 
@@ -45,7 +45,7 @@ def projection(meta):
     return dict(revision=meta['revision'],version=meta['version'],dirty=meta['dirty'],mode=meta['mode'],
                 status=meta['status'], checks={x['name']:x['status'] for x in meta['checks']},
                 items=''.join({'PASS':'P','REVIEW':'R','NOT RUN':'N'}[x['status']] for x in meta['rows']),
-                views={k:v['drift'] for k,v in meta['visual'].items()},
+                native=meta.get('native',{}),views={k:v['drift'] for k,v in meta['visual'].items()},
                 sizes=[i for i,v in enumerate(meta['sizes']) if v[-1]],count=len(meta['sizes']))
 
 
@@ -64,7 +64,7 @@ def compare(meta, reference):
     if len(reference['items'])!=200:
         return 'INVALID', []
     diff.extend(f'D{i:02}' for i,(a,b) in enumerate(zip(here['items'],reference['items']),1) if a!=b)
-    for key in ('views','sizes','count','status'):
+    for key in ('native','views','sizes','count','status'):
         if reference.get(key)!=here[key]:
             diff.append(key)
     return ('DIFF' if diff else 'MATCH'),diff
@@ -84,5 +84,17 @@ def decide(meta, path):
     missing=sorted(k for k in REQUIRED if checks.get(k)!='PASS')
     blocked=(meta['status']=='FAIL' or meta['dirty'] or missing or state in ('INVALID','MISMATCH')
              or any(checks.get(k)=='FAIL' for k in checks))
-    ready='BLOCKED' if blocked else ('READY FOR REVIEW' if state=='MATCH' and meta['status']=='PASS' else 'REVIEW')
-    return dict(readiness=ready,comparison=state,differences=delta,incomplete=missing)
+    # A local match can qualify the branch for review only, never for release.
+    rows=meta.get('rows',[])
+    direct=sum(x['status']=='PASS' for x in rows)
+    clean_visual=(not meta.get('nativeAlerts') and len(meta.get('native',{}))==4
+                  and len(meta.get('visual',{}))==6 and len(meta.get('sizes',[]))==32
+                  and all(x['drift'] is not None and x['drift']<=3 for x in meta['visual'].values())
+                  and not any(x[-1] for x in meta['sizes']))
+    eligible=(state=='MATCH' and clean_visual and len(rows)==200 and direct>=190
+              and all(x['status'] in ('PASS','REVIEW') for x in rows))
+    ready='BLOCKED' if blocked else ('READY FOR REVIEW' if eligible else 'REVIEW')
+    pending=[k for k in ('Oracle 19c','Windows DPI','Stable') if checks.get(k)!='PASS']
+    stable='BLOCKED' if pending or blocked or direct!=200 or not eligible else 'REVIEW'
+    return dict(readiness=ready,stable=stable,releasePending=pending,
+                comparison=state,differences=delta,incomplete=missing)

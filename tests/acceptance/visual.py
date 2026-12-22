@@ -209,7 +209,12 @@ def exercise(out):
                 issues = p.evaluate("""()=>{const a=[];
                   if(document.documentElement.scrollWidth>innerWidth+2)a.push('頁面溢出');
                   const buttons=[...document.querySelectorAll('.batchActions button,.bsModes button,.devDoc button')].filter(x=>x.offsetWidth);
+                  if(!buttons.length) a.push('沒有可檢查的按鈕');
                   for(const b of buttons){
+                    const style=getComputedStyle(b);
+                    if(parseFloat(style.fontSize)<12 || style.color===style.backgroundColor)a.push('字級或色彩待覆核');
+                    if(!b.disabled && b.tabIndex<0)a.push('鍵盤焦點待覆核');
+                    if(!style.fontFamily || b.offsetHeight<22)a.push('尺寸待覆核');
                     if(b.scrollWidth>b.clientWidth+3)a.push('文字截斷 '+b.innerText.slice(0,16));
                     if(b.closest('.batchActions')&&b.getBoundingClientRect().bottom>innerHeight+2)a.push('底列超出視窗')
                   }
@@ -219,6 +224,86 @@ def exercise(out):
                 out['sizes'].append([width,height,scale,target,issues])
         assert not any('頁面溢出' in x[-1] or '按鈕重疊' in x[-1] for x in out['sizes'])
         passed('layout')
+        # Independent desktop session, including migration of the old layout key.
+        p.set_viewport_size({'width':1440,'height':900})
+        p.reload()
+        p.evaluate("""()=>{localStorage.clear();localStorage.setItem('odms.dev.layout.v1',
+            JSON.stringify({layout:1,sizes:[30,40,30]}));window.prompt=()=> '2-3';
+            Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>window.copied=t}})}""")
+        visit('generator')
+        doc=p.locator('.devDoc')
+        def action(text):
+            doc.get_by_role('button',name=text,exact=True).first.click()
+        expect(doc.locator('.devSplit')).to_be_visible()
+        layout=doc.locator('[aria-label=布局]')
+        layout.select_option(label='Classic')
+        heights=lambda: doc.locator('.devZones').evaluate('e=>[...e.children].filter(x=>x.style.flex).map(x=>parseFloat(x.style.flexGrow))')
+        assert heights()==[30,40,30],heights()
+        expect(doc.locator('.devNotice')).to_contain_text('貼上資料後')
+        assert not doc.locator('.devError').count()
+        action('SQL Builder')
+        expect(doc.locator('.devSplit')).to_be_visible()
+        layout.select_option(label='Classic')
+        doc.locator('.devResize').first.press('ArrowDown')
+        sizes=heights()
+        assert sizes!=[30,40,30] and len(sizes)==3
+        action('快速範本')
+        assert heights()==[30,40,30]
+        action('SQL Builder')
+        assert heights()==sizes
+        action('快速範本')
+        with p.expect_file_chooser() as dialog:
+            action('Excel / CSV')
+        dialog.value.set_files(dict(name='demo.csv',mimeType='text/csv',
+            buffer=b"ORGAN_ID,KEY_TYPE,ITEM_KEY,ITEM_VALUE\n0001,K,A,Skip\n0002,K,B,O'Brien\n0003,K,C,Keep"))
+        expect(doc.locator('[data-cell="2-0"]')).to_have_value('0003')
+        action('選取範圍')
+        expect(doc).to_contain_text('已選 2')
+        action('產生 SQL')
+        action('格式化')
+        sql=p.input_value('#devOutput')
+        assert 'Skip' not in sql and "O''Brien" in sql and 'Keep' in sql and '\nVALUES' in sql,sql
+        action('複製')
+        assert p.evaluate('window.copied')==sql
+        with p.expect_download() as download:
+            action('下載')
+        assert download.value.path().read_text(encoding='utf-8-sig')==sql
+        action('範本庫')
+        modal=p.locator('.devModal')
+        modal.get_by_text('新增',exact=True).click()
+        modal.locator('[aria-label=名稱]').fill('Raw18')
+        modal.locator('[aria-label=內容]').fill('record={0}')
+        modal.locator('input[type=checkbox]').check()
+        modal.get_by_text('儲存至本次工作階段',exact=True).click()
+        modal.get_by_text('Raw18',exact=True).locator('..').get_by_text('套用',exact=True).click()
+        action('貼上資料')
+        modal.locator('textarea').fill("O'Brien")
+        modal.get_by_text('匯入',exact=True).click()
+        action('產生文字')
+        assert p.input_value('#devOutput').strip()=="record=O'Brien"
+        with p.expect_download() as raw:
+            action('下載')
+        assert raw.value.suggested_filename=='output.txt'
+        doc.get_by_role('button',name='1 快速範本').first.click()
+        expect(doc.locator('[data-cell="2-0"]')).to_have_value('0003')
+        assert p.evaluate("""()=>!JSON.stringify(localStorage).includes("O'Brien")""")
+        passed('documents')
+        visit('batch')
+        p.click('#stage [data-go=s0]')
+        if not p.is_visible("#paste"):
+            p.click("#batchPaste")
+        p.fill('#paste','ID,NAME\n001,EXCLUDE\n002,INCLUDE')
+        p.click('#pasteBtn')
+        expect(p.locator('#selCount')).to_have_text('2')
+        p.locator('#preview tbody input[type=checkbox]').first.uncheck()
+        p.get_by_text('送至產生器',exact=True).click()
+        expect(doc.locator('[data-cell="0-0"]')).to_have_value('002')
+        expect(doc.locator('[data-cell="0-1"]')).to_have_value('INCLUDE')
+        assert not doc.locator('[data-cell="1-0"]').count()
+        visit('batch')
+        expect(p.locator('#selCount')).to_have_text('1')
+        assert not p.evaluate("requests.some(x=>['pilot/run','pilot/prepare','execute','commit'].includes(x.command))")
+        passed('transfer')
         browser.close()
 
 

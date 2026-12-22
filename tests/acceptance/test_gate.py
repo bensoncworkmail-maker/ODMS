@@ -5,7 +5,7 @@ from visual import diff, Image, REFS, SIZES
 
 class GateTests(unittest.TestCase):
     def setUp(self):
-        self.rows=classify(catalog(),{x['test'] for x in catalog()})
+        self.rows=classify(catalog(),{x[k] for x in catalog() for k in ('test','extra') if k in x})
         self.checks=[dict(status='PASS')]
         self.views={k:dict(drift=0) for k in REFS}
         self.sizes=[[*size,view,[]] for size in SIZES for view in ['s1','s2','s0','generator']]
@@ -99,6 +99,57 @@ class GateTests(unittest.TestCase):
         for item in ('Test-Connector.ps1','Test-Portable.ps1'):
             self.assertIn(item,script)
             self.assertTrue(any(item in str(cmd) for cmd in POLICY.values()))
+
+
+    def test_additional_marker_required(self):
+        rows=classify(catalog(),{x['test'] for x in catalog()})
+        self.assertEqual(32,sum(x['status']=='NOT RUN' for x in rows))
+        self.assertEqual(194,sum(x['status']=='PASS' for x in self.rows))
+
+    def test_native_frames(self):
+        import base64, io, tempfile
+        from pathlib import Path
+        from native import collect, distance, inspect_frames, SCENES
+        with self.assertRaises(ValueError):
+            distance(b'',b'')
+        self.assertEqual(100,distance(bytes(2560),bytes([255])*2560))
+        image=Image.new('RGB',(960,620),'white')
+        buf=io.BytesIO()
+        image.save(buf,format='PNG')
+        def frame():
+            return 'CAPTURE home '+base64.b64encode(buf.getvalue()).decode()
+        with tempfile.TemporaryDirectory() as folder:
+            out=Path(folder)
+            for bad in ['',frame(),'CAPTURE ../file xxx','CAPTURE home !']:
+                with self.assertRaises(ValueError):
+                    collect(bad,out)
+            image.paste('black',(0,0,230,450))
+            buf=io.BytesIO()
+            image.save(buf,format='PNG')
+            with self.assertRaises(ValueError):
+                collect(frame()+'\n'+frame(),out)
+            data=collect('\n'.join(frame().replace('home',k) for k in SCENES),out)
+            self.assertEqual(data['reopen']['repeat'],0)
+            self.assertEqual(len(inspect_frames(data)),4)
+
+    def test_branch_vs_stable(self):
+        import base64,json
+        from pathlib import Path
+        from unittest.mock import patch
+        from recovery import decide,projection,REQUIRED
+        meta=dict(mode='ci',revision='a'*40,version='3.1',dirty=False,status='REVIEW',nativeAlerts=[],
+                  checks=[dict(name=k,status='PASS') for k in REQUIRED],native={k:{} for k in 'abcd'},
+                  rows=self.rows,visual=self.views,sizes=self.sizes)
+        data=base64.b64encode(json.dumps(projection(meta)).encode()).decode()
+        meta['mode']='local'
+        with patch.dict('os.environ',{'ODMS_CI_REFERENCE':data}):
+            state=decide(meta,Path('missing'))
+            self.assertEqual(state['readiness'],'READY FOR REVIEW')
+            self.assertEqual(state['stable'],'BLOCKED')
+            meta['nativeAlerts']=['home']
+            self.assertEqual(decide(meta,Path('missing'))['readiness'],'REVIEW')
+            meta['dirty']=True
+            self.assertEqual(decide(meta,Path('missing'))['readiness'],'BLOCKED')
 
 
 if __name__=="__main__":
