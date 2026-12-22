@@ -80,3 +80,7 @@ Run the [D101–D112 checks](RELEASE_GATE_v3.1.0-rc.12.md). Record display scali
 ## RC13 · Unified Workspace v6
 
 Run the [ten RC13 acceptance cases](RELEASE_GATE_v3.1.0-rc.13.md) in addition to the previous gates. Record the About build revision, Windows and WebView2 versions, scaling, outcomes and redacted failures. Use approved synthetic fixtures only.
+
+## RC14 · Explorer and clipboard
+
+Run the [RC14 checks](RELEASE_GATE_v3.1.0-rc.14.md) alongside previous gates. Include permitted and denied clipboard read paths using synthetic data and record the build revision.

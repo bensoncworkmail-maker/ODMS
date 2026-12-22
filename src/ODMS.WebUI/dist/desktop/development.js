@@ -194,8 +194,18 @@ function statement(r,seen,warn){
         header.firstChild.checked=first=g.meta&&/[\r\n]/.test(a.value)&&names.every(n=>g.cols.some(c=>c.name===n))
     }
     a.oninput=detect;detect();
+    const read=btn('讀取剪貼簿',async()=>{
+        const original=a.value;
+        try{
+            const text=await readClipboardText();
+            if(!a.isConnected||original!==a.value)return;
+            if(original&&!confirm('取代目前貼上區的文字？'))return;
+            a.value=text;detect()
+        }catch{if(a.isConnected)alert('請在文字區按 Ctrl + V 貼上資料。')}
+        a.focus()
+    });
     show('貼上資料 · 上限 500 列 × 100 欄',a,box(header,pick(['自動','Tab','CSV'],0,x=>sep=x,'分隔符號'),gap(),
-        btn('匯入',()=>{try{ingest(parseDelimited(a.value,['auto','tab',','][sep]),first)}catch(e){alert(e.message)}},'go')));a.focus()
+        read,btn('匯入',()=>{try{ingest(clipboardMatrix(a.value,['auto','tab',','][sep]),first)}catch(e){alert(e.message)}},'go')));a.focus()
  }
  async function file(f){
     const doc=g,epoch=++revision;

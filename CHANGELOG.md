@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.14 — Explorer tabs and clipboard import (2026-12-22)
+
+- Database Explorer 的 11 個物件詳細頁籤使用英文，提供中文提示，保留原有操作及訊息語言。
+- 批次匯入可直接按 Ctrl + V 或讀取剪貼簿，支援標題選項、文字精度保留、取代、附加、取消及最近一次貼上的復原與重做。
+- 批次與 SQL Generator 共用剪貼簿文字解析，保留手動輸入及 SQL 審閱。沒有新增原生權限。
+
 ## 3.1.0-rc.13 — Unified Workspace v6 (2026-12-22)
 
 - 精簡唯讀連線視窗及全域連線選單，切換前提示工作區內容，分離程序參數與核准 View 查詢。

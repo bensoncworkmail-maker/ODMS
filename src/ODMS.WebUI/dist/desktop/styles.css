@@ -475,3 +475,10 @@ body.work main{padding-bottom:105px}
 #ui .rvRow h2{margin-right:auto}
 #ui .rvPair select{overflow:hidden;text-overflow:ellipsis}
 #ui .rvPanel .rvRow>b{overflow-wrap:anywhere}
+.batchPasteBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.batchPasteBar label{display:flex;align-items:center;gap:7px;margin-right:auto}
+.pasteChoice{width:min(480px,93vw);padding:22px;border:1px solid #d1dfe3;border-radius:14px;color:#183849}
+.pasteChoice h2{margin-top:0;font-size:19px}
+.pasteChoice p{line-height:1.7}
+.pasteChoice .actions{justify-content:flex-end}
+.pasteChoice::backdrop{background:#152e4266}

@@ -158,7 +158,8 @@ with sync_playwright() as pw:
         const p=m.payload,base={identity:responses.test.identity,owner:p.owner,offset:p.offset,hasMore:false,limitReached:false};
         const table=['F_STAFF','TABLE','VALID','123',null,null,null],pkg=['PKG_SAMPLE','PACKAGE BODY','VALID','456',null,null,null];
         if(m.command==='catalog')return {...base,rows:p.searchMode==='source'?[[...pkg,'102','-- <img> SAMPLE']]:[table]};
-        if(m.command==='structure')return {...base,item:p.objectId===123?table:pkg,sections:[p.section],section:p.section,
+        if(m.command==='structure')return {...base,item:p.objectId===123?table:pkg,
+          sections:p.objectId===123?['columns','constraints','indexes','triggers','properties','dependencies','dependents','partitions','subpartitions','relationships','ddl']:[p.section],section:p.section,
           headers:['Column'],rows:p.section==='source'?[[String(p.offset+1),'PROCEDURE SAMPLE IS'],[String(p.offset+2),'-- <img> SAMPLE']]:[['STAFF_ID']]};
       };
     }""")
@@ -201,6 +202,12 @@ with sync_playwright() as pw:
         expect(db.locator(panel+'[aria-busy=true]')).to_have_count(0)
     db.locator('.node').first.click()
     check_progress('#viewer','#viewStatus','物件開啟中')
+    for en,zh in zip('Columns Constraints Indexes Triggers Properties Dependencies Dependents Partitions Subpartitions Relationships DDL'.split(),
+                     '欄位 約束 索引 觸發器 屬性 依賴 被引用 分割區 子分割區 關聯 資料定義語言'.split()):
+        expect(db.locator('.tools').get_by_text(en,exact=True)).to_have_attribute('title',zh)
+    expect(db.get_by_text('建立快照',exact=True)).to_be_visible()
+    expect(db.get_by_text('加入比較',exact=True)).to_be_visible()
+    print('PASS RC14 eleven English detail tabs, Traditional Chinese tooltips and actions')
     expect(db.locator('#page')).to_contain_text('STAFF_ID')
     db.locator('#q').fill('SAMPLE')
     db.locator('#kind').select_option(label='原始碼')
@@ -553,6 +560,64 @@ with sync_playwright() as pw:
         page.set_content(inline_document)
     else:
         page.goto('https://odms.local/index.html')
+    # RC14 · synthetic clipboard only. Never access the workstation clipboard.
+    page.click('#side [data-go=batch]')
+    page.click('#stage [data-go=s0]')
+    page.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      readText:async()=>{throw Error('denied')}
+    }})""")
+    page.click('#batchPaste')
+    expect(page.locator('#paste')).to_be_focused()
+    page.fill('#paste','ID,NAME\n000323,"A, B"')
+    page.click('#pasteBtn')
+    expect(page.locator('#preview')).to_contain_text('000323')
+    def clipboard14(text,selector='#drop'):
+        page.evaluate("""([text,selector])=>{
+            const d=new DataTransfer();d.setData('text/plain',text);
+            document.querySelector(selector).dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))
+        }""",[text,selector])
+    page.click('#pasteUndo')
+    expect(page.locator('#rowCount')).to_have_text('0')
+    clipboard14('ID\tNAME\n000323\t12345678901234567890.000000001\n000324\t"O\'Brien, C"')
+    expect(page.locator('#preview')).to_contain_text('12345678901234567890.000000001')
+    expect(page.locator('#preview')).to_contain_text("O'Brien, C")
+    page.uncheck('#preview tbody input >> nth=0')
+    clipboard14('ID,NAME\n000325,"Line one\nLine two"')
+    page.click('#pasteAppend')
+    expect(page.locator('#rowCount')).to_have_text('3')
+    expect(page.locator('#selCount')).to_have_text('2')
+    page.click('#pasteUndo')
+    expect(page.locator('#selCount')).to_have_text('1')
+    page.click('#pasteRedo')
+    expect(page.locator('#rowCount')).to_have_text('3')
+    clipboard14('NAME,ID\nXX,001')
+    expect(page.locator('#pasteAppend')).to_be_disabled()
+    page.click('#pasteCancel')
+    clipboard14('ID,NAME\n1,2,3')
+    expect(page.locator('#importNote')).to_contain_text('第 2 列')
+    clipboard14('ID,NAME\n1,"broken')
+    expect(page.locator('#importNote')).to_contain_text('未匯入')
+    expect(page.locator('#rowCount')).to_have_text('3')
+    page.uncheck('#batchHeader')
+    page.evaluate("""()=>{navigator.clipboard.readText=async()=>'00123\\t<img src=x>'}""")
+    page.click('#batchPaste')
+    page.click('#pasteReplace')
+    expect(page.locator('#preview')).to_contain_text('COL_1')
+    expect(page.locator('#preview')).to_contain_text('00123')
+    expect(page.locator('#preview img')).to_have_count(0)
+    clipboard14('ignored','#paste')
+    expect(page.locator('.pasteChoice')).to_be_hidden()
+    page.click('#pasteUndo')
+    expect(page.locator('#rowCount')).to_have_text('3')
+    page.click('#pasteRedo')
+    expect(page.locator('#rowCount')).to_have_text('1')
+    page.check('#batchHeader')
+    page.evaluate("""()=>{navigator.clipboard.readText=async()=>{throw Error('denied')}}""")
+    assert not page.evaluate("JSON.stringify(localStorage).includes('000323')")
+    assert not errors and not external,(errors,external)
+    print('PASS RC14 clipboard text, TSV/CSV, headers, validation, selection, append, replace, cancel, undo/redo and fallback')
+    page.click('#clearData')
+    expect(page.locator('#pasteUndo')).to_be_disabled()
     # RC13 · isolated host fixtures for the ten v6 workflows
     page.evaluate("""()=>{
       const r=window.responses;

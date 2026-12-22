@@ -38,6 +38,7 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
         scripts.insert(modules.index('connection'),('database-explorer.js',(ui/'modules/database-explorer.js').read_text(encoding='utf-8')))
         scripts.insert(modules.index('connection'),('review.js',(ui/'modules/review.js').read_text(encoding='utf-8')))
         text=text.replace('</body>',(ui/'database-explorer.html').read_text(encoding='utf-8')+'</body>')
+        scripts.append(('clipboard.js',(ui/'modules/clipboard.js').read_text(encoding='utf-8')))
         scripts.append(('development.js',(ui/'modules/development.js').read_text(encoding='utf-8')))
         scripts.append(('navigation.js',(ui/'modules/navigation.js').read_text(encoding='utf-8')))
         text=text.replace('<header>',(ui/'navigation.html').read_text(encoding='utf-8')+'<header>',1)

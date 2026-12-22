@@ -21,6 +21,10 @@ function syntax(s,q){
  return s.split(/(--.*|'[^']*'|\b(?:CREATE|OR|REPLACE|PACKAGE|BODY|AS|IS|IN|BEGIN|END|SELECT|FROM|WHERE|AND|IF|THEN|NUMBER|VARCHAR2|RETURN|PROCEDURE|FUNCTION|EXCEPTION|WHEN|INTO|CONSTANT|VIEW|TABLE|DATE|TRIGGER|FOR|ON|PRIMARY|KEY|TYPE|NULL)\b|\b\d+\b)/gi).map((x,i)=>i%2?'<span class="'+(x.startsWith('--')?'com':x.startsWith("'")?'str':/^\d/.test(x)?'num':'kw')+'">'+esc(x)+'</span>':esc(x)).join('')
 }
 const types=['TABLE','VIEW','MATERIALIZED VIEW','PACKAGE','PACKAGE BODY','FUNCTION','PROCEDURE','TRIGGER','INDEX','SEQUENCE','SYNONYM','TYPE','TYPE BODY','JAVA SOURCE'];
+// Display only. Keep shared Chinese labels for notices, actions and snapshots.
+const detailTabs={columns:'Columns',constraints:'Constraints',indexes:'Indexes',triggers:'Triggers',
+    properties:'Properties',dependencies:'Dependencies',dependents:'Dependents',partitions:'Partitions',
+    subpartitions:'Subpartitions',relationships:'Relationships',ddl:'DDL'};
 const labels={errors:'編譯錯誤',columns:'欄位',constraints:'約束',indexes:'索引',triggers:'觸發器',source:'原始碼',dependencies:'依賴',dependents:'被引用',properties:'屬性',attributes:'屬性欄位',partitions:'分割區',subpartitions:'子分割區',ddl:'DDL',relationships:'關聯'};
 let current,tabs=[],closed=[],favorites=new Map(),only=false,job,search,schemas=[];
 function button(text,fn,cls){
@@ -342,7 +346,11 @@ function render(t,d){
     heading.append(button('比較',()=>snapshot(t,d)),button('＋ AI',()=>ai(t)),button('⋯',()=>actions(t)),el('span',d.item[2],d.item[2]==='VALID'?'good':'bad'),star,pin);
     const tools=el('div',undefined,'tools'),body=el('div',undefined,'body'),page=el('div');
     page.id='page';body.append(page);panel.append(heading,tools,body);
-    for(const s of d.sections)tools.append(button(labels[s]||s,()=>openItem(t,s),s===section?'on':''));
+    for(const s of d.sections){
+        const tab=button(detailTabs[s]||labels[s]||s,()=>openItem(t,s),s===section?'on':'');
+        if(detailTabs[s])tab.title=s==='ddl'?'資料定義語言':labels[s];
+        tools.append(tab)
+    }
     if(/^PACKAGE( BODY)?$/.test(t.type))tools.append(button(t.type==='PACKAGE'?'開啟 Body':'開啟 Spec',async()=>{
         const objectType=t.type==='PACKAGE'?'PACKAGE BODY':'PACKAGE';
         const res=await read('catalog',{owner:t.owner,objectType,query:t.name,offset:0},'viewer','正在尋找 '+objectType+'… '+t.name);

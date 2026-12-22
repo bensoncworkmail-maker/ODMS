@@ -165,15 +165,7 @@ function editCell(cell){
 }
 preview.addEventListener('click',e=>editCell(e.target.closest('td')));
 preview.addEventListener('keydown',e=>{if(e.target.matches('td')&&e.key==='Enter'){e.preventDefault();editCell(e.target)}});
-const pasteButton=el('button','貼上資料','small');
-pasteButton.onclick=()=>{get('pasteDetails').open=true;get('paste').focus()};
-get('drop').append(pasteButton);
-document.addEventListener('paste',e=>{
- if(screen!=='batch'||step||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,[contenteditable]'))return;
- const text=e.clipboardData.getData('text/plain');
- if(!text||text.length>LIMIT.file)return;
- e.preventDefault();pasteButton.click();get('paste').value=text
-});
+installBatchPaste(()=>screen==='batch'&&step===0&&!document.querySelector('dialog[open]'));
 new MutationObserver(()=>{if(screen==='batch')applyBatchLayout()}).observe(get('selCount'),{childList:true});
 document.addEventListener('odms-resize-batch',()=>{if(screen==='batch'&&!layoutMode)chooseLayout(2)});
 function batch(n){
