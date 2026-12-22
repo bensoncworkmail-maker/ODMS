@@ -31,7 +31,7 @@ def render(meta, screens, folder=None):
     cards=[('直接證據',totals['PASS']),('部分覆蓋',totals['REVIEW']),('缺少證據',totals['NOT RUN']),('失敗測試組',count)]
     manual=[c['name'] for c in tests if c['status']=='NOT RUN']
     info=''.join('<article><small>'+k+'</small><strong>'+str(v)+'</strong></article>' for k,v in cards)
-    intro=f"""<header><div><span>ODMS　 /　 PHASE 2C　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 PHASE 2D　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
@@ -39,7 +39,7 @@ def render(meta, screens, folder=None):
     <main><div class="cards">{info}</div>
     <aside><strong>發佈仍需覆核</strong>　未執行項目包括 {h('、'.join(manual))}。先檢查 FAIL，再看 REVIEW 與 NOT RUN。這份報告不會授權合併或執行 SQL。</aside>
     <div class="pair"><article><small>PR 審閱條件</small><h2>{h(meta['readiness'])}</h2>
-    <p>直接操作證據 {totals['PASS']} / 200 · 目標 190。需有同版 CI 與本機結果一致、必要檢查通過、視覺覆核無待處理項目。READY FOR REVIEW 只代表可提交人工審閱。</p></article>
+    <p>直接操作證據 {totals['PASS']} / 200 · 目標 200。需有同版 CI 與本機結果一致、必要檢查通過、視覺覆核無待處理項目。READY FOR REVIEW 只代表可提交人工審閱。</p></article>
     <article><small>Stable 發佈條件</small><h2>{h(meta['stable'])}</h2><p>獨立驗收 · {h('、'.join(meta['releasePending']) or '待最終核准')}。仍需完整覆核、簽章與還原驗證。</p></article></div>
     <details open><summary>剩餘人工確認 · 只需集中檢查這些範圍</summary>
     <ol><li>共用介面 D62、D122、D146–D148。切換首頁、連線、產生器與批次，核對按鈕、提示、字級及鍵盤焦點。實機跨螢幕測試請移至不同 DPI 螢幕，確認沒有裁切。</li>
@@ -48,6 +48,10 @@ def render(meta, screens, folder=None):
     <p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
     <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 可包括畫面漂移及原生視窗尺寸差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
     <p>若有失敗，請查看同目錄的 failures.json，修正後重開 CMD 選 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
+    <details open><summary>Phase 2D.1～2D.10 · 設計與 PR 技術審查</summary>
+    <p>2D.1–2D.6　共用元件、導覽斷點、操作層級、密度、訊息、首頁及批次。2D.7–2D.8　分環境比對，版面異常阻擋審查。</p>
+    <p>2D.9　{ "　".join(h(r['id'])+' '+h(r['status']) for r in meta['rows'] if r.get('design')) }</p>
+    <p>2D.10　{h(meta['readiness'])} · Stable {h(meta['stable'])}。需同版乾淨本機與 CI 一致，所有檢查有證據，並獨立覆核安全及視覺。禁止自動合併。</p></details>
     <h2 id="gates">01　驗收結果</h2><p>PASS 代表指定測試完成。REVIEW 代表部分覆蓋、視覺差異或外部驗收待確認。缺少應有證據會使自動檢查失敗。CI 步驟時間請見 Actions。</p>"""
     checks=table('檢查項目|狀態|秒|執行依據',[(h(x['name']),badge(x['status']),x['seconds'] if x['seconds'] is not None else '—',h(x['detail'])) for x in tests])
     cases=[]
@@ -60,7 +64,7 @@ def render(meta, screens, folder=None):
     <p>左圖為核准原型，右圖為模擬 WebView2 的 Chromium 實測，皆以 1440 × 900 擷取再縮小。原型導覽及合成資料有差異。色差圖以亮度差超過 35 的像素比例提示人工覆核。</p>
     <p>回歸比較另以 RC16 首次實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
     import base64
-    native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。參考為 RC17 介面 Build 8738d630afa4。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
+    native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。使用同場景、像素、CSS 視窗、側欄、密度、WebView2、DPI、縮放及裝置比例的獨立基準。MISSING 表示未建立基準，ENV DIFF 表示環境不符，均須覆核。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
     frames=meta.get('native',{})
     if not frames:
         native+='<aside>此輪未取得完整原生截圖，請檢查 WPF / WebView2 結果。</aside>'
@@ -72,7 +76,7 @@ def render(meta, screens, folder=None):
             state='REVIEW' if key in meta['nativeAlerts'] else 'PASS'
             size=' × '.join(map(str,entry['size']))
             repeat=f" · 與關閉前相差 {entry['repeat']}%" if 'repeat' in entry else ''
-            native+=f'<section><b>{label}</b>　{badge(state)}<p>{size} · 漂移 {entry["drift"]}%{repeat}</p><img alt="WebView2 {label}" src="data:image/png;base64,{image}"></section>'
+            native+=f'<section><b>{label}</b>　{badge(state)}<p>{size} · {h(entry["decision"])} · 漂移 {str(entry["drift"])+"%" if entry["drift"] is not None else "未比對"} · {h(str(entry["environment"]))}{repeat}</p><img alt="WebView2 {label}" src="data:image/png;base64,{image}"></section>'
         native+='</div>'
     for k,x in screens.items():
         ref=refs[k]

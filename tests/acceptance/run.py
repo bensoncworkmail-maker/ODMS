@@ -1,4 +1,4 @@
-"""Phase 2C. A fresh report per run, no authority to publish or contact Oracle."""
+"""Phase 2D. A fresh report per run, no authority to publish or contact Oracle."""
 import argparse
 import datetime
 import json
@@ -27,7 +27,7 @@ SCENARIOS = [
     ('確認交易與環境',[185,186,193]),('切換 SQL 格式',[194,195,196]),
     ('檢閱混合結果',[197]),('篩選及匯出 CSV',[198]),
     ('窄視窗與布局記憶',[144,149,167])]
-EXTRA = {'generator','advanced','layout','collect','results','documents','transfer'}
+EXTRA = {'RC19 shell','RC19 notices','RC19 isolation','generator','advanced','layout','collect','results','documents','transfer'}
 
 
 def catalog():
@@ -42,7 +42,7 @@ def catalog():
 
 def classify(rows, evidence):
     for row in rows:
-        row['status']=('NOT RUN' if row['test'] not in evidence or (row.get('extra') and row['extra'] not in evidence) else
+        row['status']=('NOT RUN' if row['test'] not in evidence or (row.get('design') and row['design'] not in evidence) or (row.get('extra') and row['extra'] not in evidence) else
                        'REVIEW' if row['scope']=='partial' else 'PASS')
     return rows
 
@@ -179,6 +179,8 @@ def main():
             from native import collect, inspect_frames
             try:
                 native=collect(log,out)
+                if any(not v['environment'] for v in native.values()):
+                    raise ValueError('Missing viewport')
                 alerts=inspect_frames(native)
             except (ValueError,OSError,KeyError,TypeError):
                 checks[-1].update(status='FAIL',detail='Invalid WebView2 capture or baseline')
@@ -212,6 +214,8 @@ def main():
         for row in rows:
             if row.get('supplement'):
                 row['status']='NOT RUN'
+    if any(c['status']=='FAIL' for c in checks):
+        rows[-1]['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
     meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
@@ -224,7 +228,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### Phase 2C · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### Phase 2D · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

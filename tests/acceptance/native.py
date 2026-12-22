@@ -17,7 +17,16 @@ def distance(grid, baseline):
 
 
 def collect(log, out):
-    reference=json.loads(Path(__file__).with_name('native-reference.json').read_text())['views']
+    reference=json.loads(Path(__file__).with_name('native-reference.json').read_text())
+    runtime=next((line.split()[1] for line in log.splitlines() if line.startswith('Runtime ')), 'unknown')
+    context={}
+    for line in log.splitlines():
+        if line.startswith('VIEW '):
+            _,key,dpi,zoom,raw=line.split(' ',4)
+            dims=json.loads(raw)
+            if key not in SCENES or key in context or len(dims)!=5 or not all(type(x) in (float,int) for x in dims):
+                raise ValueError('Invalid viewport evidence')
+            context[key]=[runtime,float(dpi),float(zoom),*dims]
     frames={}
     grids={}
     for line in log.splitlines():
@@ -34,9 +43,17 @@ def collect(log, out):
             if max(grid)-min(grid)<60:
                 raise ValueError('Blank native capture')
             grids[scene]=grid
-            base=reference[scene]
-            frames[scene]=dict(size=list(image.size),referenceSize=base['size'],
-                drift=distance(grid,base64.b64decode(base['grid'],validate=True)))
+            environment=context.get(scene)
+            key=json.dumps([scene,*image.size,environment],separators=(',',':'))
+            base=reference.get('profiles',{}).get(key)
+            state='MATCH' if base else 'ENV DIFF' if any(
+                json.loads(k)[0]==scene for k in reference.get('profiles',{})) else 'MISSING'
+            drift=None
+            if base:
+                drift=distance(grid,base64.b64decode(base['grid'],validate=True))
+                if drift>3:
+                    state='REVIEW'
+            frames[scene]=dict(size=list(image.size),environment=environment,decision=state,drift=drift)
     if set(frames)!=set(SCENES):
         raise ValueError('Missing native evidence')
     frames['reopen']['repeat']=distance(grids['narrow'],grids['reopen'])
@@ -48,5 +65,5 @@ def collect(log, out):
 
 
 def inspect_frames(frames):
-    return [name for name,v in frames.items() if v['drift']>3 or v.get('repeat',0)>3
-            or v['size']!=v['referenceSize']]
+    return [name for name,v in frames.items() if v.get('decision')!='MATCH'
+            or v.get('drift') is None or v['drift']>3 or v.get('repeat',0)>3]

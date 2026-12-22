@@ -1,5 +1,10 @@
 # Change history
 
+## 3.1.0-rc.19 — Unified design and visual acceptance (2026-12-22)
+
+- 套用共用色彩、字級、按鈕、提示及自適應導覽。首頁可直接貼上，映射工具列整合範本操作。
+- 增加六項介面及安全證據、分尺寸原生畫面比較與 PR 審查條件，保留唯讀限制及獨立發佈審查。
+
 ## 3.1.0-rc.18 — Advanced Automated Acceptance (2026-12-22)
 
 - 擴充物件瀏覽、SQL Generator、批次核對與設定還原的操作測試，追蹤 D01–D200 驗證依據。

@@ -5,7 +5,7 @@ const LIMIT={file:20*1024*1024,xml:55*1024*1024,rows:10000,cols:200,batch:1000,p
 const S={headers:[],rows:[],selected:new Set(),params:[],page:0,source:'',book:null,notes:[],importEpoch:0,pending:false,importFailed:false,generated:'',lastValidation:null}; let seq=0; const reviewState={value:null,page:0}; const library=[];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const msg=(text,kind='')=>{ $('topStatus').textContent=text;$('topStatus').className='status '+kind;};
-const setNotice=(id,text,kind='neutral')=>{const e=$(id);e.textContent=text;e.className='notice '+kind;e.hidden=!text;};
+const setNotice=(id,text,kind='neutral')=>{const e=$(id);if(ODMS_EDITION==='desktop')e.setAttribute('role',kind==='error'?'alert':'status');e.textContent=text;e.className='notice '+kind;e.hidden=!text;};
 const options=(select,items,current)=>{select.replaceChildren();for(const [v,t] of items){const o=el('option',t);o.value=v;select.append(o)}select.value=String(current??'');if(select.selectedIndex<0)select.selectedIndex=0;};
 const RETURN_NAME="ODMS_FUNCTION_RETURN"; const anchorOK=x=>typeof x==="string"&&/^[A-Z][A-Z0-9_$#]{0,127}(?:\.[A-Z][A-Z0-9_$#]{0,127}){0,2}%TYPE$/.test(x); const isRet=p=>p.returnValue===true; const uid=()=>`p${++seq}`;
 const blankParam=()=>({id:uid(),name:'',mode:'IN',type:'VARCHAR2',source:'column',column:'',constant:'',nullable:false,log:true});

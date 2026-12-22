@@ -60,7 +60,7 @@
 {"id": "D59", "title": "未儲存提示", "test": "collect", "scope": "direct", "supplement": true, "extra": "RC18 dirty session cancel retains connection"},
 {"id": "D60", "title": "面板拖曳與記憶", "test": "independent workspace, keyboard tabs, dock resize/collapse and rail", "scope": "direct"},
 {"id": "D61", "title": "單層工作區", "test": "independent workspace, keyboard tabs, dock resize/collapse and rail", "scope": "direct"},
-{"id": "D62", "title": "共用設計樣式", "test": "layout", "scope": "partial", "supplement": true},
+{"id": "D62", "title": "共用設計樣式", "test": "layout", "scope": "direct", "design": "RC19 shell", "supplement": true},
 {"id": "D63", "title": "固定操作列", "test": "layout", "scope": "direct"},
 {"id": "D64", "title": "共用匯入表格", "test": "RC14 clipboard text, TSV/CSV, headers, validation, selection, append, replace, cancel, undo/redo and fallback", "scope": "direct", "supplement": true, "extra": "transfer"},
 {"id": "D65", "title": "顯示模式 F8", "test": "v5 error on page two, correction, Classic/Split/Focus, zero bridge requests", "scope": "direct"},
@@ -120,7 +120,7 @@
 {"id": "D119", "title": "連線中提示", "test": "RC13 profile, cancel, retry, procedure to mapping and approved View", "scope": "direct", "supplement": true},
 {"id": "D120", "title": "固定標題及操作列", "test": "layout", "scope": "direct", "supplement": true, "extra": "RC18 scroll containment and fixed controls"},
 {"id": "D121", "title": "捲動不遮蓋", "test": "layout", "scope": "direct", "supplement": true, "extra": "RC18 scroll containment and fixed controls"},
-{"id": "D122", "title": "統一狀態提示", "test": "RC13 profile, cancel, retry, procedure to mapping and approved View", "scope": "partial", "supplement": true, "extra": "RC18 scroll containment and fixed controls"},
+{"id": "D122", "title": "統一狀態提示", "test": "RC13 profile, cancel, retry, procedure to mapping and approved View", "scope": "direct", "design": "RC19 notices", "supplement": true, "extra": "RC18 scroll containment and fixed controls"},
 {"id": "D123", "title": "進階資訊收合", "test": "RC13 profile, cancel, retry, procedure to mapping and approved View", "scope": "direct"},
 {"id": "D124", "title": "取消跳號編排", "test": "RC13 profile, cancel, retry, procedure to mapping and approved View", "scope": "direct", "supplement": true, "extra": "RC18 verified argument mapping and unnumbered routine headings"},
 {"id": "D125", "title": "整合物件瀏覽", "test": "catalog pagination, quick filters, structure section routing, inert source, filter reset and responsive independent workspace", "scope": "direct"},
@@ -144,9 +144,9 @@
 {"id": "D143", "title": "動態 SQL 預覽", "test": "desktop module bodies and existing SQL workflow", "scope": "direct"},
 {"id": "D144", "title": "記住布局", "test": "layout", "scope": "direct"},
 {"id": "D145", "title": "單一主要操作", "test": "RC13 invalid date, inline correction and mandatory review before output", "scope": "direct", "supplement": true, "extra": "RC18 primary action and contextual validation"},
-{"id": "D146", "title": "統一按鈕", "test": "layout", "scope": "partial", "supplement": true},
-{"id": "D147", "title": "統一提示", "test": "RC15 batch mapping, SELECT, PL/SQL, result filters and CSV", "scope": "partial", "supplement": true, "extra": "RC18 primary action and contextual validation"},
-{"id": "D148", "title": "字級及可讀性", "test": "layout", "scope": "partial", "supplement": true},
+{"id": "D146", "title": "統一按鈕", "test": "layout", "scope": "direct", "design": "RC19 shell", "supplement": true},
+{"id": "D147", "title": "統一提示", "test": "RC15 batch mapping, SELECT, PL/SQL, result filters and CSV", "scope": "direct", "design": "RC19 notices", "supplement": true, "extra": "RC18 primary action and contextual validation"},
+{"id": "D148", "title": "字級及可讀性", "test": "layout", "scope": "direct", "design": "RC19 shell", "supplement": true},
 {"id": "D149", "title": "窄視窗配合縮放", "test": "layout", "scope": "direct"},
 {"id": "D150", "title": "鍵盤與焦點", "test": "independent workspace, keyboard tabs, dock resize/collapse and rail", "scope": "direct"},
 {"id": "D151", "title": "英文物件頁籤", "test": "RC14 eleven English detail tabs, Traditional Chinese tooltips and actions", "scope": "direct"},
@@ -198,5 +198,5 @@
 {"id": "D197", "title": "識別與日誌", "test": "RC15 batch mapping, SELECT, PL/SQL, result filters and CSV", "scope": "direct"},
 {"id": "D198", "title": "複製及 CSV", "test": "RC15 batch mapping, SELECT, PL/SQL, result filters and CSV", "scope": "direct", "supplement": true},
 {"id": "D199", "title": "舊範本相容示範", "test": "advanced", "scope": "direct"},
-{"id": "D200", "title": "回歸及安全檢核", "test": "unsupported bridge command and policy mutation blocked client-side", "scope": "partial", "supplement": true, "extra": "RC18 log import summary and clear"}
+{"id": "D200", "title": "回歸及安全檢核", "test": "unsupported bridge command and policy mutation blocked client-side", "scope": "direct", "design": "RC19 isolation", "supplement": true, "extra": "RC18 log import summary and clear"}
 ]

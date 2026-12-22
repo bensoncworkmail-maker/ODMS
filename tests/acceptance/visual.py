@@ -304,6 +304,55 @@ def exercise(out):
         expect(p.locator('#selCount')).to_have_text('1')
         assert not p.evaluate("requests.some(x=>['pilot/run','pilot/prepare','execute','commit'].includes(x.command))")
         passed('transfer')
+        # Phase 2D. Keep the 32 historical cases and cover both sides of each breakpoint.
+        stored=p.evaluate("localStorage.getItem('odms.desktop.layout.v1')")
+        for w in (1184,1121,1120,1028,944,900,741,740,560):
+            p.set_viewport_size({'width':w,'height':636})
+            p.wait_for_function("()=>document.body.classList.contains('autoRail')===(innerWidth>740&&innerWidth<=1120)")
+            assert p.locator('#side').is_visible()==(w>740)
+            if w>740:
+                assert p.locator('#side').bounding_box()['width']==(212 if w>1120 else 66)
+                expect(p.locator('#side [data-go=explore]')).to_have_accessible_name('Database Explorer')
+            if w==944:
+                for expanded in ('true','false'):
+                    p.click('#navBtn')
+                    expect(p.locator('#navBtn')).to_have_attribute('aria-expanded',expanded)
+                p.select_option('#density',index=3)
+                assert p.evaluate("getComputedStyle(document.body).fontSize==='16px'")
+                p.select_option('#density',index=0)
+            if w==740:
+                p.click('#navBtn')
+                expect(p.locator('#side')).to_be_visible()
+                p.keyboard.press('Escape')
+                expect(p.locator('#side')).to_be_hidden()
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+        assert p.evaluate("localStorage.getItem('odms.desktop.layout.v1')")==stored
+        p.set_viewport_size({'width':944,'height':636})
+        p.click('#stage [data-go=s1]')
+        p.click('.mappingMore summary')
+        expect(p.locator('#metaBtn')).to_be_visible()
+        p.keyboard.press('Escape')
+        expect(p.locator('#metaBtn')).to_be_hidden()
+        assert p.locator('.batchActions button.primary:visible').count()==1
+        assert p.evaluate("""()=>{const next=document.querySelector('#batchNext'),s=getComputedStyle(next);
+            return s.backgroundColor==='rgb(8, 120, 110)' && next.offsetHeight>=36 &&
+            s.borderRadius==='8px' && next.getBoundingClientRect().bottom<=innerHeight &&
+            getComputedStyle(document.querySelector('#side')).backgroundColor==='rgb(17, 47, 64)'}""")
+        passed('RC19 shell')
+        p.click('#stage [data-go=s0]')
+        for key in ('importNote','dbStatus'):
+            p.evaluate("k=>setNotice(k,'測試錯誤','error')",key)
+            expect(p.locator('#'+key)).to_have_attribute('role','alert')
+            assert p.locator('#'+key).evaluate("n=>getComputedStyle(n).backgroundColor==='rgb(252, 236, 233)'")
+            p.evaluate("k=>setNotice(k,'已更正','ok')",key)
+            expect(p.locator('#'+key)).to_have_attribute('role','status')
+            p.evaluate("k=>setNotice(k,'')",key)
+            assert p.locator('#'+key).evaluate("n=>n.hidden && !n.textContent")
+        passed('RC19 notices')
+        visit('start')
+        expect(p.locator('#liveRows input:checked')).to_have_count(1)
+        assert not p.evaluate("requests.some(r=>/execute|commit|pilot/i.test(r.command))")
+        passed('RC19 isolation')
         browser.close()
 
 

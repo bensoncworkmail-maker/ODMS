@@ -5,7 +5,7 @@ from visual import diff, Image, REFS, SIZES
 
 class GateTests(unittest.TestCase):
     def setUp(self):
-        self.rows=classify(catalog(),{x[k] for x in catalog() for k in ('test','extra') if k in x})
+        self.rows=classify(catalog(),{x[k] for x in catalog() for k in ('test','extra','design') if k in x})
         self.checks=[dict(status='PASS')]
         self.views={k:dict(drift=0) for k in REFS}
         self.sizes=[[*size,view,[]] for size in SIZES for view in ['s1','s2','s0','generator']]
@@ -14,7 +14,10 @@ class GateTests(unittest.TestCase):
         return gate(self.checks,self.rows,self.views,self.sizes)
 
     def test_missing(self):
-        self.assertEqual('REVIEW',self.status())
+        self.assertEqual('PASS',self.status())
+        without_design=classify(catalog(),{x[k] for x in catalog() for k in ('test','extra') if k in x})
+        self.assertEqual([x['id'] for x in without_design if x['status']=='NOT RUN'],
+                         ['D62','D122','D146','D147','D148','D200'])
         self.rows=classify(self.rows,set())
         self.assertEqual('FAIL',self.status())
 
@@ -103,8 +106,8 @@ class GateTests(unittest.TestCase):
 
     def test_additional_marker_required(self):
         rows=classify(catalog(),{x['test'] for x in catalog()})
-        self.assertEqual(32,sum(x['status']=='NOT RUN' for x in rows))
-        self.assertEqual(194,sum(x['status']=='PASS' for x in self.rows))
+        self.assertEqual(35,sum(x['status']=='NOT RUN' for x in rows))
+        self.assertEqual(200,sum(x['status']=='PASS' for x in self.rows))
 
     def test_native_frames(self):
         import base64, io, tempfile

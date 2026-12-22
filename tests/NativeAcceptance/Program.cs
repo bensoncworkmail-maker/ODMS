@@ -84,6 +84,8 @@ internal static class Program
                     throw new InvalidOperationException("Unexpected WPF bounds");
                 await Check("document.documentElement.scrollWidth<=innerWidth+2 && devicePixelRatio>0 && innerHeight>300");
                 if (core.Source!="https://odms.local/index.html") throw new InvalidOperationException("Unexpected origin");
+                var view = await core.ExecuteScriptAsync("[innerWidth,innerHeight,document.querySelector('#side').offsetWidth,document.querySelector('#density').selectedIndex,devicePixelRatio]");
+                Console.WriteLine(FormattableString.Invariant($"VIEW {scene} {dpi.PixelsPerInchX} {window.Browser.ZoomFactor} {view}"));
                 using var image = new MemoryStream();
                 await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                 if (image.Length<1000 || image.Length>8000000) throw new InvalidOperationException("Capture size");

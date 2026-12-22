@@ -40,21 +40,48 @@ get('preview').addEventListener('dblclick',e=>{
 });
 get('preview').title='按兩下資料格修改，修改後需重新驗證';
 window.addEventListener('beforeunload',e=>{if(S.rows.length||get('paste').value){e.preventDefault();e.returnValue=''}});
+// Keep the original handlers and native file picker.
+const more=el('details',undefined,'mappingMore');
+more.append(el('summary','更多'));
+const choices=el('div');
+get('metaBtn').after(more);
+more.append(choices);
+choices.append(get('saveTemplate'),get('loadTemplate'));
+get('metaBtn').classList.remove('primary');
+get('metaBtn').classList.add('mappingPaste');
+const narrowActions=matchMedia('(max-width:1120px)');
+function arrangeActions(){
+ more.open=false;
+ if(narrowActions.matches)choices.prepend(get('metaBtn'));
+ else more.before(get('metaBtn'));
+}
+narrowActions.addEventListener('change',arrangeActions);arrangeActions();
+document.addEventListener('click',e=>{if(!more.querySelector('summary').contains(e.target))more.open=false});
+more.onkeydown=e=>{if(e.key==='Escape'){more.open=false;more.firstChild.focus()}};
 const fixed=el('div',undefined,'batchActions');document.body.append(fixed);
+new ResizeObserver(()=>body.style.setProperty('--action-clearance',(fixed.offsetHeight+18)+'px')).observe(fixed);
+get('topStatus').setAttribute('role','status');
 document.addEventListener('odms-generate',e=>dev.create(e.detail));
 document.addEventListener('odms-route',e=>go(e.detail));
 
 get('side').innerHTML='<div class="brand">'+icon('db')+'<span>ODMS</span></div>'+sections.map(a=>typeof a==='string'?'<div class="groupLabel">'+a+'</div>':'<button data-go="'+a[0]+'" title="'+a[1]+'">'+icon(a[2])+'<span>'+a[1]+'</span></button>').join('')+'<div class="spacer"></div><button data-go="about" title="更新歷史">'+icon('clock')+'<span>更新歷史</span></button><div class="version">v'+get('aboutDialog').dataset.version+' · 唯讀</div>';
 get('navBtn').innerHTML=icon('menu');get('look').innerHTML=icon('search')+'<span>搜尋功能</span><kbd>Ctrl K</kbd>';get('about2').innerHTML=icon('info');
 const nav=get('navBtn');
+// Compact navigation is transient. Preserve the user's wide-screen preference.
+let compactExpanded=false;
+for(const button of get('side').querySelectorAll('button'))button.setAttribute('aria-label',button.title);
 function syncNav(){
- const mobile=innerWidth<=850;
- nav.setAttribute('aria-expanded',String(mobile?body.classList.contains('openNav'):!body.classList.contains('rail-collapsed')));
+ const compact=innerWidth>740&&innerWidth<=1120;
+ body.classList.toggle('autoRail',compact&&!compactExpanded);
+ body.classList.toggle('pinRail',compact&&compactExpanded);
+ const mobile=innerWidth<=740;
+ nav.setAttribute('aria-expanded',String(mobile?body.classList.contains('openNav'):compact?compactExpanded:!body.classList.contains('rail-collapsed')));
  nav.setAttribute('aria-controls','side');
 }
 nav.onclick=()=>{
  if(density.selectedIndex===2){density.selectedIndex=0;applyDensity();return}
- if(innerWidth<=850)body.classList.toggle('openNav');
+ if(innerWidth<=740)body.classList.toggle('openNav');
+ else if(innerWidth<=1120)compactExpanded=!compactExpanded;
  else hit('desktopRailToggle');
  syncNav();
 };
@@ -101,11 +128,15 @@ const title=(name,sub,actions='')=>{intro.innerHTML='<div class="hrow"><div><h1>
 const cols=(a,b)=>'<div class="cols"><div class="stack">'+a+'</div><div class="stack">'+b+'</div></div>';
 const tags=['匯入與選取','參數映射','執行策略','驗證與 SQL'];
 let screen='start',step=0,split=!body.classList.contains('dock-collapsed');
+const illustration='<svg viewBox="0 0 230 212" aria-hidden="true"><defs><linearGradient id=a><stop stop-color="#0d857f"/><stop offset=".6" stop-color="#32c3a9"/><stop offset="1" stop-color="#128e88"/></linearGradient><pattern id=p width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#a2d9ce"/></pattern></defs><rect width="230" height="212" fill="url(#p)"/><path d="M12 145L114 91 218 145 114 201Z" fill="#b7e5db"/><path d="M12 137L114 83 218 137 114 193Z" fill="#fff" stroke="#8bd3c7"/><path d="M18 80V56L117 10 211 55V120" fill="none" stroke="#4eb2a5" stroke-dasharray="4 4"/>'+[102,73,44].map(y=>'<g transform="translate(60 '+y+')"><path d="M0 20V48A54 20 0 0 0 108 48V20" fill="url(#a)"/><ellipse cx="54" cy="20" rx="54" ry="20" fill="#80e2cc" stroke="#e6fff9" stroke-width="2"/><circle cx="18" cy="49" r="3" fill="white"/></g>').join('')+'<g transform="translate(5 85) skewY(14)"><rect width="70" height="49" rx="6" fill="#faffff" stroke="#75c5ba"/><path stroke="#167977" stroke-width="4" d="M11 12H57M11 23H37M11 34H48"/></g><circle cx="177" cy="131" r="25" fill="#163f51" stroke="white" stroke-width="4"/><path d="M166 131l8 8 15-17" fill="none" stroke="#76e9ca" stroke-width="5"/></svg>';
 function welcome(){
- title('工作首頁','從目前批次繼續，或直接瀏覽資料庫。',btn('sample','載入範例')+btn('batch',icon('plus')+'開啟批次工作區','go'));
+ title('工作首頁','從目前批次繼續，或瀏覽資料庫物件。',S.rows.length?btn('sample','載入範例')+btn('batch','繼續批次','go'):'');
  const stats='<div class="numbers">'+[['資料列',S.rows.length],['已選取',S.selected.size],['已定義參數',S.params.length]].map(a=>'<div><small>'+a[0]+'</small><strong>'+a[1]+'</strong></div>').join('')+'</div>';
  const path=tags.map((name,i)=>'<button class="path" data-go="s'+i+'"><b>'+(i+1)+'</b><div><strong>'+name+'</strong><small>'+['檔案、貼上或手動選取資料列','檢查來源欄位與 OUT 參數','設定回傳碼和交易處理方式','檢查資料、審閱及匯出腳本'][i]+'</small></div>'+icon('next')+'</button>').join('');
- stage.innerHTML=cols(box('目前批次',stats+'<div class="tablebox" id="liveRows"></div><div class="rowline pad"><small id="srcName"></small><span class="spacer"></span>'+btn('s0','編輯資料','link')+btn('s1','設定映射 '+icon('next'),'go')+'</div>','<span class="tag">'+(S.generated?'已有 SQL':'尚未產生 SQL')+'</span>')+box('常用操作',act('explore','db','Database Explorer','搜尋物件、欄位、原始碼和狀態')+act('csv','copy','比對前後 CSV','依鍵值查看新增、刪除及變更')),box('批次流程',path)+tip('首頁最多預覽前 6 列及 5 欄。選取會同步至批次處理，變更選取後需重新驗證。只產生 SQL，不直接執行。'));
+ const empty='<section class="box rcHero"><div><strong>ODMS　/　目前批次</strong><h2>建立第一個批次</h2><p id="liveRows">尚未匯入資料。從 Excel 貼上資料，逐步完成參數映射與 SQL 預覽。</p><div class="rowline">'+btn('quickPaste',icon('copy')+'貼上資料','go')+btn('sample','載入範例')+btn('file','選擇檔案','link')+'</div></div>'+illustration+'</section>';
+ const current=box('目前批次',stats+'<div class="tablebox" id="liveRows"></div><div class="rowline pad"><small id="srcName"></small><span class="spacer"></span>'+btn('s0','編輯資料','link')+btn('s1','設定映射 '+icon('next'),'go')+'</div>','<span class="tag">'+(S.generated?'已有 SQL':'尚未產生 SQL')+'</span>');
+ stage.innerHTML=cols((S.rows.length?current:empty)+box('常用操作',act('explore','db','Database Explorer','搜尋物件、欄位、原始碼和狀態')+act('generator','code','SQL Generator','將表格轉為 SQL 預覽')+act('templates','folder','範本庫','重用程序與映射設定')+act('csv','copy','比對前後 CSV','依鍵值查看新增、刪除及變更')),box('批次流程',path)+tip('首頁最多預覽前 6 列及 5 欄。選取會同步至批次處理，變更選取後需重新驗證。只產生 SQL，不直接執行。'));
+ if(!S.rows.length)return;
  get('srcName').textContent=get('fileName').textContent;
  const table=document.createElement('table'),head=table.createTHead().insertRow(),rows=table.createTBody();
  const label=['選取',...S.headers.slice(0,5)];label.forEach(s=>{const th=document.createElement('th');th.textContent=s;head.append(th)});
@@ -209,13 +240,17 @@ function go(k){
  if(k==='sqlTemplates'){dev.templates();return}
  if(k==='batchTemplates'){hit('desktopTemplates');return}
  body.classList.remove('openNav');syncNav();
- const dialogs={connection:'desktopConnections',about:'railHistory',csv:'compareOpen',log:'logOpen',check:'checkOpen',sample:'sampleBtn'};
+ const dialogs={tplIn:'loadTemplate',tplOut:'saveTemplate',connection:'desktopConnections',about:'railHistory',csv:'compareOpen',log:'logOpen',check:'checkOpen',sample:'sampleBtn'};
  if(dialogs[k]){hit(dialogs[k]);if(k==='sample'&&screen==='start')welcome();return}
  if(k==='explore'){
     const trigger=get('desktopDatabase');
     trigger.dataset.inline=screen==='dev'?'no':'yes';hit('desktopDatabase');delete trigger.dataset.inline;
     if(get('databaseWorkspace')?.open){highlight('explore');get('crumb').textContent='Database Explorer'}
     return
+ }
+ if(k==='quickPaste'){go('s0');hit('batchPaste');return}
+ if(screen==='start'&&/^s[123]$/.test(k)&&(!S.selected.size||S.pending||S.importFailed)){
+    go('s0');get('batchPaste').focus();return
  }
  if(k==='file'){go('s0');hit('fileBtn');return}
  if(k==='validate'){go('s3');hit('validateBtn');return}
@@ -228,7 +263,7 @@ function go(k){
  else if(k==='editor')dev.editor();
  else if(k==='templates'){
     title('範本庫','批次參數與本機 SQL 草稿分開管理。');
-    stage.innerHTML=cols(box('Procedure',act('batchTemplates','grid','參數映射範本','沿用已儲存設定')),box('SQL / 文字',act('sqlTemplates','code','SQL 範本庫','管理常用範本、匯入及匯出 JSON')))
+    stage.innerHTML=cols(box('Procedure',act('batchTemplates','grid','參數映射範本','沿用已儲存設定')+btn('tplIn','匯入範本')+btn('tplOut','匯出範本')),box('SQL / 文字',act('sqlTemplates','code','SQL 範本庫','管理常用範本、匯入及匯出 JSON')))
  }
  else if(k==='batch'||/^s\d$/.test(k))batch(k==='batch'?step:+k[1]);
  else if(k==='browse')reviewWorkspace.mount(stage);

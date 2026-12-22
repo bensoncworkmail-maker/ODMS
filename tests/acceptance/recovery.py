@@ -67,6 +67,13 @@ def compare(meta, reference):
     for key in ('native','views','sizes','count','status'):
         if reference.get(key)!=here[key]:
             diff.append(key)
+    if 'native' in diff and isinstance(reference.get('native'),dict):
+        if any((v.get('size'),v.get('environment')) !=
+               (reference['native'][k].get('size'),reference['native'][k].get('environment'))
+               for k,v in here['native'].items() if k in reference['native']):
+            diff[diff.index('native')]='native environment'
+            if diff==['native environment']:
+                return 'ENV DIFF',diff
     return ('DIFF' if diff else 'MATCH'),diff
 
 
@@ -84,6 +91,7 @@ def decide(meta, path):
     missing=sorted(k for k in REQUIRED if checks.get(k)!='PASS')
     blocked=(meta['status']=='FAIL' or meta['dirty'] or missing or state in ('INVALID','MISMATCH')
              or any(checks.get(k)=='FAIL' for k in checks))
+    blocked=blocked or any(x[-1] for x in meta.get('sizes',[]))
     # A local match can qualify the branch for review only, never for release.
     rows=meta.get('rows',[])
     direct=sum(x['status']=='PASS' for x in rows)
@@ -91,7 +99,7 @@ def decide(meta, path):
                   and len(meta.get('visual',{}))==6 and len(meta.get('sizes',[]))==32
                   and all(x['drift'] is not None and x['drift']<=3 for x in meta['visual'].values())
                   and not any(x[-1] for x in meta['sizes']))
-    eligible=(state=='MATCH' and clean_visual and len(rows)==200 and direct>=190
+    eligible=(state=='MATCH' and clean_visual and len(rows)==200 and direct==200
               and all(x['status'] in ('PASS','REVIEW') for x in rows))
     ready='BLOCKED' if blocked else ('READY FOR REVIEW' if eligible else 'REVIEW')
     pending=[k for k in ('Oracle 19c','Windows DPI','Stable') if checks.get(k)!='PASS']
