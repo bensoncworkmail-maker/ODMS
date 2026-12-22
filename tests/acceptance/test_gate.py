@@ -135,6 +135,40 @@ class GateTests(unittest.TestCase):
             self.assertEqual(data['reopen']['repeat'],0)
             self.assertEqual(len(inspect_frames(data)),4)
 
+    def test_native_profile_isolation(self):
+        from native import collect, inspect_frames, SCENES
+        import base64,io,json,tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from visual import signature
+        im=Image.new('RGB',(944,634),'white')
+        im.paste('black',(0,0,420,620))
+        data=io.BytesIO()
+        im.save(data,format='PNG')
+        encoded=base64.b64encode(data.getvalue()).decode()
+        grid=base64.b64encode(signature(im)).decode()
+        def evidence(scale=1,rail=66):
+            return 'Runtime test\n'+'\n'.join(
+                f'VIEW {s} 96 {scale} [944,634,{rail},0,1]\nCAPTURE {s} {encoded}' for s in SCENES)
+        def profile(scene):
+            return json.dumps([scene,944,634,['test',96.0,1.0,944,634,66,0,1]],separators=(',',':'))
+        ref={profile(s):dict(grid=grid) for s in SCENES}
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(log):
+                with patch.object(Path,'read_text',return_value=json.dumps(dict(profiles=ref))):
+                    return collect(log,Path(tmp))
+            self.assertEqual(inspect_frames(run(evidence())),[])
+            self.assertEqual(run(evidence(scale=1.25))['home']['decision'],'ENV DIFF')
+            self.assertEqual(run(evidence(rail=212))['mapping']['decision'],'ENV DIFF')
+            ref.pop(profile('mapping'))
+            ref[profile('home')]['grid']=base64.b64encode(bytes(2560)).decode()
+            frames=run(evidence())
+            self.assertEqual(frames['mapping']['decision'],'MISSING')
+            self.assertIsNone(frames['mapping']['drift'])
+            self.assertEqual(frames['home']['decision'],'REVIEW')
+            self.assertEqual(set(inspect_frames(frames)),{'home','mapping'})
+
+
     def test_environment_and_geometry(self):
         from recovery import compare, projection, decide, REQUIRED
         from pathlib import Path
@@ -155,7 +189,9 @@ class GateTests(unittest.TestCase):
         from unittest.mock import patch
         from recovery import decide,projection,REQUIRED
         meta=dict(mode='ci',revision='a'*40,version='3.1',dirty=False,status='REVIEW',nativeAlerts=[],
-                  checks=[dict(name=k,status='PASS') for k in REQUIRED],native={k:{} for k in 'abcd'},
+                  checks=[dict(name=k,status='PASS') for k in REQUIRED],native={
+                      k:dict(decision='MATCH',environment=['test'],drift=0,repeat=0)
+                      for k in ('home','mapping','narrow','reopen')},
                   rows=self.rows,visual=self.views,sizes=self.sizes)
         data=base64.b64encode(json.dumps(projection(meta)).encode()).decode()
         meta['mode']='local'

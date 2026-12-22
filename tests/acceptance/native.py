@@ -56,7 +56,12 @@ def collect(log, out):
             frames[scene]=dict(size=list(image.size),environment=environment,decision=state,drift=drift)
     if set(frames)!=set(SCENES):
         raise ValueError('Missing native evidence')
-    frames['reopen']['repeat']=distance(grids['narrow'],grids['reopen'])
+    if any(frames['reopen'][k]!=frames['narrow'][k] for k in ('size','environment')):
+        frames['reopen']['decision']='ENV DIFF'
+    else:
+        frames['reopen']['repeat']=distance(grids['narrow'],grids['reopen'])
+        if frames['reopen']['repeat']>3:
+            frames['reopen']['decision']='REVIEW'
     for line in log.splitlines():
         if line.startswith('CAPTURE '):
             _,scene,data=line.split(' ',2)

@@ -45,7 +45,12 @@ def compare(key, page, output):
     sig = signature(image)
     previous = HERE/'layout.json'
     if previous.exists():
-        old = base64.b64decode(json.loads(previous.read_text())[key],validate=True)
+        reference=json.loads(previous.read_text())
+        dimensions=page.evaluate('''()=>({viewport:[innerWidth,innerHeight],deviceScaleFactor:devicePixelRatio,
+            density:document.querySelector('#density').selectedIndex,rail:document.querySelector('#side').offsetWidth})''')
+        if any(reference['_reference'][k]!=v for k,v in dimensions.items()):
+            raise ValueError('Invalid reference viewport')
+        old = base64.b64decode(reference[key],validate=True)
         if len(old)!=len(sig):
             raise ValueError('Invalid layout grid')
         drift = round(100 * sum(abs(a-b)>22 for a,b in zip(old,sig))/len(sig),2)

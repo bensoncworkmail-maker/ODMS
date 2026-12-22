@@ -16,3 +16,7 @@ Use the reviewed checkout and ODMS-Auto-Acceptance.cmd (F for full, R for target
 |2D.10|Only a clean matching full local run with 200 direct cases, full required suites and clean visuals can be READY FOR REVIEW. CI stays REVIEW. Inspect both workflows, test evidence and the 15 scenarios. Stable remains blocked for live Oracle, physical DPI, clipboard, signing, clean install, rollback and independent approval.|
 
 The offline prototype's simulated review and design controls are represented by the isolated acceptance suite and HTML report. They never become production permission switches. Legacy and Offline editions retain their existing workflows.
+
+## Reviewed RC19 evidence
+
+The Windows run [#51007066589](https://github.com/bensoncworkmail-maker/ODMS/actions/runs/51007066589) on 2978d8665b4d71b5398574c8fed8d907d5450f4e supplies four native profile grids and six routed Chromium grids (1440×900, default density, 100%). Compare later runs independently. Do not promote a different environment automatically. The approved v8 HTML SHA-256 is b87014de5ac00dee532cb4454459ec2ad2eb2942e1e102164eda8c0036995471. Home, mapping and strategy use v8 references. Detailed Generator, comparison and results views retain v5, v6 and v7 references respectively. The static prototype has a smaller menu and simplified metadata fixtures. Prototype differences remain visible separately from regression drift.

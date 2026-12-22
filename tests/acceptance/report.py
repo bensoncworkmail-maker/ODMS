@@ -62,21 +62,30 @@ def render(meta, screens, folder=None):
     scenarios='<h2 id="cases">02　批次處理 · 15 個情境</h2><p>狀態取自下列對應檢查點。按編號查看自動測試依據。多項需求可共用同一組操作。</p>'+table('編號|情境|證據|對應需求',cases)
     visual="""<h2 id="visual">03　原型與 Desktop WebUI</h2>
     <p>首頁、映射及策略使用 v8；產生器、比較、結果分析保留 v5–v7 的詳細版面參考。左圖為核准原型，右圖為模擬 WebView2 的 Chromium 實測，皆以 1440 × 900 擷取再縮小。原型導覽及合成資料有差異。色差圖以亮度差超過 35 的像素比例提示人工覆核。</p>
-    <p>回歸比較另以 RC19 Windows CI 同尺寸實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
+    <p>回歸比較另以 RC19 Windows CI 2978d8665b4d 同尺寸實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
     import base64
-    native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。使用同場景、像素、CSS 視窗、側欄、密度、WebView2、DPI、縮放及裝置比例的獨立基準。MISSING 表示未建立基準，ENV DIFF 表示環境不符，均須覆核。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
+    native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。基準 2978d8665b4d。使用同場景、像素、CSS 視窗、側欄、密度、WebView2、DPI、縮放及裝置比例的獨立基準。MISSING 表示未建立基準，ENV DIFF 表示環境不符，均須覆核。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
     frames=meta.get('native',{})
     if not frames:
         native+='<aside>此輪未取得完整原生截圖，請檢查 WPF / WebView2 結果。</aside>'
     elif folder:
-        native+='<div class="pair">'
+        native+='<div class="tools" id="sceneBar"><button data-scene="all">全部畫面</button>'
+        native+=''.join(f'<button data-scene="{k}">{label}</button>' for k,label in
+                        [('home','首頁'),('mapping','映射'),('narrow','窄視窗'),('reopen','重新開啟')])
+        native+='</div><div class="pair" id="nativeFrames">'
         for key,label in [('home','首頁'),('mapping','參數映射'),('narrow','縮窄視窗'),('reopen','重開後')]:
             entry=frames[key]
             image=base64.b64encode((folder/(key+'.png')).read_bytes()).decode()
             state='REVIEW' if key in meta['nativeAlerts'] else 'PASS'
             size=' × '.join(map(str,entry['size']))
             repeat=f" · 與關閉前相差 {entry['repeat']}%" if 'repeat' in entry else ''
-            native+=f'<section><b>{label}</b>　{badge(state)}<p>{size} · {h(entry["decision"])} · 漂移 {str(entry["drift"])+"%" if entry["drift"] is not None else "未比對"} · {h(str(entry["environment"]))}{repeat}</p><img alt="WebView2 {label}" src="data:image/png;base64,{image}"></section>'
+            env=entry.get('environment')
+            detail='缺少執行環境資料'
+            if env:
+                runtime,dpi,zoom,w,t,rail,density,ratio=env
+                detail=(f'WebView2 {runtime} · {dpi:g} DPI · 縮放 {zoom:.0%} · CSS {w} × {t} · '
+                        f'側欄 {rail} px · 密度 {density} · DPR {ratio}')
+            native+=f'<section data-frame="{key}"><b>{label}</b>　{badge(state)}<p>{size} · {h(entry["decision"])} · 漂移 {str(entry["drift"])+"%" if entry["drift"] is not None else "未比對"}{repeat}</p><p>{h(detail)}</p><img alt="WebView2 {label}" src="data:image/png;base64,{image}"></section>'
         native+='</div>'
     for k,x in screens.items():
         ref=refs[k]
@@ -104,6 +113,7 @@ article,section,.scroll{border:1px solid #dbe4ec;border-radius:12px;background:w
 table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:10px 15px;border-bottom:1px solid #e5edf0}th{background:#e7f0f4;white-space:nowrap}tr:hover{background:#f2faf8}b{font-size:12px;border-radius:6px;display:inline-block;padding:3px 9px;vertical-align:middle;white-space:nowrap}.PASS{background:#d7f6ea;color:#075f48}.REVIEW{background:#ffebc2;color:#825112}.FAIL{background:#ffdede;color:#932434}.NOT{background:#e7ebef;color:#46586b}small{color:#50697c;font-size:14px}code{overflow-wrap:anywhere}
 img{display:block;width:100%;border:1px solid #dde6eb;margin:7px 0;cursor:zoom-in}details img{max-width:800px}
 button,input,select{font:inherit;border:1px solid #bfd2d7;border-radius:7px;background:white;color:#125e5a;padding:5px 11px;cursor:pointer}input{cursor:text}button:hover{background:#d5f2eb}.tools{padding-bottom:12px}dialog{max-width:98vw;border:none;border-radius:10px}dialog::backdrop{background:#112b3bc9}dialog img{width:min(90vw,1400px);cursor:zoom-out}
+button[aria-pressed=true]{background:#08786e;color:white}
 @media print{nav,.tools,header button,dialog{display:none}section,tr{break-inside:avoid}.scroll{overflow:visible}table{font-size:10px}td,th{padding:4px}}
 </style>"""
 SCRIPT="""<dialog><button>關閉</button><img alt="放大畫面"></dialog><script>
@@ -114,6 +124,12 @@ function apply(){let n=0;for(const row of document.querySelectorAll('#matrix tbo
  row.hidden=!matches||!!(f.value&&row.cells[2].textContent!==f.value);if(!row.hidden)n++
 }document.querySelector('#total').textContent=n+' / 200'}
 function lookup(x){q.value=x;f.value='';apply();document.querySelector('#index').scrollIntoView()}
+for(const btn of document.querySelectorAll('#sceneBar button'))btn.onclick=()=>{
+ const key=btn.dataset.scene;
+ for(const section of document.querySelectorAll('#nativeFrames section'))section.hidden=key!=='all'&&section.dataset.frame!==key;
+ document.querySelector('#nativeFrames').style.gridTemplateColumns=key==='all'?'':'1fr';
+ for(const choice of document.querySelectorAll('#sceneBar button'))choice.setAttribute('aria-pressed',choice===btn);
+};
 q.oninput=f.onchange=apply;apply();box.onclick=()=>box.close();
 for(const im of document.querySelectorAll('section img'))im.onclick=()=>{box.querySelector('img').src=im.src;box.showModal()}
 </script>"""

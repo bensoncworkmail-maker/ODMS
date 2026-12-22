@@ -95,7 +95,11 @@ def decide(meta, path):
     # A local match can qualify the branch for review only, never for release.
     rows=meta.get('rows',[])
     direct=sum(x['status']=='PASS' for x in rows)
-    clean_visual=(not meta.get('nativeAlerts') and len(meta.get('native',{}))==4
+    native=meta.get('native',{})
+    clean_visual=(not meta.get('nativeAlerts') and set(native)=={'home','mapping','narrow','reopen'}
+                  and all(v.get('decision')=='MATCH' and v.get('environment')
+                          and v.get('drift') is not None and 0<=v['drift']<=3 for v in native.values())
+                  and 0<=native['reopen'].get('repeat',100)<=3
                   and len(meta.get('visual',{}))==6 and len(meta.get('sizes',[]))==32
                   and all(x['drift'] is not None and x['drift']<=3 for x in meta['visual'].values())
                   and not any(x[-1] for x in meta['sizes']))
