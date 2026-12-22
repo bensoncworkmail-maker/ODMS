@@ -36,6 +36,20 @@ jobs:
       - name: Policy and UI tests
         id: policy
         run: ./tools/Test-Desktop.ps1
+      - name: Connector smoke 5.1
+        id: ps51
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Incorrect engine' }
+          ./Connector/Test-Connector.ps1
+      - name: Connector smoke 7.x
+        id: ps7
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 7) { throw 'Incorrect engine' }
+          ./Connector/Test-Connector.ps1
       - name: NuGet audit (all solution projects)
         id: audit
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
