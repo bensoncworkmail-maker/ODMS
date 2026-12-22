@@ -82,6 +82,13 @@ function ai(t,range){
 function actions(t){
     const items=[button('開啟物件',()=>{clearTools();openItem(t)}),button('複製完整名稱',()=>copyText(t.owner+'.'+t.name)),
         button('依賴樹',()=>dependencies(t)),button('影響分析',()=>impact(t)),button('尋找引用',()=>references(t.name)),button('加入 AI Context',()=>ai(t))];
+    items.push(button('加入比較',async()=>{
+        clearTools();
+        const key=['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION','TRIGGER','TYPE','TYPE BODY','JAVA SOURCE'].includes(t.type)?'source':'columns';
+        const data=await sectionData(t,key);
+        if(!data?.rows?.length)return note('請先開啟物件，選擇有資料的區段。');
+        joinReview({...t,section:key,offset:0},data)
+    }));
     if(t.type==='TABLE'&&!t.row[4])items.unshift(button('產生 SQL',()=>generateFor(t)),button('ER 關聯圖',()=>{clearTools();openItem(t,'relationships')}));
     if(['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION'].includes(t.type))items.push(button('程序參數與映射',()=>{exit();ctx.routine(t.owner,t.name)}));
     popup(t.owner+'.'+t.name,...items)
@@ -112,6 +119,10 @@ async function impact(t){
     const text=[t.owner+'.'+t.name,'僅同 Schema 可見直接關係，不涵蓋動態 SQL。',...[a,b].flatMap(d=>[
         labels[d.section]+(d.hasMore||d.limitReached?'（僅首批）':''),...d.rows.map(r=>'  '+r.join(' · '))])].join('\n');
     popup('影響分析',el('pre',text),button('匯出報告',()=>downloadText('impact.txt',text,'text/plain')))
+}
+function joinReview(t,d){
+    if(!reviewWorkspace.capture(t,d,ctx.label()))return;
+    exit();document.dispatchEvent(new CustomEvent('odms-route',{detail:'browse'}))
 }
 function snapshot(t,d){
     const text=d.rows.map(r=>t.section==='source'?r[1]?.replace(/[\r\n]+$/,''):t.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
@@ -325,7 +336,10 @@ function render(t,d){
     });
     star.title='本次連線收藏';
     const pin=button(t.pin?'取消固定':'固定',()=>{t.pin=!t.pin;pin.textContent=t.pin?'取消固定':'固定';select(t)});
-    heading.append(title,button('比較',()=>snapshot(t,d)),button('＋ AI',()=>ai(t)),button('⋯',()=>actions(t)),el('span',d.item[2],d.item[2]==='VALID'?'good':'bad'),star,pin);
+    heading.append(title);
+    if(d.rows.length)heading.append(button('建立快照',()=>{if(reviewWorkspace.capture(t,d,ctx.label(),false))note('已建立工作階段快照')}),button('加入比較',()=>joinReview(t,d)));
+    if(['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION'].includes(t.type))heading.append(button('程序參數',()=>{exit();ctx.routine(t.owner,t.name)}));
+    heading.append(button('比較',()=>snapshot(t,d)),button('＋ AI',()=>ai(t)),button('⋯',()=>actions(t)),el('span',d.item[2],d.item[2]==='VALID'?'good':'bad'),star,pin);
     const tools=el('div',undefined,'tools'),body=el('div',undefined,'body'),page=el('div');
     page.id='page';body.append(page);panel.append(heading,tools,body);
     for(const s of d.sections)tools.append(button(labels[s]||s,()=>openItem(t,s),s===section?'on':''));

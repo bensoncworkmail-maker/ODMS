@@ -402,3 +402,68 @@ body:not(.work) #ui .nextFixed{display:none}
 .devModal .dateReview button{display:block;margin:5px;text-align:left}
 .devModal .dateReview code{white-space:pre}
 .devModal .dateReview+div{flex-wrap:wrap}
+
+/* Connection manager and procedure mapping share the verified controls. */
+.desktop #dbDialog.lightConnection{width:min(660px,95vw);padding:0;max-height:92dvh;overflow:hidden}
+.desktop #dbDialog[open]{display:flex;flex-direction:column}
+.desktop #dbDialog>.panel-head,.connectionFoot{flex:none;padding:15px 20px;margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.desktop #dbDialog>.panel-head{border-bottom:1px solid var(--line);justify-content:space-between}
+.connectionBody{overflow:auto;padding:18px 20px;min-height:0}
+.connectionBody #dbStatus,.connectionBody #desktopConnectionBusy{position:static;margin:0 0 10px}
+.connectionBody #desktopConnectionBusy:before{content:"";display:inline-block;vertical-align:middle;margin-right:8px;border:2px solid #baded9;border-top-color:var(--accent);border-radius:50%;width:14px;height:14px;animation:dbSpin 1s linear infinite}
+@keyframes dbSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.connectionBody #desktopConnectionBusy:before{animation:none}}
+.connectionFoot{border-top:1px solid var(--line);justify-content:flex-end}
+.connectionFoot button:first-child{margin-right:auto}
+.desktop #dbDialog:not(.routineMode) #dbWork,.desktop #dbDialog.routineMode .connectionFoot,.desktop #dbDialog.routineMode #dbOnline>.dbcard:not(#pilotCard){display:none}
+.desktop #dbDialog.routineMode{width:min(1060px,95vw)}
+.desktop #dbDialog:not(.routineMode) .dbcard{padding:0;border:0;background:none}
+.desktop #dbDialog:not(.routineMode) .dbgrid{grid-template-columns:1fr}
+.desktop #dbDialog #dbIdentity{overflow-wrap:anywhere}
+.desktop #dbDialog details button{margin:4px}
+.desktop #dbDialog [hidden],#ui [hidden]{display:none!important}
+#ui .profileMenu{position:fixed;right:22px;top:52px;background:white;border:1px solid var(--line);padding:8px;border-radius:12px;box-shadow:0 10px 32px #15374825;z-index:45;width:min(270px,90vw)}
+#ui .profileMenu button{width:100%;justify-content:flex-start;border:0}
+#ui #signal.offline{background:#eef3f6;color:#445e72}
+#ui #signal.offline:before{background:#7190a0}
+#ui #dbReadCard{background:white;padding:18px;border-radius:12px}
+#ui #dbReadCard .primary{background:var(--accent);color:white}
+#ui #dbReadCard .dbscroll{overflow:auto;max-height:48vh}
+.desktop.largeType,.desktop.largeType #ui,.desktop.largeType button,.desktop.largeType input,.desktop.largeType select{font-size:16px}
+body.desktop.work.autoBatch.split main{--dock-width:var(--auto-width)!important}
+body.desktop.work.result.split main>.left{display:flex}
+body.desktop.work.autoBatch.split #desktopDockContent{display:block!important}
+body.emptyBatch #data :is(.stats,.between,#preview,#rangeBox,#clearData){display:none}
+body.emptyBatch #drop{padding:38px 14px;justify-content:center;flex-wrap:wrap}
+body.emptyBatch #drop>div{width:100%;text-align:center}
+body.work .batchActions{flex-wrap:wrap}
+body.work main{padding-bottom:105px}
+#ui .reviewSpace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.rvRow,.rvPair,.rvMetrics{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rvRow .spacer{flex:1}
+.rvRow>*{min-width:0;overflow-wrap:anywhere}
+.rvSource,.rvPanel,.reviewExport{border-radius:12px;border:1px solid var(--line);background:white;padding:16px}
+.rvSource{flex:1 1 280px;min-width:0;display:grid;gap:7px}
+.rvSource select{width:100%;min-width:0}
+.rvSource small,.rvRow small{color:#526e7c}
+.rvResults,.rvPanel,.rvBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#ui .reviewSpace button.active{background:#e3f5f0;border-color:#7ec0b4;color:#086c63}
+#ui .rvMetrics button{display:flex;flex:1 1 128px;justify-content:space-between;padding:13px;border-radius:10px}
+.rvMetrics b{font-size:21px}
+.rvScroll,.reviewExport pre{overflow:auto;max-height:52vh}
+.rvScroll table{table-layout:fixed;min-width:680px;width:100%;border-collapse:separate;border-spacing:0}
+.rvScroll th,.rvScroll td{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;vertical-align:top;padding:10px 12px;font:14px/1.55 Consolas,monospace;border-bottom:1px solid #e4ebef}
+.rvScroll th{position:sticky;top:0;background:#f3f7fa;font-family:inherit;font-weight:650}
+.rvScroll th:first-child{width:19%}
+.rvScroll th:last-child{width:80px}
+.rvState{padding:3px 8px;border-radius:5px;font-weight:600;white-space:nowrap}
+.s1{background:#e1f6ed;color:#076444}.s2{background:#ffecee;color:#aa3044}
+.s3,.rvWarning{background:#fff4df;color:#915209}.s4{background:#edf2f6;color:#506879}
+.rvWarning{padding:9px 12px;border-radius:6px}
+.reviewExport{width:min(820px,94vw)}
+.reviewExport pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f8fa;padding:12px}
+@media(max-width:850px){.desktop #dbDialog>.panel-head,.connectionFoot,.connectionBody{padding:10px}.rvMetrics{display:grid;grid-template-columns:1fr 1fr}.desktop .connectionFoot button{padding:6px}.desktop.work main{padding-bottom:158px}}
+.desktop #preview tbody td[tabindex]{cursor:text;min-width:105px}
+.desktop #preview tbody td[tabindex]:focus-within{outline:2px solid #087367;outline-offset:-2px}
+.desktop #preview textarea{min-width:160px;max-width:480px;padding:6px}
+.desktop #desktopProfileSummary+label{display:flex;align-items:center;gap:7px;margin:8px 0}

@@ -8,6 +8,7 @@ const desktopMode=ODMS_EDITION==='desktop'&&location.origin==='https://odms.loca
 if(desktopMode){token='native';$('dbEnterprise').parentElement.hidden=true;}
 // Read-only Connection Manager: filtered view of the native policy-approved catalog.
 // Never modify configuration or retain credentials/profile selections on disk.
+let syncDesktop=null,lastScope=null,retry=false;
 let profileFilter=null,profileSummary=null,profileCount=null,profileBusy=null,databaseExplorer=null,objectExplorer=null,aiContext=null;
 if(desktopMode){
     $('dbTitle').textContent='Connection Manager · 唯讀連線';
@@ -34,28 +35,37 @@ function renderProfileSummary(){
     if(!profileSummary)return;
     profileSummary.replaceChildren();
     if(!active){profileSummary.append(el('strong','尚未選擇 Profile'),el('p','僅顯示已通過本機政策的唯讀 Profile。'));return;}
-    profileSummary.append(el('strong',active.label+' · '+active.environment),el('p','ID：'+active.id),el('p','傳輸：'+active.transport+' · Metadata：'+active.metadataScope),el('p','核准 Schema：'+(Array.isArray(active.owners)?active.owners.join(', '):'—')),el('p','核准 View：'+(Array.isArray(active.views)?active.views.length:0)+' · '+(verified?'已驗證 DB 身分（每次請求仍重新驗證）':'尚未驗證 DB 身分')));
+    profileSummary.append(el('strong',active.label+' · '+active.environment),el('p','ID：'+active.id),el('p','核准 Schema：'+(Array.isArray(active.owners)?active.owners.join(', '):'—')),el('p','核准 View：'+(Array.isArray(active.views)?active.views.length:0)+' · '+(verified?'已驗證 DB 身分（每次請求仍重新驗證）':'尚未驗證 DB 身分')));
 }
 
-const status=(t,k='neutral')=>{setNotice('dbStatus',t,k);if(desktopMode&&$('objectPageStatus'))setNotice('objectPageStatus',t,k);};
+const status=(t,k='neutral')=>{setNotice('dbStatus',desktopMode&&k==='ok'&&(t.startsWith('連線成功')||t.startsWith('已載入'))?'':t,k);if(desktopMode&&$('objectPageStatus'))setNotice('objectPageStatus',t,k);};
 const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
 const fields=['ARGUMENT_NAME','IN_OUT','DATA_TYPE','POSITION','OVERLOAD','DEFAULTED','OWNER','PACKAGE_NAME','OBJECT_NAME','SUBPROGRAM_ID','TYPE_OWNER','TYPE_NAME','TYPE_SUBNAME','DATA_LENGTH','DATA_PRECISION','DATA_SCALE'];
 const nameOf=r=>[r.owner,r.objectName,r.procedureName].filter(Boolean).join('.');
 const identityOf=i=>[i.dbUniqueName,i.container,i.service,i.sessionUser,i.protocol,i.encryption,i.integrity].filter(Boolean).join(' / ');
 const validIdentity=i=>i&&['dbUniqueName','container','service','sessionUser'].every(k=>typeof i[k]==='string'&&i[k].length>0);
-function buttons(){objectExplorer?.sync();aiContext?.sync();if(desktopMode&&$('objectPageEmpty')){$('objectPageEmpty').hidden=!!verified;$('objectPageDisconnect').disabled=!verified&&!busy;$('objectPageConnection').disabled=busy;$('objectPageIdentity').textContent=verified?active.label+' · '+active.environment+' · 已連線':'未連線';}if(profileBusy){profileBusy.hidden=!busy;renderProfileSummary();}pilotButtons();$('dbEnterpriseApply').disabled=busy||pilotRunning;$('dbEnterpriseClear').disabled=busy||pilotRunning;for(const id of ['dbProfiles','dbTest','dbDiagnostics','dbFind','dbRead','dbApply','dbFillKeys','dbObjectFind'])$(id).disabled=busy||({dbTest:!active,dbDiagnostics:!active,dbFind:!verified||!$('dbOwner').value,dbObjectFind:!verified||!$('dbOwner').value,dbRead:!verified||!$('dbReadAck').checked||!$('dbView').value,dbApply:!verified||!result,dbFillKeys:!verified}[id]||false);}
+function buttons(){syncDesktop?.();objectExplorer?.sync();aiContext?.sync();if(desktopMode&&$('objectPageEmpty')){$('objectPageEmpty').hidden=!!verified;$('objectPageDisconnect').disabled=!verified&&!busy;$('objectPageConnection').disabled=busy;$('objectPageIdentity').textContent=verified?active.label+' · '+active.environment+' · 已連線':'未連線';}if(profileBusy){profileBusy.hidden=!busy;renderProfileSummary();}pilotButtons();$('dbEnterpriseApply').disabled=busy||pilotRunning;$('dbEnterpriseClear').disabled=busy||pilotRunning;for(const id of ['dbProfiles','dbTest','dbDiagnostics','dbFind','dbRead','dbApply','dbFillKeys','dbObjectFind'])$(id).disabled=busy||({dbTest:!active,dbDiagnostics:!active,dbFind:!verified||!$('dbOwner').value,dbObjectFind:!verified||!$('dbOwner').value,dbRead:!verified||!$('dbReadAck').checked||!$('dbView').value,dbApply:!verified||!result,dbFillKeys:!verified}[id]||false);}
 function badge(){ $('dbBadgeText').textContent=verified?'唯讀 · '+active.environment+' · '+verified.dbUniqueName:token?(desktopMode?'Desktop · 尚未驗證 DB':'Connector 已啟動 · 尚未驗證 DB'):'離線模式 · 不連線資料庫'; }
 function resetRead(){ $('dbReadResults').replaceChildren();setNotice('dbReadInfo','');$('dbReadAck').checked=false;buttons(); }
 function resetRoutine(){routine=null;result=null;$('dbRoutineName').textContent='請先選擇程序';$('dbArguments').replaceChildren();buttons();}
 function resetObjects(){if(objectExplorer){objectExplorer.reset();return;} $('dbObjects').replaceChildren();$('dbColumns').replaceChildren();$('dbObjectCount').textContent='';$('dbColumnTitle').textContent='欄位 Metadata'; }
-function clearWork(){databaseExplorer?.reset();aiContext?.reset();$('dbDiagnosticPanel').hidden=true;$('dbDiagnosticSummary').textContent='';$('dbDiagnosticSteps').replaceChildren();verified=null;clearPilot();$('pilotCard').hidden=true;resetObjects();$('dbObjectCard').hidden=true;resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';$('dbKeys').value='';resetRead();$('dbIdentity').hidden=true;$('dbWork').hidden=true;$('dbReadCard').hidden=true;badge();buttons();}
+function clearWork(){if(desktopMode)reviewWorkspace.reset();databaseExplorer?.reset();aiContext?.reset();$('dbDiagnosticPanel').hidden=true;$('dbDiagnosticSummary').textContent='';$('dbDiagnosticSteps').replaceChildren();verified=null;clearPilot();$('pilotCard').hidden=true;resetObjects();$('dbObjectCard').hidden=true;resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';$('dbKeys').value='';resetRead();$('dbIdentity').hidden=true;$('dbWork').hidden=true;$('dbReadCard').hidden=true;badge();buttons();}
 function cancel(){if(pilotRunning)return;const wasBusy=busy;epoch++;controller?.abort();controller=null;busy=false;buttons();if(desktopMode&&wasBusy)status('已取消目前請求。');}
 function selectProfile(){cancel();if(desktopMode)odmsNativeDisconnect();active=profiles.find(p=>p.id===$('dbProfile').value)||null;clearWork();status(active?'請測試連線，確認實際資料庫身分。':'請選擇已批准的 Profile。');}
-async function request(path,payload,after){if(!token||busy)return;busy=true;const e=++epoch;controller=new AbortController();buttons();status(path.startsWith('pilot/')?'處理 DEV 受控執行請求…':'處理唯讀請求…');try{const r=desktopMode?await odmsNativeRequest(path,payload,controller.signal):await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ODMS-Token':token,...(enterpriseToken?{'Authorization':'Bearer '+enterpriseToken}:{})},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});if(e!==epoch)return;let data=null;try{data=await r.json()}catch{}if(e!==epoch)return;if(!desktopMode&&(r.status===401||String(data?.error||'').startsWith('ENTERPRISE_TOKEN'))){$('dbEnterprise').open=true;}if(!r.ok)throw Error(typeof data?.error==='string'&&/^[A-Z0-9_-]{1,80}$/.test(data.error)?data.error:'HTTP '+r.status);if(path!=='profiles'&&path!=='diagnostics'){if(!validIdentity(data.identity))throw Error('INVALID_IDENTITY');if(path!=='test'&&(!verified||identityOf(data.identity)!==identityOf(verified)))throw Error('DB_IDENTITY_MISMATCH');}after(data);if(e===epoch&&path!=='diagnostics')status(desktopMode?({profiles:`已載入 ${profiles.length} 個可用 Profile。`,test:'連線成功；工作階段已建立。',catalog:'物件清單已更新。',structure:'物件結構已更新。',search:'程序搜尋完成。',arguments:'參數已取得。',read:'唯讀查詢完成。'}[path]||'已完成請求。'):'完成。','ok');return e===epoch;}catch(err){if(e!==epoch)return;if(desktopMode&&err.message==='BUSY'){if(path==='catalog'||path==='structure')resetObjects();status('上一個請求仍在處理或取消中；請稍後再試。');return;}if(desktopMode)odmsNativeDisconnect();clearWork();if(path==='profiles'&&profileCount)profileCount.textContent='無法取得 Profile；請核對設定後重試。';status('請求失敗：'+String(err.message).slice(0,120)+'。已清除驗證及查詢結果；請重新測試連線。'+(path==='pilot/run'?' 批次結果未確認，請核對 execution-journal，禁止直接重跑。':''),'error');}finally{if(e===epoch){busy=false;controller=null;buttons();}}}
-function refresh(){cancel();if(desktopMode)odmsNativeDisconnect();active=null;clearWork();profiles=[];if(profileFilter)profileFilter.value='';options($('dbProfile'),[['','請選擇']],'');if(profileCount)profileCount.textContent='正在取得 Profile…';request('profiles',{},data=>{if(!Array.isArray(data))throw Error('INVALID_PROFILES');profiles=data;renderProfiles();$('dbProfile').value='';if(!profiles.length)setNotice('dbIdentity',desktopMode?'沒有可用唯讀 Profile；請從原生「設定 → Connection Profile Manager（草稿）」建立草稿，交管理員核准後使用「匯入已核准新 Profile」，再重新整理。':'沒有啟用的 Profile；請管理員設定 profiles.json 並重新啟動 Connector。');});}
+async function request(path,payload,after){if(!token||busy)return;busy=true;const e=++epoch;controller=new AbortController();buttons();status(path.startsWith('pilot/')?'處理 DEV 受控執行請求…':'處理唯讀請求…');try{const r=desktopMode?await odmsNativeRequest(path,payload,controller.signal):await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ODMS-Token':token,...(enterpriseToken?{'Authorization':'Bearer '+enterpriseToken}:{})},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});if(e!==epoch)return;let data=null;try{data=await r.json()}catch{}if(e!==epoch)return;if(!desktopMode&&(r.status===401||String(data?.error||'').startsWith('ENTERPRISE_TOKEN'))){$('dbEnterprise').open=true;}if(!r.ok)throw Error(typeof data?.error==='string'&&/^[A-Z0-9_-]{1,80}$/.test(data.error)?data.error:'HTTP '+r.status);if(path!=='profiles'&&path!=='diagnostics'){if(!validIdentity(data.identity))throw Error('INVALID_IDENTITY');if(path!=='test'&&(!verified||identityOf(data.identity)!==identityOf(verified)))throw Error('DB_IDENTITY_MISMATCH');}after(data);if(e===epoch&&path!=='diagnostics')status(desktopMode?({profiles:`已載入 ${profiles.length} 個可用 Profile。`,test:'連線成功；工作階段已建立。',catalog:'物件清單已更新。',structure:'物件結構已更新。',search:'程序搜尋完成。',arguments:'參數已取得。',read:'唯讀查詢完成。'}[path]||'已完成請求。'):'完成。','ok');return e===epoch;}catch(err){if(e!==epoch)return;if(path==='test')retry=true;if(desktopMode&&err.message==='BUSY'){if(path==='catalog'||path==='structure')resetObjects();status('上一個請求仍在處理或取消中；請稍後再試。');return;}if(desktopMode)odmsNativeDisconnect();clearWork();if(path==='profiles'&&profileCount)profileCount.textContent='無法取得 Profile；請核對設定後重試。';status('請求失敗：'+String(err.message).slice(0,120)+'。已清除驗證及查詢結果；請重新測試連線。'+(path==='pilot/run'?' 批次結果未確認，請核對 execution-journal，禁止直接重跑。':''),'error');}finally{if(e===epoch){busy=false;controller=null;buttons();}}}
+function refresh(){cancel();if(desktopMode)odmsNativeDisconnect();active=null;clearWork();profiles=[];if(profileFilter)profileFilter.value='';options($('dbProfile'),[['','請選擇']],'');if(profileCount)profileCount.textContent='正在取得 Profile…';request('profiles',{},data=>{if(!Array.isArray(data))throw Error('INVALID_PROFILES');profiles=data;renderProfiles();$('dbProfile').value='';
+if(desktopMode){
+    active=profiles.length===1?profiles[0]:profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||null;
+    $('dbProfile').value=active?.id||'';renderProfileSummary()
+}if(!profiles.length)setNotice('dbIdentity',desktopMode?'沒有可用唯讀 Profile；請從原生「設定 → Connection Profile Manager（草稿）」建立草稿，交管理員核准後使用「匯入已核准新 Profile」，再重新整理。':'沒有啟用的 Profile；請管理員設定 profiles.json 並重新啟動 Connector。');});}
 $('dbEnterpriseApply').onclick=()=>{if(busy||pilotRunning)return;const candidate=$('dbEnterpriseToken').value.trim();$('dbEnterpriseToken').value='';if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(candidate)||candidate.length>8192){status('Access Token 格式不正確。','error');return;}enterpriseToken=candidate;refresh();};
 $('dbEnterpriseClear').onclick=()=>{if(busy||pilotRunning)return;enterpriseToken='';$('dbEnterpriseToken').value='';refresh();};
-function open(){ $('dbOffline').hidden=!!token;$('dbOnline').hidden=!token;if(!$('dbDialog').open)$('dbDialog').showModal();if(token&&!profiles.length&&!busy)refresh();if(token)options($('dbKeySource'),columnChoices(),''); }
+function open(){
+    if(desktopMode&&!active&&profiles.length){
+        active=profiles.length===1?profiles[0]:profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||null;
+        if(active){$('dbProfile').value=active.id;renderProfiles();buttons()}
+    }
+    $('dbOffline').hidden=!!token;$('dbOnline').hidden=!token;if(!$('dbDialog').open)$('dbDialog').showModal();if(token&&!profiles.length&&!busy)refresh();if(token)options($('dbKeySource'),columnChoices(),''); }
 $('dbOpen').onclick=open;$('dbExplore').onclick=open;$('dbClose').onclick=()=>{if(!pilotRunning)$('dbDialog').close();};$('dbDialog').addEventListener('cancel',e=>{if(pilotRunning)e.preventDefault();});$('dbDialog').addEventListener('close',()=>{cancel();clearPilot();$('dbEnterpriseToken').value='';if(!verified)clearWork();});
 $('dbProfile').onchange=selectProfile;$('dbProfiles').onclick=refresh;$('dbDisconnect').onclick=()=>{cancel();if(desktopMode)odmsNativeDisconnect();$('dbProfile').value='';active=null;clearWork();status('已清除連線狀態及資料。');};
 const diagnosticStages={CONFIGURATION:'設定 / 密碼來源',DNS:'DNS 解析',PORT:'TCP Port',DRIVER:'Driver 設定',AUTHENTICATION:'Oracle 連線 / 認證',READ_ONLY:'唯讀交易',IDENTITY:'資料庫身分',ENCRYPTION:'傳輸 / 加密',AUTHORIZATION:'Metadata / View 授權',QUERY:'唯讀探測查詢'};
@@ -67,7 +77,7 @@ $('dbDiagnostics').onclick=()=>{if(!active||busy)return;const id=active.id;clear
     resultTable($('dbDiagnosticSteps'),['階段','狀態','代碼','耗時 (ms)'],d.steps.map(x=>[diagnosticStages[x.stage],x.status,x.code,x.durationMs]));$('dbDiagnosticPanel').hidden=false;
     status(success?'診斷通過；仍須測試連線以啟用唯讀工作區。':'診斷未通過 '+(fail?.code||'')+hint,success?'ok':'error');
 });};
-$('dbTest').onclick=()=>{if(!active)return;clearWork();request('test',{profileId:active.id},d=>{if(d.environment!==active.environment||d.mode!=='READ_ONLY')throw Error('PROFILE_MISMATCH');if(active.transport==='TCP_NNE'&&(d.identity.protocol?.toLowerCase()!=='tcp'||!['AES128','AES192','AES256'].includes(d.identity.encryption)||!['SHA256','SHA384','SHA512'].includes(d.identity.integrity)))throw Error('NNE_VERIFICATION_FAILED');if(active.transport==='TCPS'&&d.identity.protocol?.toLowerCase()!=='tcps')throw Error('NETWORK_PROTOCOL_MISMATCH');verified=d.identity;setNotice('dbIdentity','已驗證：'+identityOf(verified)+' · '+active.environment,'ok');const owners=d.owners;if(!Array.isArray(owners)||owners.some(v=>typeof v!=='string'))throw Error('INVALID_OWNERS');options($('dbOwner'),owners.map(v=>[v,v]),owners[0]||'');if(d.ownersTruncated)$('dbIdentity').append(el('p','Schema 清單已截斷；請改用指定 Schema。','hint'));options($('dbView'),[['','選擇已批准 View'],...active.views.map(v=>[v.id,v.label])],'');$('dbWork').hidden=false;$('dbObjectCard').hidden=false;$('dbReadCard').hidden=false;setupPilot();$('dbViewFields').textContent='';badge();});};
+$('dbTest').onclick=()=>{if(!active)return;clearWork();request('test',{profileId:active.id},d=>{if(d.environment!==active.environment||d.mode!=='READ_ONLY')throw Error('PROFILE_MISMATCH');if(active.transport==='TCP_NNE'&&(d.identity.protocol?.toLowerCase()!=='tcp'||!['AES128','AES192','AES256'].includes(d.identity.encryption)||!['SHA256','SHA384','SHA512'].includes(d.identity.integrity)))throw Error('NNE_VERIFICATION_FAILED');if(active.transport==='TCPS'&&d.identity.protocol?.toLowerCase()!=='tcps')throw Error('NETWORK_PROTOCOL_MISMATCH');retry=false;verified=d.identity;setNotice('dbIdentity','已驗證：'+identityOf(verified)+' · '+active.environment,'ok');const owners=d.owners;if(!Array.isArray(owners)||owners.some(v=>typeof v!=='string'))throw Error('INVALID_OWNERS');options($('dbOwner'),owners.map(v=>[v,v]),owners[0]||'');if(d.ownersTruncated)$('dbIdentity').append(el('p','Schema 清單已截斷；請改用指定 Schema。','hint'));options($('dbView'),[['','選擇已批准 View'],...active.views.map(v=>[v.id,v.label])],'');$('dbWork').hidden=false;$('dbObjectCard').hidden=false;$('dbReadCard').hidden=false;setupPilot();$('dbViewFields').textContent='';badge();});};
 $('dbOwner').onchange=()=>{cancel();resetObjects();resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';};$('dbSearch').oninput=()=>{cancel();resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';};
 $('dbObjectType').onchange=$('dbObjectQuery').oninput=()=>{cancel();resetObjects();};
 $('dbObjectFind').onclick=()=>{if(!verified||!$('dbOwner').value)return;resetObjects();const owner=$('dbOwner').value;request('objects',{profileId:active.id,owner,objectType:$('dbObjectType').value,query:$('dbObjectQuery').value},d=>{if(!Array.isArray(d.rows))throw Error('INVALID_METADATA');$('dbObjectCount').textContent=d.rows.length+' 筆'+(d.truncated?'（已截斷，請縮小搜尋）':'');const wrap=$('dbObjects');resultTable(wrap,['物件','型別','狀態'],d.rows);for(const [i,r] of d.rows.entries()){const cell=wrap.querySelectorAll('tbody tr')[i]?.firstElementChild;if(!cell)continue;const b=el('button',r[0],'small');b.style.whiteSpace='normal';b.style.textAlign='left';if(['TABLE','VIEW','MATERIALIZED VIEW'].includes(r[1]))b.onclick=()=>{if(!busy)loadColumns(owner,r);};else if(['PACKAGE','PROCEDURE','FUNCTION'].includes(r[1]))b.onclick=()=>{if(!busy){$('dbSearch').value=r[0];$('dbFind').click();$('dbSearch').focus();}};else continue;cell.replaceChildren(b);}});};
@@ -99,17 +109,14 @@ if(desktopMode){
     $('dbObjectQuery').oninput=null;$('dbObjectType').onchange=null;
     objectExplorer=createObjectExplorer({busy:()=>busy,ready:()=>!!verified&&!!$('dbOwner').value,bookmarkScope:()=>verified?active?.bookmarkScope:null,cancel,open,addAi:(owner,rows)=>aiContext?.add(owner,rows),openAi:()=>aiContext?.show(),request:(path,payload,after)=>request(path,{profileId:active.id,...payload},after)});
     const page=el('section',undefined,'object-workspace');page.id='desktopObjectPage';page.setAttribute('aria-labelledby','objectPageTitle');
-    const top=el('div',undefined,'object-page-head'),label=el('div'),heading=el('h2','Object Explorer');heading.id='objectPageTitle';heading.tabIndex=-1;label.append(heading,el('p','瀏覽核准 Schema、物件及結構。','hint'));
+    const top=el('div',undefined,'object-page-head'),label=el('div'),heading=el('h2','進階物件清單');heading.id='objectPageTitle';heading.tabIndex=-1;label.append(heading,el('p','瀏覽核准 Schema、物件及結構。','hint'));
     const actions=el('div',undefined,'object-bar'),identity=el('span','未連線','object-connection-state');identity.id='objectPageIdentity';identity.setAttribute('role','status');
     const connect=el('button','連線設定','small');connect.id='objectPageConnection';connect.type='button';connect.onclick=open;
     const disconnect=el('button','中斷連線','small');disconnect.id='objectPageDisconnect';disconnect.type='button';disconnect.onclick=()=>$('dbDisconnect').click();
     databaseExplorer=createDatabaseExplorer({
         scope:()=>verified?active?.bookmarkScope:null,
         addAi:(owner,rows,range)=>aiContext.add(owner,rows,range),
-        routine:(owner,name)=>{
-            open();$('dbOwner').value=owner;$('dbOwner').onchange();
-            $('dbSearch').value=name;$('dbSearch').oninput();$('dbFind').click()
-        },
+        routine:showRoutine,
         owners:()=>Array.from($('dbOwner').options,o=>o.value).filter(Boolean),
         label:()=>active.label,busy:()=>busy,cancel,
         request:(path,payload,after)=>request(path,{profileId:active.id,...payload},after)
@@ -138,6 +145,129 @@ if(desktopMode){
     const quick=el('button','Object Explorer','small');quick.type='button';quick.id='desktopObjectQuick';quick.addEventListener('click',jump);document.querySelector('.toolbar-inner').append(quick);
     const jumpInside=el('button','前往物件瀏覽','small');jumpInside.type='button';jumpInside.id='objectJumpInside';jumpInside.addEventListener('click',jump);$('dbTest').parentElement.append(jumpInside);
     $('dbTest').textContent='連線';$('dbDisconnect').textContent='中斷連線';
+    // Keep the original controls and the verified request pipeline. Only their hosts change.
+    const dialog=$('dbDialog'),card=$('dbProfile').closest('.dbcard'),grid=card.querySelector('.dbgrid');
+    const header=dialog.querySelector('.panel-head'),foot=el('div',undefined,'connectionFoot');
+    const content=el('div',undefined,'connectionBody'),details=el('details'),tools=$('dbTest').parentElement;
+    const routine=$('dbWork'),read=$('dbReadCard'),holder=el('div');
+    const action=(label,fn)=>{const b=el('button',label,'small');b.type='button';b.onclick=fn;return b};
+    const manage=action('管理 Profile',()=>{dialog.close();document.dispatchEvent(new CustomEvent('odms-route',{detail:'settings'}))});
+    const change=action('切換連線',()=>{switching=true;buttons();$('dbProfile').focus()});
+    const abort=action('取消請求',()=>{cancel();status('已取消目前請求。')});
+    const finder=action('選擇程序',()=>showRoutine());
+    const launchView=action('核准 View 查詢',()=>{dialog.close();document.dispatchEvent(new CustomEvent('odms-route',{detail:'view'}))});
+    const liveStatus=el('div',undefined,'notice neutral');liveStatus.setAttribute('role','status');
+    let switching=false;
+    // Only persist an opaque host-issued bookmark scope on explicit opt-in.
+    const scopeKey='odms.last.scope.v1',remember=el('input'),pref=el('label');
+    remember.type='checkbox';remember.id='rememberScope';
+    try{
+        const saved=localStorage.getItem(scopeKey);
+        if(/^[a-f0-9]{64}$/i.test(saved)){lastScope=saved;remember.checked=true}
+    }catch{}
+    function saveScope(){
+        try{
+            if(!remember.checked)localStorage.removeItem(scopeKey);
+            else if(verified&&/^[a-f0-9]{64}$/i.test(active.bookmarkScope))localStorage.setItem(scopeKey,active.bookmarkScope)
+        }catch{remember.checked=false}
+    }
+    remember.onchange=saveScope;
+    pref.append(remember,' 在此裝置記住上次驗證的選擇（不會自動連線）');
+    profileSummary.after(pref);
+    dialog.classList.add('lightConnection');
+    header.querySelector('p').textContent='只允許核准的 DEV / UAT，禁止直接執行及提交。';
+    card.querySelector('h3').remove();grid.lastElementChild.remove();
+    details.id='connectionAdvanced';details.append(el('summary','進階連線資訊'),...card.querySelectorAll(':scope > p.hint'),$('dbProfiles'),jumpInside,finder,launchView);
+    card.append(details);inside.className='primary';inside.textContent='開啟 Database Explorer';
+    foot.append($('dbDiagnostics'),manage,change,$('dbDisconnect'),$('dbTest'),inside,abort);
+    tools.remove();holder.hidden=true;document.body.append(holder);holder.append(read);
+    routine.querySelectorAll('h3').forEach(x=>x.textContent=x.textContent.replace(/^\d+\s*/,''));
+    read.querySelector('h3').textContent='已批准的資料查詢';
+    content.append($('desktopConnectionBusy'),$('dbStatus'),$('dbOffline'),$('dbOnline'));
+    dialog.append(content,foot);
+    profileBusy.textContent='正在處理唯讀請求…';
+    function protect(){
+        return !(verified&&(window.odmsHasDrafts?.()||reviewWorkspace.dirty||$('dbKeys').value))||
+          confirm('切換或結束工作階段會清除物件、比較紀錄、快照及查詢結果。請先保存需要的內容。確定繼續？')
+    }
+    function showRoutine(owner,name){
+        if(!verified||busy)return;
+        dialog.classList.add('routineMode');open();buttons();
+        if(owner){
+            $('dbOwner').value=owner;$('dbOwner').onchange();
+            $('dbSearch').value=name;$('dbSearch').oninput();$('dbFind').click()
+        }
+        $('dbSearch').focus()
+    }
+    function syncConnection(){
+        const live=!!verified,selecting=!live||switching,inRoutine=dialog.classList.contains('routineMode')&&live;
+        if(!live)dialog.classList.remove('routineMode');
+        $('dbTitle').textContent=inRoutine?'程序與參數映射':live&&!switching?'目前連線':'資料庫連線';
+        grid.hidden=!selecting;inside.hidden=!live||switching;inside.disabled=busy;
+        $('dbTest').hidden=live;$('dbDisconnect').disabled=!live&&!busy;
+        change.hidden=!live||switching;change.disabled=busy;abort.hidden=!busy;
+        $('dbProfile').disabled=profileFilter.disabled=busy;
+        $('dbDisconnect').hidden=!live;finder.hidden=jumpInside.hidden=launchView.hidden=!live;
+        manage.disabled=busy;finder.disabled=jumpInside.disabled=launchView.disabled=busy;
+        $('dbTest').textContent=busy?'連線中…':retry?'重新連線':'連線';
+        $('signal').textContent=live?active.environment+' · '+active.id+' · 唯讀 ▾':'未連線 ▾';
+        $('signal').classList.toggle('offline',!live);
+        if(live&&active.bookmarkScope&&lastScope!==active.bookmarkScope){lastScope=active.bookmarkScope;saveScope()}
+        pref.hidden=!active?.bookmarkScope;
+        if(!live){switching=false;$('dbViewFields').textContent=''}
+        const gate=$('viewGate');if(gate)gate.hidden=live;
+        if($('viewEmpty'))$('viewEmpty').hidden=!live||!!active.views?.length;
+        if($('viewScope'))$('viewScope').textContent=live?active.environment+' · '+active.id+' · 唯讀':'尚未驗證';
+    }
+    syncDesktop=syncConnection;
+    dialog.addEventListener('close',()=>{switching=false;details.open=false;dialog.classList.remove('routineMode');syncConnection()});
+    const originalOpen=$('dbOpen').onclick;
+    $('dbOpen').onclick=()=>{originalOpen();syncConnection()};
+    const selecting=$('dbProfile').onchange;
+    $('dbProfile').onchange=()=>{
+        if(verified&&$('dbProfile').value===active.id){switching=false;buttons();return}
+        if(!protect()){$('dbProfile').value=active.id;switching=false;buttons();return}
+        retry=false;selecting()
+    };
+    for(const id of ['dbDisconnect','dbDiagnostics','dbProfiles']){
+        const original=$(id).onclick;
+        $(id).onclick=()=>{
+            if(!protect())return;
+            if(id==='dbDiagnostics'&&verified&&!confirm('診斷會先中斷連線，完成後請重新連線。繼續？'))return;
+            original()
+        }
+    }
+    const menu=el('div',undefined,'profileMenu');menu.hidden=true;menu.id='profileMenu';
+    $('signal').after(menu);$('signal').setAttribute('aria-controls',menu.id);
+    function hideMenu(){menu.hidden=true;$('signal').setAttribute('aria-expanded','false')}
+    function choice(label,fn){return action(label,()=>{hideMenu();fn()})}
+    menu.append(choice('目前連線',open),choice('切換連線',()=>{open();change.click()}),
+        choice('連線診斷',()=>{open();$('dbDiagnostics').click()}),choice('中斷連線',()=>$('dbDisconnect').click()),choice('管理 Profile',()=>manage.click()));
+    document.addEventListener('odms-connection-menu',()=>{
+        if(!verified){open();return}
+        if(!menu.hidden)return hideMenu();
+        menu.hidden=false;$('signal').setAttribute('aria-expanded','true');menu.firstChild.focus()
+    });
+    document.addEventListener('click',e=>{if(!menu.contains(e.target)&&e.target!==$('signal'))hideMenu()},true);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){hideMenu();$('signal').focus()}});
+    menu.onfocusout=e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==$('signal'))hideMenu()};
+    document.addEventListener('odms-show-view',()=>{
+        const gate=action('選擇環境',open),empty=el('p','此環境沒有核准的 View，請聯絡管理員。','notice neutral'),scope=el('span');
+        gate.id='viewGate';empty.id='viewEmpty';scope.id='viewScope';
+        options($('dbKeySource'),columnChoices(),'');liveStatus.hidden=true;
+        $('stage').append(scope,gate,empty,liveStatus,read);syncConnection()
+    });
+    document.addEventListener('odms-hide-view',()=>{
+        if(!holder.contains(read)){
+            if(busy)cancel();
+            $('dbKeys').value='';resetRead();holder.append(read)
+        }
+    });
+    new MutationObserver(()=>{
+        if(!holder.contains(read)){
+            liveStatus.hidden=$('dbStatus').hidden;liveStatus.className=$('dbStatus').className;liveStatus.textContent=$('dbStatus').textContent
+        }
+    }).observe($('dbStatus'),{childList:true,attributes:true,subtree:true});
     nativeHost.addEventListener('message',event=>{if(event.data?.sessionState==='disconnected'){cancel();clearWork();status('連線工作階段已逾時或關閉；請重新連線。');}});
 
 }

@@ -76,3 +76,7 @@ Run the [seven SQL Generator scenarios](RELEASE_GATE_v3.1.0-rc.11.md) after the 
 ## RC12 date and grid regression
 
 Run the [D101–D112 checks](RELEASE_GATE_v3.1.0-rc.12.md). Record display scaling, WebView2 version and the build revision. Confirm ISO offset handling, pinned columns and 54-row validation scope with synthetic values only.
+
+## RC13 · Unified Workspace v6
+
+Run the [ten RC13 acceptance cases](RELEASE_GATE_v3.1.0-rc.13.md) in addition to the previous gates. Record the About build revision, Windows and WebView2 versions, scaling, outcomes and redacted failures. Use approved synthetic fixtures only.

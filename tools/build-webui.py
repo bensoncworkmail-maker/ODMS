@@ -36,6 +36,7 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
     text=(ui/'index.template.html').read_text(encoding='utf-8'); code='const ODMS_EDITION="'+edition+'";\n'; scripts=[(m+'.js',(ui/'modules'/f'{m}.js').read_text(encoding='utf-8')) for m in modules];css=(ui/'styles/base.css').read_text(encoding='utf-8')
     if edition=='desktop':
         scripts.insert(modules.index('connection'),('database-explorer.js',(ui/'modules/database-explorer.js').read_text(encoding='utf-8')))
+        scripts.insert(modules.index('connection'),('review.js',(ui/'modules/review.js').read_text(encoding='utf-8')))
         text=text.replace('</body>',(ui/'database-explorer.html').read_text(encoding='utf-8')+'</body>')
         scripts.append(('development.js',(ui/'modules/development.js').read_text(encoding='utf-8')))
         scripts.append(('navigation.js',(ui/'modules/navigation.js').read_text(encoding='utf-8')))
