@@ -28,7 +28,7 @@ with sync_playwright() as pw:
             code=(root/m[1]).read_text(encoding='utf-8').replace("location.origin==='https://odms.local'","true")
             return '<script>'+code+'</script>'
         text=re.sub(r'<script src="([^"]+)"></script>',inline,text)
-        inline_document=text.replace('<script>','<script>'+mock+"{const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}});}"+"if(!crypto.randomUUID){let n=0;crypto.randomUUID=()=>('00000000-0000-4000-8000-'+String(++n).padStart(12,'0'));}</script><script>",1)
+        inline_document=text.replace('<script>','<script>'+mock+"{const m=Object.create(null);Object.defineProperties(m,{getItem:{value:k=>m[k]??null},setItem:{value:(k,v)=>m[k]=String(v)},removeItem:{value:k=>delete m[k]}});Object.defineProperty(window,'localStorage',{value:m});}"+"if(!crypto.randomUUID){let n=0;crypto.randomUUID=()=>('00000000-0000-4000-8000-'+String(++n).padStart(12,'0'));}</script><script>",1)
         for tag in ('script','style'):
             bodies=re.findall('<'+tag+'>(.*?)</'+tag+'>',inline_document,re.S)
             inline_document=inline_document.replace(tag+"-src 'self'",tag+"-src "+' '.join(map(csp_hash,bodies)))
@@ -711,6 +711,7 @@ with sync_playwright() as pw:
     page.add_init_script(mock)
     page.route('**/*',route)
     if os.environ.get('ODMS_TEST_INLINE')=='1':
+        page.set_content(inline_document)
     else:
         page.goto('https://odms.local/index.html')
     # RC14 · synthetic clipboard only. Never access the workstation clipboard.
