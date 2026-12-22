@@ -45,7 +45,7 @@ def render(meta, screens, folder=None):
     <ol><li>共用介面 D62、D122、D146–D148。切換首頁、連線、產生器與批次，核對按鈕、提示、字級及鍵盤焦點。實機跨螢幕測試請移至不同 DPI 螢幕，確認沒有裁切。</li>
     <li>D200。覆核本次差異及權限限制，保持直接執行停用。Oracle 19c 及 Stable 由獨立流程驗收。</li></ol>
     <p>本次需覆核的需求 · {h('、'.join(x['id'] for x in rows if x['status']!='PASS') or '無')}</p></details>
-    <p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
+    <p>ENV DIFF 代表執行環境有差異，需在相同條件下重測。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
     <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 可包括畫面漂移及原生視窗尺寸差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
     <p>若有失敗，請查看同目錄的 failures.json，修正後重開 CMD 選 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
     <details open><summary>Phase 2D.1～2D.10 · 設計與 PR 技術審查</summary>
@@ -61,8 +61,8 @@ def render(meta, screens, folder=None):
         cases.append((f'{i:02}',h(label),badge(status),' '.join(f'<button onclick="lookup(this.innerText)">{x["id"]}</button>' for x in subset)))
     scenarios='<h2 id="cases">02　批次處理 · 15 個情境</h2><p>狀態取自下列對應檢查點。按編號查看自動測試依據。多項需求可共用同一組操作。</p>'+table('編號|情境|證據|對應需求',cases)
     visual="""<h2 id="visual">03　原型與 Desktop WebUI</h2>
-    <p>左圖為核准原型，右圖為模擬 WebView2 的 Chromium 實測，皆以 1440 × 900 擷取再縮小。原型導覽及合成資料有差異。色差圖以亮度差超過 35 的像素比例提示人工覆核。</p>
-    <p>回歸比較另以 RC16 首次實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
+    <p>首頁、映射及策略使用 v8；產生器、比較、結果分析保留 v5–v7 的詳細版面參考。左圖為核准原型，右圖為模擬 WebView2 的 Chromium 實測，皆以 1440 × 900 擷取再縮小。原型導覽及合成資料有差異。色差圖以亮度差超過 35 的像素比例提示人工覆核。</p>
+    <p>回歸比較另以 RC19 Windows CI 同尺寸實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
     import base64
     native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。使用同場景、像素、CSS 視窗、側欄、密度、WebView2、DPI、縮放及裝置比例的獨立基準。MISSING 表示未建立基準，ENV DIFF 表示環境不符，均須覆核。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
     frames=meta.get('native',{})
@@ -89,9 +89,9 @@ def render(meta, screens, folder=None):
         <details><summary>原型差異圖與來源</summary><code>SHA-256 {h(ref['source'])} · {h(ref['view'])}</code>{img(x['heat'],'差異圖')}</details></section>"""
     sizes='<h2 id="sizes">04　視窗與縮放</h2><p>依縮放比例換算 CSS 可用空間。檢查頁面溢出、指定操作按鈕重疊、截字及底列位置。沒有更改 Windows 系統設定。</p>'
     sizes+=table('解像度|模擬縮放|畫面|狀態|發現',[(f'{w} × {t}',f'{d}%',names[target],badge('REVIEW' if issues else 'PASS'),h('、'.join(issues) or '—')) for w,t,d,target,issues in meta['sizes']])
-    index="""<h2 id="index">05　D01–D200 需求追蹤</h2><p>依 v4–v7 原型、RC12 指南及 RC14 驗收文件整理。每列顯示實際通過的相關檢查點或待補證據。測試名稱可在 test_desktop_ui.py 或 acceptance/visual.py 定位。這些檢查不涵蓋所有資料組合。</p>
+    index="""<h2 id="index">05　D01–D200 需求追蹤</h2><p>依 v4–v8 原型、RC12 指南及 RC14 驗收文件整理。每列顯示實際通過的相關檢查點或待補證據。測試名稱可在 test_desktop_ui.py 或 acceptance/visual.py 定位。這些檢查不涵蓋所有資料組合。</p>
     <div class="tools"><input id="search" placeholder="搜尋編號、功能或測試"><select id="filter"><option value="">全部狀態</option><option>PASS</option><option>REVIEW</option><option>NOT RUN</option></select><button onclick="lookup('')">重設</button><span id="total"></span></div>
-    <div id="matrix">"""+table('編號|需求|覆蓋|檢查點',[(x['id'],h(x['title']),badge(x['status']),h(x['test'])+(' · '+h(x['extra']) if x.get('extra') else '')+(' · 補充契約' if x.get('supplement') else '')) for x in rows])+'</div></main>'
+    <div id="matrix">"""+table('編號|需求|覆蓋|檢查點',[(x['id'],h(x['title']),badge(x['status']),h(x['test'])+(' · '+h(x['design']) if x.get('design') else '')+(' · '+h(x['extra']) if x.get('extra') else '')+(' · 補充契約' if x.get('supplement') else '')) for x in rows])+'</div></main>'
     return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+STYLE+intro+checks+scenarios+visual+native+sizes+index+SCRIPT+'</html>'
 
 

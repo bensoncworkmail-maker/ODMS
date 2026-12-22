@@ -55,6 +55,10 @@ window.batchStudio=(()=>{
     renderMap();invalidate()
  }
  function renderInputs(){
+    document.dispatchEvent(new Event('odms-mapping-state'));
+    if(!S.params.length&&!$('proc').value.trim()){
+        map.replaceChildren();return
+    }
     const f=!!ret(),complex=S.params.some(p=>p.mode==='IN OUT'||p.type==='SYS_REFCURSOR');
     const modes=group('bsModes');
     ['Function 查詢','Procedure 處理','進階批次'].forEach((t,i)=>{

@@ -566,3 +566,12 @@ body.pinRail #ui #side button,body.pinRail #ui .brand{justify-content:flex-start
  body.desktop.work .batchActions{gap:5px;white-space:normal}
  body.desktop.work .batchActions button{padding:6px 7px;font-size:13px}
 }
+.desktop .mappingGuide{
+ background:#f6fcfb;border:1px dashed #7bb5b0;border-radius:11px;
+ padding:22px;text-align:center;margin:16px 0
+}
+.desktop .mappingGuide h3{font-size:1.2em;margin:0 0 4px}
+.desktop .mappingGuide .actions{justify-content:center;margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+.desktop .mappingGuide button{min-height:var(--control);border-radius:8px;padding:6px 12px}
+.desktop .mappingGuide .primary{background:var(--accent);color:white;border-color:var(--accent)}
+.desktop .mappingGuide[hidden]{display:none}

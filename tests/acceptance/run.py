@@ -214,12 +214,13 @@ def main():
         for row in rows:
             if row.get('supplement'):
                 row['status']='NOT RUN'
-    if any(c['status']=='FAIL' for c in checks):
+    if any(c['status']=='FAIL' for c in checks) or any(
+            c['status']!='PASS' for c in checks if c['name'] in {'Policy','Desktop','Audit','Build','Visual'}):
         rows[-1]['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
     meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
-              sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct']} for k,v in data['screens'].items()})
+              sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
     from report import render

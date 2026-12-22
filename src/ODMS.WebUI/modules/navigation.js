@@ -49,13 +49,28 @@ more.append(choices);
 choices.append(get('saveTemplate'),get('loadTemplate'));
 get('metaBtn').classList.remove('primary');
 get('metaBtn').classList.add('mappingPaste');
+const guide=el('section',undefined,'mappingGuide');
+const guideActions=el('div',undefined,'actions');
+guide.append(el('h3','選擇 Procedure 或 Function'),el('p','搜尋 DB 程序或貼上定義。類型會隨定義自動判別。','hint'),guideActions);
+get('procedure').querySelector('.panel-head').after(guide);
 const narrowActions=matchMedia('(max-width:1120px)');
 function arrangeActions(){
  more.open=false;
- if(narrowActions.matches)choices.prepend(get('metaBtn'));
- else more.before(get('metaBtn'));
+ const empty=!S.params.length&&!get('proc').value.trim();
+ guide.hidden=!empty;
+ const search=get('dbExplore'),paste=get('metaBtn');
+ search.classList.toggle('primary',empty);
+ if(empty){
+    guideActions.append(search,paste);
+ }else{
+    get('libraryBtn').before(search);
+    if(narrowActions.matches)choices.prepend(paste);
+    else more.before(paste);
+ }
 }
 narrowActions.addEventListener('change',arrangeActions);arrangeActions();
+document.addEventListener('odms-mapping-state',arrangeActions);
+get('proc').addEventListener('input',()=>{if(guide.hidden!==!!(S.params.length||get('proc').value.trim()))arrangeActions()});
 document.addEventListener('click',e=>{if(!more.querySelector('summary').contains(e.target))more.open=false});
 more.onkeydown=e=>{if(e.key==='Escape'){more.open=false;more.firstChild.focus()}};
 const fixed=el('div',undefined,'batchActions');document.body.append(fixed);
@@ -133,7 +148,7 @@ function welcome(){
  title('工作首頁','從目前批次繼續，或瀏覽資料庫物件。',S.rows.length?btn('sample','載入範例')+btn('batch','繼續批次','go'):'');
  const stats='<div class="numbers">'+[['資料列',S.rows.length],['已選取',S.selected.size],['已定義參數',S.params.length]].map(a=>'<div><small>'+a[0]+'</small><strong>'+a[1]+'</strong></div>').join('')+'</div>';
  const path=tags.map((name,i)=>'<button class="path" data-go="s'+i+'"><b>'+(i+1)+'</b><div><strong>'+name+'</strong><small>'+['檔案、貼上或手動選取資料列','檢查來源欄位與 OUT 參數','設定回傳碼和交易處理方式','檢查資料、審閱及匯出腳本'][i]+'</small></div>'+icon('next')+'</button>').join('');
- const empty='<section class="box rcHero"><div><strong>ODMS　/　目前批次</strong><h2>建立第一個批次</h2><p id="liveRows">尚未匯入資料。從 Excel 貼上資料，逐步完成參數映射與 SQL 預覽。</p><div class="rowline">'+btn('quickPaste',icon('copy')+'貼上資料','go')+btn('sample','載入範例')+btn('file','選擇檔案','link')+'</div></div>'+illustration+'</section>';
+ const empty='<section class="box rcHero"><div><strong>ODMS　/　目前批次</strong><h2>建立第一個批次</h2><p id="liveRows">尚未匯入資料。從 Excel 貼上資料，逐步完成參數映射與 SQL 預覽。</p><div class="rowline">'+btn('quickPaste',icon('copy')+'貼上資料','go')+btn('sample','載入範例')+'</div></div>'+illustration+'</section>';
  const current=box('目前批次',stats+'<div class="tablebox" id="liveRows"></div><div class="rowline pad"><small id="srcName"></small><span class="spacer"></span>'+btn('s0','編輯資料','link')+btn('s1','設定映射 '+icon('next'),'go')+'</div>','<span class="tag">'+(S.generated?'已有 SQL':'尚未產生 SQL')+'</span>');
  stage.innerHTML=cols((S.rows.length?current:empty)+box('常用操作',act('explore','db','Database Explorer','搜尋物件、欄位、原始碼和狀態')+act('generator','code','SQL Generator','將表格轉為 SQL 預覽')+act('templates','folder','範本庫','重用程序與映射設定')+act('csv','copy','比對前後 CSV','依鍵值查看新增、刪除及變更')),box('批次流程',path)+tip('首頁最多預覽前 6 列及 5 欄。選取會同步至批次處理，變更選取後需重新驗證。只產生 SQL，不直接執行。'));
  if(!S.rows.length)return;

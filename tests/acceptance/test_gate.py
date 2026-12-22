@@ -135,6 +135,20 @@ class GateTests(unittest.TestCase):
             self.assertEqual(data['reopen']['repeat'],0)
             self.assertEqual(len(inspect_frames(data)),4)
 
+    def test_environment_and_geometry(self):
+        from recovery import compare, projection, decide, REQUIRED
+        from pathlib import Path
+        ci=dict(mode='ci',revision='b'*40,version='3.1',dirty=False,status='REVIEW',
+                native={'home':dict(size=[1028,634],environment=['runtime A'])},
+                checks=[dict(name=k,status='PASS') for k in REQUIRED],
+                rows=self.rows,visual=self.views,sizes=self.sizes)
+        other=dict(ci,mode='local',native={'home':dict(size=[1184,636],environment=['runtime B'])})
+        self.assertEqual(compare(other,projection(ci))[0],'ENV DIFF')
+        other['checks']=[dict(name='Build',status='FAIL')]
+        self.assertEqual(compare(other,projection(ci))[0],'DIFF')
+        self.sizes[0][-1].append('按鈕重疊')
+        self.assertEqual(decide(ci,Path('missing'))['readiness'],'BLOCKED')
+
     def test_branch_vs_stable(self):
         import base64,json
         from pathlib import Path
