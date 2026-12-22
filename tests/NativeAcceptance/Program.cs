@@ -41,12 +41,25 @@ internal static class Program
     static async Task Exercise(string folder)
     {
         var preferences = Path.Combine(folder,"desktop-window.json");
+        // Previous layout schema with the old monitor disconnected.
+        var legacy = new Window { MinWidth=900, MinHeight=620 };
+        File.WriteAllText(preferences, """{"Left":90000,"Top":90000,"Width":960,"Height":640,"Maximized":false}""");
+        WindowPreferences.Restore(legacy,folder);
+        if (legacy.WindowStartupLocation!=WindowStartupLocation.Manual ||
+            legacy.Left>=SystemParameters.WorkArea.Right || legacy.Top>=SystemParameters.WorkArea.Bottom ||
+            legacy.Width!=Math.Clamp(SystemParameters.WorkArea.Width,900,960))
+            throw new InvalidOperationException("Previous layout migration");
+        legacy.Close();
         File.WriteAllText(preferences, "{invalid");
         for (int attempt=0; attempt<2; attempt++)
         {
             var window = new MainWindow(folder);
             if (attempt==1 && window.WindowStartupLocation!=WindowStartupLocation.Manual)
                 throw new InvalidOperationException("Preferences not restored");
+            if (attempt==1 && Math.Abs(window.Width-Math.Clamp(SystemParameters.WorkArea.Width,900,960))>2)
+                throw new InvalidOperationException("Saved width");
+            window.Width=1200;
+            window.Height=720;
             window.Show();
             while (window.StartupMessage.IsVisible || window.Browser.CoreWebView2 is null)
             {
@@ -62,12 +75,30 @@ internal static class Program
             {
                 if (await core.ExecuteScriptAsync(script)!="true") throw new InvalidOperationException(script);
             }
+            async Task Capture(string scene)
+            {
+                await Task.Delay(500);
+                var dpi = VisualTreeHelper.GetDpi(window);
+                if (dpi.DpiScaleX<=0 || dpi.DpiScaleY<=0 ||
+                    Math.Abs(window.Browser.ActualWidth - window.ActualWidth)>50)
+                    throw new InvalidOperationException("Unexpected WPF bounds");
+                await Check("document.documentElement.scrollWidth<=innerWidth+2 && devicePixelRatio>0 && innerHeight>300");
+                if (core.Source!="https://odms.local/index.html") throw new InvalidOperationException("Unexpected origin");
+                using var image = new MemoryStream();
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
+                if (image.Length<1000 || image.Length>8000000) throw new InvalidOperationException("Capture size");
+                Console.WriteLine($"CAPTURE {scene} {Convert.ToBase64String(image.ToArray())}");
+            }
             await Check("!window.odmsHasDrafts() && document.querySelector('#versionWarning').hidden");
+            if (attempt==0) await Capture("home");
             await Check("document.querySelector('#side [data-go=batch]').click(),!!document.querySelector('#data').offsetWidth");
             await Check("document.querySelector('#stage [data-go=s1]').click(),!!document.querySelector('#procedure').offsetWidth");
+            if (attempt==0) await Capture("mapping");
             window.Width=960;
             await Task.Delay(350);
             await Check("document.documentElement.scrollWidth<=innerWidth+2 && !window.odmsHasDrafts()");
+            if (attempt==0) await Capture("narrow");
+            else await Capture("reopen");
             Console.WriteLine($"WPF {attempt+1} DPI {VisualTreeHelper.GetDpi(window).PixelsPerInchX} · {window.HostStatus.Text}");
             var closed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed+=(_,_)=>closed.SetResult(true);

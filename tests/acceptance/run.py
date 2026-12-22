@@ -170,8 +170,14 @@ def main():
     if built:
         ok,log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
         if ok:
-            print(log,flush=True)
+            import base64
+            for line in log.splitlines():
+                if line.startswith('CAPTURE '):
+                    _,scene,content=line.split(' ',2)
+                    if scene in ('home','mapping','narrow','reopen'):
+                        (out/(scene+'.png')).write_bytes(base64.b64decode(content,validate=True))
             checks[-1]['detail']=' · '.join(line for line in log.splitlines() if line.startswith(('WPF ','Runtime ')))
+            print(checks[-1]['detail'],flush=True)
     else:
         record('WPF / WebView2','NOT RUN','需要成功建置的 Windows Desktop')
     if opts.ci:
