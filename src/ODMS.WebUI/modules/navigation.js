@@ -9,7 +9,7 @@ const paths={
  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',ai:'M10 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM19 2v6M16 5h6',
  gear:'M3 6h5m4 0h9M3 18h9m4 0h5M8 3h4v6H8zM12 15h4v6h-4z',info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v1',next:'M9 5l7 7-7 7',plus:'M12 4v16M4 12h16',link:'M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8',folder:'M2 5h8l2 3h10v12H2z',copy:'M8 8h13v13H8zM4 16H2V2h14v2',upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
-const sections=[['start','工作首頁','house'],'資料庫開發',['explore','Database Explorer','db'],['generator','SQL Generator','code'],['browse','比較與快照','grid'],['editor','SQL 編輯器','file'],['ai','AI Context','ai'],'資料維護',['batch','批次處理','grid'],['audit','核對與日誌','check'],['view','核准 View 查詢','search'],'資源管理',['templates','範本庫','folder'],['connection','連線管理','link'],'系統管理',['dev','開發指南','info'],['settings','設定與工具','gear']];
+const sections=[['start','工作首頁','house'],'資料庫開發',['explore','Database Explorer','db'],['generator','SQL Generator','code'],['browse','比較與快照','grid'],['editor','SQL 編輯器','file'],['ai','AI Context','ai'],'資料維護',['batch','批次處理','grid'],['results','結果分析','grid'],['audit','核對與日誌','check'],['view','核准 View 查詢','search'],'資源管理',['templates','範本庫','folder'],['connection','連線管理','link'],'系統管理',['dev','開發指南','info'],['settings','設定與工具','gear']];
 const dev=createDevelopment(stage,go);
 window.odmsHasDrafts=()=>!!(reviewWorkspace.dirty||dev.hasDrafts()||S.rows.length||get('paste').value||get('objectSqlText')?.value);
 const density=get('density');
@@ -64,7 +64,7 @@ get('about2').onclick=()=>hit('aboutOpen');
 get('signal').onclick=()=>document.dispatchEvent(new Event('odms-connection-menu'));
 const commands=[
  ['generator','SQL Generator 快速範本與資料庫輔助'],['editor','SQL 編輯器與草稿'],['view','核准 View 查詢'],['sqlTemplates','SQL 範本庫'],
- ['start','工作首頁'],['s0','匯入與選取 Excel / CSV'],['file','快速匯入檔案'],['s1','參數映射'],['s2','執行策略'],['s3','SQL 預覽'],
+ ['start','工作首頁'],['s0','匯入與選取 Excel / CSV'],['file','快速匯入檔案'],['s1','參數映射'],['s2','執行策略'],['s3','SQL 預覽'],['results','結果分析'],
  ['validate','資料驗證'],['templates','範本庫'],['dev','資料庫開發'],['connection','連線管理、程序與 View 查詢'],
  ['explore','Database Explorer 物件樹與原始碼搜尋'],['browse','比較與快照'],['classic','進階物件清單與 DDL'],['ai','AI Context Export'],
  ['audit','核對與日誌'],['check','Pre / Post-check SQL'],['csv','比對前後 CSV'],['log','匯入執行日誌'],
@@ -185,9 +185,9 @@ function batch(n){
  generate.textContent=n===3?'產生 SQL':'快速產生 SQL';generate.classList.toggle('primary',n===3);
  fixed.append(validate,generate);
  if(n<2){
-    const next=el('button','下一步 →','primary');next.id='batchNext';next.onclick=()=>go('s'+(n+1));fixed.append(next)
+    const next=el('button','下一步 →','primary');next.id='batchNext';next.onclick=()=>{if(batchStudio.check(n))go('s'+(n+1));else hit('dockTab-validation')};fixed.append(next)
  }
- applyBatchLayout()
+ batchStudio.step(n);applyBatchLayout()
 }
 // Keep native tools and credential handling in the Windows menu.
 const nativeTools=()=>box('Windows 原生選單',
@@ -205,6 +205,7 @@ function highlight(key){
 function go(k){
  if(k!=='explore')document.dispatchEvent(new Event('odms-leave-explorer'));
 
+ if(k==='results'){batchStudio.results();return}
  if(k==='sqlTemplates'){dev.templates();return}
  if(k==='batchTemplates'){hit('desktopTemplates');return}
  body.classList.remove('openNav');syncNav();
@@ -248,9 +249,10 @@ function go(k){
  window.scrollTo(0,0);
 }
 ui.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t)go(t.dataset.go);else if(e.target===ui)body.classList.remove('openNav')});
-for(const id of ['validateBtn','validateBtn2','genBtn','mappingPreview'])get(id).addEventListener('click',()=>{if(screen==='batch'&&(!split||step===2)&&step!==3){go('s3');hit('dockTab-validation')}});
+$('validateBtn').onclick=()=>batchStudio.check(step);
+for(const id of ['validateBtn','validateBtn2','genBtn','mappingPreview'])get(id).addEventListener('click',()=>{if(screen==='batch'&&(!split||step===2)&&step!==3&&!(id==='validateBtn'&&step<2)){go('s3');hit('dockTab-validation')}});
 get('approveGenerate').addEventListener('click',()=>{if(S.generated)go('s3')});
-get('dbApply').addEventListener('click',()=>{if(!get('dbDialog').open)go('s1')});
+get('dbApply').addEventListener('click',()=>{if(!get('dbDialog').open)go(S.rows.length?'s1':'s0')});
 
 
 new MutationObserver(()=>{

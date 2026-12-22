@@ -367,6 +367,14 @@ with sync_playwright() as pw:
     db.locator('.node').first.click()
     db.get_by_text('接續載入',exact=True).click()
     expect(db.locator('#L101')).to_contain_text('TWO')
+    db.locator('#outline input').fill('two')
+    db.locator('#outline select').select_option('Procedure')
+    expect(db.locator('#outline .symbol')).to_have_count(1)
+    db.locator('#outline .symbol').click()
+    expect(db.locator('#L101.target')).to_be_visible()
+    db.locator('#outlineGrip').press('ArrowLeft')
+    assert page.evaluate("Number(localStorage.getItem('odms.outline.width'))>240")
+    db.locator('#outline input').fill('')
     db.get_by_text('建立快照',exact=True).click()
     assert page.evaluate('reviewWorkspace.dirty')
     db.get_by_text('比較',exact=True).click()
@@ -387,6 +395,20 @@ with sync_playwright() as pw:
     expect(page.locator('#aiSaveJSON')).to_be_disabled()
     assert not errors and not external,(errors,external)
     print('PASS append source, snapshots, error jump, scoped AI review')
+    # An overloaded member must not select a signature by name alone.
+    page.evaluate('''()=>{
+       const previous=window.aiFixture;
+       window.aiFixture=m=>m.command==='search'?{identity:responses.test.identity,
+           rows:[1,2].map(i=>({owner:'HR_SCHEMA',objectName:'PKG_DEMO',procedureName:'TWO',objectId:123,subprogramId:i,overload:String(i)}))}:previous(m)
+    }''')
+    page.click('#side [data-go=explore]')
+    db.locator('#outline input').fill('TWO')
+    db.get_by_text('送至批次處理',exact=True).click()
+    expect(page.locator('#routineMember')).to_have_value('TWO')
+    expect(page.locator('#dbRoutines button:visible')).to_have_count(2)
+    expect(page.locator('#dbApply')).to_be_disabled()
+    page.click('#dbClose')
+    print('PASS RC15 filtered outline transfer and ambiguous signature selection')
     # RC11: seven v5 walkthroughs using only synthetic table shapes and local events.
     before=page.evaluate('requests.length')
     def open_table(n):
@@ -740,4 +762,66 @@ with sync_playwright() as pw:
     assert not page.input_value('#sql')
     expect(page.locator('#selCount')).to_have_text('3')
     print('PASS RC13 invalid date, inline correction and mandatory review before output')
+    page.click('#side [data-go=batch]')
+    page.evaluate("""()=>{setDataset([['SRC'],...Array.from({length:53},(_,i)=>['DEMO'+i])],'synthetic'); $('proc').value='DEMO.PKG.F_TEST'; S.params=[{...blankParam(),name:RETURN_NAME,returnValue:true,mode:'OUT',type:'NUMBER'},{...blankParam(),name:'P_PERSON_ID'}];renderMap();invalidate()}""")
+    page.click('#stage [data-go=s1]')
+    page.click('#batchNext')
+    expect(page.locator('#issues')).to_contain_text('尚未映射')
+    page.locator('#issues button').first.click()
+    page.click('#bsSuggest')
+    page.click('#batchNext')
+    expect(page.locator('#issues')).to_contain_text('確認建議映射')
+    page.check('#mappingChecked')
+    expect(page.locator('#batchSummary')).to_contain_text('DEMO0')
+    page.click('#batchNext')
+    page.select_option('#targetEnv','DEV')
+    page.select_option('#batchOutput','select')
+    page.check('#noRuleAck')
+    assert page.evaluate('validate().errorCount')>0
+    page.check('#bsSafe')
+    def reviewed_sql():
+        page.click('#genBtn')
+        page.check('#reviewMapping')
+        page.check('#reviewTransaction')
+        page.click('#approveGenerate')
+        return page.input_value('#sql')
+    sql=reviewed_sql()
+    assert 'WITH input_data' in sql and sql.count('FROM dual')==53 and 'COMMIT' not in sql
+    page.click('#stage [data-go=s2]')
+    page.select_option('#batchOutput','batch')
+    page.get_by_text('指定成功碼',exact=True).click()
+    page.fill('#ruleValue','0')
+    sql=reviewed_sql()
+    assert 'v_1 <> 0' in sql and '-- COMMIT;' not in sql and 'DEMO52' in sql
+    assert page.evaluate("$('aboutDialog').dataset.version") in sql and 'Build ' in sql
+    for style in ('Compact','Expanded'):
+        page.select_option('#batchFormat',style)
+        assert not page.input_value('#sql')
+        sql=reviewed_sql()
+        assert ('run_one(2, NULL,' in sql)==(style=='Compact')
+    page.click('#batchResults')
+    batch=page.evaluate('S.lastRun.id')
+    evidence=f'ODMS|{batch}|BEGIN\nROW=2 ODMS_FUNCTION_RETURN=1\nODMS|{batch}|ROW|2|FAILED\nROW=2 FAILED: ORA-20001: Unexpected business result: ODMS_FUNCTION_RETURN\nODMS|{batch}|END|FAILED_ROLLED_BACK'
+    page.fill('.bsDialog textarea',evidence)
+    page.click('#bsAnalyze')
+    expect(page.locator('.bsScroll tbody tr').first).to_contain_text('業務失敗')
+    page.fill('.bsDialog textarea',evidence.replace(batch,'0'*32))
+    page.click('#bsAnalyze')
+    expect(page.locator('.bsScroll tbody tr')).to_have_count(0)
+    page.click('#bsDemo')
+    page.select_option('#bsStatus','例外')
+    assert page.locator('.bsScroll tbody tr').count()==5
+    with page.expect_download():
+        page.click('#bsExport')
+    page.select_option('#demoRule','1')
+    page.select_option('#demoFailure','stop')
+    page.select_option('#bsStatus','未處理')
+    assert page.locator('.bsScroll tbody tr').count()==52
+    page.fill('.bsDialog textarea','ROW_NO,ARG_1,RESULT\n2,DEMO0,1\n3,DEMO1,NULL')
+    page.select_option('#bsStatus','全部')
+    page.click('#bsAnalyze')
+    assert page.locator('.bsScroll tbody tr').count()==2
+    page.keyboard.press('Escape')
+    assert not errors and not external,(errors,external)
+    print('PASS RC15 batch mapping, SELECT, PL/SQL, result filters and CSV')
     b.close()

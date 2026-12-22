@@ -422,20 +422,50 @@ function source(t,rows,page,body,tools){
     body.before(find);page.append(code);body.append(outline);
     const selection=()=>window.getSelection()?.toString().trim()||needle.value.trim();
     find.append(button('到定義',()=>locate(t.owner,selection().split('.').at(-1))),button('找引用',()=>references(selection())));
-    outline.append(el('b','已載入大綱'));
+    const entries=[];
     for(const [n,text] of rows){
-        const m=/^\s*(?:PROCEDURE|FUNCTION|PACKAGE(?: BODY)?)\s+([\w$#".]+)/i.exec(text);
-        if(m){
-            outline.append(button(n+'  '+m[1],()=>focusLine(n)));
-            if(/^\s*(PROCEDURE|FUNCTION)\s/i.test(text))outline.append(button('＋ AI 片段',()=>{
-                const start=rows.findIndex(r=>r[0]===n);
-                const next=rows.slice(start+1).find(r=>/^\s*(PROCEDURE|FUNCTION)\s/i.test(r[1]));
-                const end=next?Number(next[0])-1:Number(rows.at(-1)[0]);
+        const m=/^\s*(?:CREATE\s+(?:OR\s+REPLACE\s+)?)?(PROCEDURE|FUNCTION|PACKAGE(?: BODY)?)\s+([\w$#".]+)/i.exec(text);
+        if(m)entries.push({n,name:m[2],kind:m[1].toUpperCase()})
+    }
+    outline.hidden=!entries.length;
+    if(entries.length){
+        const grip=el('div'),q=el('input'),filter=el('select'),list=el('div'),bar=el('div');
+        grip.id='outlineGrip';grip.tabIndex=0;grip.title='拖曳或按方向鍵調整大綱闊度';
+        grip.setAttribute('role','separator');grip.setAttribute('aria-label','調整程序大綱');outline.before(grip);
+        const size=w=>{
+            w=Math.round(Math.min(460,Math.max(240,w||310)));
+            outline.style.width=w+'px';
+            try{localStorage.setItem('odms.outline.width',String(w))}catch{}
+        };
+        try{size(Number(localStorage.getItem('odms.outline.width')))}catch{size(310)}
+        grip.onpointerdown=e=>{grip.setPointerCapture(e.pointerId);grip.onpointermove=x=>size(body.getBoundingClientRect().right-x.clientX)};
+        grip.onlostpointercapture=()=>grip.onpointermove=null;
+        grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();size(outline.offsetWidth+(e.key==='ArrowLeft'?12:-12))}};
+        q.placeholder='搜尋程序名稱';q.type='search';q.setAttribute('aria-label',q.placeholder);
+        for(const v of ['全部類型','Function','Procedure'])filter.add(new Option(v));
+        filter.setAttribute('aria-label','大綱類型');bar.className='outlineActions';
+        outline.append(el('b','程序大綱 · 已載入'),q,filter,list,bar);
+        let selected=entries.find(x=>!x.kind.startsWith('PACKAGE'))||entries[0];
+        function renderOutline(){
+            const shown=entries.filter(x=>x.name.toUpperCase().includes(q.value.trim().toUpperCase())&&(!filter.selectedIndex||x.kind===filter.value.toUpperCase()));
+            if(!shown.includes(selected))selected=shown[0];
+            list.replaceChildren();bar.replaceChildren();
+            if(!selected){list.textContent='沒有符合的程序';return}
+            for(const x of shown){
+                const b=button('',()=>{selected=x;focusLine(x.n);renderOutline();list.children[shown.indexOf(x)].focus({preventScroll:true})});
+                b.title=x.name;b.className='symbol'+(selected===x?' on':'');
+                b.append(el('strong',x.kind.startsWith('PACKAGE')?'PKG':x.kind[0]),el('span',x.name),el('small',String(x.n)));list.append(b)
+            }
+            const {n,name,kind}=selected;
+            if(kind.startsWith('PACKAGE'))return;
+            const lookup=batch=>{exit();ctx.routine(t.owner,t.name,name.split('.').at(-1),batch)};
+            bar.append(button('查看參數',()=>lookup(false)),button('送至批次處理',()=>lookup(true)),button('＋ AI 片段',()=>{
+                const end=Number(entries[entries.indexOf(selected)+1]?.n||Number(rows.at(-1)[0])+1)-1;
                 if(confirm('只選取已載入第 '+n+'–'+end+' 行。依大綱分段，可能不完整，請審閱。'))ai(t,{start:Number(n),end})
             }))
         }
+        q.oninput=filter.onchange=renderOutline;renderOutline()
     }
-    outline.hidden=outline.children.length===1;
     tools.append(button('折行',()=>{t.wrap=!t.wrap;code.classList.toggle('wrap',t.wrap)}),
         button('複製本頁',async()=>{
             try{await navigator.clipboard.writeText(rows.map(r=>(r[1]||'').replace(/[\r\n]+$/,'')).join('\n'));if($('shell'))note('已複製本頁')}

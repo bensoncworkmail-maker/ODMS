@@ -8,6 +8,7 @@
     const valid=/^[a-f0-9]{12}$/.test(revision);
     const id=valid ? revision : '無法取得';
     const build=ODMS_EDITION==='offline' ? '內容 ID '+id : 'Build '+id;
+    dialog.dataset.sqlBuild=build;
     document.querySelectorAll('[data-build]').forEach(node=>node.textContent=build);
     const mode=ODMS_EDITION==='offline'?'離線 · 不連線資料庫':'唯讀 / Offline';
     const mismatch=hostVersion!==version;

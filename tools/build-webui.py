@@ -40,6 +40,7 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
         text=text.replace('</body>',(ui/'database-explorer.html').read_text(encoding='utf-8')+'</body>')
         scripts.append(('clipboard.js',(ui/'modules/clipboard.js').read_text(encoding='utf-8')))
         scripts.append(('development.js',(ui/'modules/development.js').read_text(encoding='utf-8')))
+        scripts.append(('batch-studio.js',(ui/'modules/batch-studio.js').read_text(encoding='utf-8')))
         scripts.append(('navigation.js',(ui/'modules/navigation.js').read_text(encoding='utf-8')))
         text=text.replace('<header>',(ui/'navigation.html').read_text(encoding='utf-8')+'<header>',1)
         target=output.parent;write(target/'edition.js',code);write(target/'styles.css',css+'\n'+(ui/'styles/desktop.css').read_text(encoding='utf-8')+'\n'+(ui/'styles/navigation.css').read_text(encoding='utf-8'))

@@ -482,3 +482,27 @@ body.work main{padding-bottom:105px}
 .pasteChoice p{line-height:1.7}
 .pasteChoice .actions{justify-content:flex-end}
 .pasteChoice::backdrop{background:#152e4266}
+/* Batch Studio · v7 */
+.bsRow,.bsModes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;margin:9px 0}
+.bsRow>.spacer{flex:1}.bsRow select,.bsRow input:not([type=checkbox]){width:auto;max-width:100%;min-width:0}
+.bsRow .bsName,.bsSide .bsName{overflow-wrap:anywhere;font:600 14px/1.6 Consolas,monospace}
+.bsBadge{display:inline-block;background:#e0f5ef;color:#08685c;border-radius:6px;padding:4px 9px;font-weight:650;font-size:12px}
+.bsModes button{flex:1 1 125px;text-align:left;padding:12px;white-space:normal}
+.bsModes button[aria-pressed=true],#dbRoutines button.picked{color:#08695e;background:#e4f6f1;border-color:#7dc6bb}
+.bsModes small{display:block;margin-top:4px;color:#526879;font-weight:400}
+.bsMap{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:12px}
+.bsMap>.check,.bsDetails,.bsMap>strong{padding:12px 0 6px;border-top:1px solid #dde7ed;margin-top:6px}
+.bsDetails summary{font-weight:600;color:#235969;margin-bottom:9px;cursor:pointer}
+.bsValue{white-space:pre-wrap;overflow-wrap:anywhere;max-height:108px;overflow:auto;padding:6px 10px;background:#f5f8fb;color:#466173;border-radius:6px}
+.bsSide{margin-bottom:10px}.bsCode{background:#132f42;color:#e0f1f6;border-radius:10px;padding:16px;overflow:auto;max-height:30vh;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
+.bsSide .bsValue{margin-top:5px}
+#issues .err button,.bsDialog li button{color:#a22e26;white-space:normal;text-align:left;border:0;background:transparent;text-decoration:underline}
+.bsDialog{width:min(900px,94vw);max-height:90dvh;padding:20px;overflow:auto}
+.bsDialog textarea{width:100%}.bsScroll{max-height:43vh;overflow:auto}
+.bsDialog .bsScroll td{overflow-wrap:anywhere;white-space:pre-wrap}
+#dbArguments:not(.expandedMeta) :is(td,th):nth-child(n+4){display:none}
+#dbArguments:not(.expandedMeta) table{min-width:0;width:100%}
+#dbArguments:not(.expandedMeta) td{white-space:normal;overflow-wrap:anywhere}
+#routinePackages,#routineMember{margin:4px 0}
+.desktop #dbDialog.routineMode .dbgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:850px){.desktop #dbDialog.routineMode .dbgrid{grid-template-columns:minmax(0,1fr)}}

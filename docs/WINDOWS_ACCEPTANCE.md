@@ -84,3 +84,7 @@ Run the [ten RC13 acceptance cases](RELEASE_GATE_v3.1.0-rc.13.md) in addition to
 ## RC14 · Explorer and clipboard
 
 Run the [RC14 checks](RELEASE_GATE_v3.1.0-rc.14.md) alongside previous gates. Include permitted and denied clipboard read paths using synthetic data and record the build revision.
+
+## RC15 · Batch Studio v7
+
+Complete [all 15 scenarios](RELEASE_GATE_v3.1.0-rc.15.md) on the exact PR Build. Record native visual checks separately from Chromium mock runs.

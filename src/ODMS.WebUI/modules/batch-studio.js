@@ -1,0 +1,328 @@
+'use strict';
+// Presentation state is session-only. No bridge commands or execution capability.
+window.batchStudio=(()=>{
+ const btn=(text,fn,id='')=>{const b=el('button',text,'small');b.type='button';b.onclick=fn;if(id)b.id=id;return b};
+ const group=(cls,...nodes)=>{const d=el('div',undefined,cls);d.append(...nodes);return d};
+ const row=(...nodes)=>group('bsRow',...nodes);
+ const badge=t=>el('span',t,'bsBadge'),gap=()=>el('span',undefined,'spacer');
+ const field=(text,node)=>{const label=el('label',text);label.append(node);return label};
+ const input=(id,placeholder)=>{const e=el('input');e.id=id;e.placeholder=placeholder;e.setAttribute('aria-label',placeholder);return e};
+ const pick=(id,label,items)=>{const s=el('select');s.id=id;s.setAttribute('aria-label',label);for(const [v,t] of items)s.add(new Option(t,v));return s};
+ const ack=(id,text)=>{const i=input(id,text);i.type='checkbox';const l=el('label',undefined,'check');l.append(i,text);return l};
+ const details=(title,...nodes)=>{const d=el('details',undefined,'bsDetails');d.append(el('summary',title),...nodes);return d};
+ const route=n=>document.dispatchEvent(new CustomEvent('odms-route',{detail:'s'+n}));
+ const args=()=>S.params.filter(p=>p.mode!=='OUT'),outputs=()=>S.params.filter(p=>p.mode!=='IN');
+ const ret=()=>S.params.find(isRet),name=p=>isRet(p)?'RETURN VALUE':p.name;
+ const rows=()=>[...S.selected].sort((a,b)=>a-b).map(i=>S.rows[i]).filter(Boolean);
+ const format=pick('batchFormat','SQL 格式',[['Standard','Standard'],['Compact','Compact'],['Expanded','Expanded']]);
+ const output=pick('batchOutput','輸出方式',[['batch','PL/SQL · 逐列紀錄'],['select','SELECT · 查詢結果']]);
+ const source=el('span',undefined,'hint'),map=el('div',undefined,'bsMap'),panel=el('section',undefined,'panel bsSide');
+ panel.id='batchSummary';$('desktopDockContent').before(panel);
+ const procedure=$('procedure'),policy=$('policy'),advanced=details('進階參數設定 · 型別、固定值、預設值及移除');
+ const editor=procedure.querySelector('.mappingwrap');
+ const editTools=$('addParam').closest('.between');
+ advanced.append(editTools,editor,editor.nextElementSibling||el('span'));
+ procedure.append(map,advanced);
+ const formatRow=row(el('strong','SQL 格式'),format,gap(),btn('結果分析',results,'batchResults'));
+ $('output').querySelector('.panel-head').after(formatRow);
+ const safe=ack('bsSafe','已確認此 Function 可在 SQL 呼叫、無副作用，且已核對實際簽名');
+ const modeRow=row(el('strong','輸出方式'),output);
+ const advancedPolicy=details('進階選項 · 日誌與重複輸入', $('keyCol').closest('.field'),$('allowDup').parentElement);
+ const same=btn('使用相同環境',()=>{
+    if(!origin)return;
+    $('targetEnv').value=origin;$('targetEnv').dispatchEvent(new Event('change',{bubbles:true}))
+ },'sameEnv');
+ const originRow=row(source,same);
+ policy.querySelector('.panel-head').after(originRow,modeRow,safe);
+ policy.append(advancedPolicy);
+ const keep=btn('保留全部回傳值',()=>{
+    ret().log=true;renderMap();
+    $('ruleParam').value='';$('ruleParam').onchange();$('noRuleAck').checked=false;
+    $('failMode').value='collect';invalidate();$('noRuleAck').focus()
+ },'keepValues');
+ const compare=btn('指定成功碼',()=>{
+    if($('ruleParam').options.length===2){$('ruleParam').selectedIndex=1;$('ruleParam').onchange()}
+    $('noRuleAck').checked=false;invalidate();($('ruleParam').value?$('ruleValue'):$('ruleParam')).focus()
+ });
+ $('ruleParam').closest('.field').before(row(keep,compare));
+ let stepNo=-1,cursor=0,advancedMode=false,previous=null,origin='',overload='',context=null;
+ const checked=ack('mappingChecked','已核對來源及參數順序');
+ let suggested=null;
+ const single=()=>args().length===1&&S.headers.length===1&&args()[0].source==='column';
+ function suggest(){
+    const p=args()[0];
+    suggested=p;p.column='0';p.columnName=S.headers[0];checked.firstChild.checked=false;
+    renderMap();invalidate()
+ }
+ function renderInputs(){
+    const f=!!ret(),complex=S.params.some(p=>p.mode==='IN OUT'||p.type==='SYS_REFCURSOR');
+    const modes=group('bsModes');
+    ['Function 查詢','Procedure 處理','進階批次'].forEach((t,i)=>{
+        const b=btn(t,()=>{advancedMode=i===2;advanced.open=advancedMode;if(advancedMode)output.value='batch';invalidate()});
+        b.disabled=i===0&&!f||i===1&&f;
+        b.setAttribute('aria-pressed',String((advancedMode?2:f?0:1)===i));
+        b.append(el('small',['取得各列結果','核對 OUT 參數','型別與交易設定'][i]));modes.append(b)
+    });
+    const title=row(badge(f?'FUNCTION':'PROCEDURE'),el('strong',$('proc').value||'請選擇程序','bsName'));
+    if(overload)title.append(badge('Overload '+overload));
+    map.replaceChildren(title,modes);
+    if(!S.params.length){map.append(el('p','搜尋 DB 程序、貼上定義或在下方新增參數。','hint'));return}
+    const ins=args(),chosen=rows()[cursor];
+    const mapped=ins.filter(p=>p.source!=='column'||p.column!=='').length;
+    map.append(row(el('strong','輸入參數'),gap(),badge(mapped+' / '+ins.length+' 已配對'),btn('自動映射',()=>$('autoMap').click(),'bsAuto')));
+    if(single()&&ins[0].column==='')map.append(btn('建議配對 '+S.headers[0]+' → '+ins[0].name+' · 請核對含義',suggest,'bsSuggest'));
+    for(const p of ins){
+        const line=row(el('b',p.name||'未命名','bsName'),badge(p.mode+' · '+p.type),gap());
+        if(p.source==='column'){
+            const s=pick('bsCol'+S.params.indexOf(p),p.name+' 來源',columnChoices());s.value=p.column;
+            s.onchange=()=>{p.column=s.value;p.columnName=s.value===''?'':S.headers[+s.value];renderMap();invalidate()};
+            line.append(s)
+        }else line.append(btn(({constant:'固定值',default:'DEFAULT',null:'NULL'})[p.source]||'進階設定',()=>{advanced.open=true;advanced.scrollIntoView({block:'nearest'})}));
+        map.append(line,el('small','來源預覽　'+(raw(p,chosen)??'—'),'bsValue'))
+    }
+    if(ins.length)map.append(checked);
+    if(!ins.includes(suggested))suggested=null;
+    if(outputs().length)map.append(el('strong','輸出結果'));
+    for(const p of outputs()){
+        const log=ack('bsLog'+S.params.indexOf(p),p.type==='SYS_REFCURSOR'?'游標預覽':'日誌');
+        log.firstChild.checked=!!p.log;log.firstChild.onchange=()=>{p.log=log.firstChild.checked;renderMap();invalidate()};
+        map.append(row(el('b',name(p),'bsName'),badge(isRet(p)?'RETURN':p.mode),p.type,gap(),log))
+    }
+    if(complex)map.append(el('small','請核對 IN OUT 初始值及游標預覽限制。'))
+ }
+ function raw(p,r){
+    if(p.source==='column')return p.column===''?null:r?.values[+p.column];
+    return p.source==='constant'?p.constant:p.source.toUpperCase()
+ }
+ function policyView(){
+    const query=output.value==='select';
+    source.textContent=origin?'Metadata 來源 · '+origin+'（執行環境仍未驗證）':'預定環境需手動確認';
+    same.hidden=!origin;modeRow.hidden=!ret()||advancedMode;safe.hidden=!query;
+    for(const id of ['tx','failMode'])$(id).closest('.field').hidden=query;
+    keep.hidden=!ret()||query;compare.hidden=query;
+    $('noRuleAck').parentElement.lastChild.textContent=ret()?' 已確認只收集回傳值，僅以 Oracle 例外判斷呼叫失敗':' 已確認沒有業務回傳碼，或只依 Oracle 例外判定成功';
+    $('ruleParam').closest('.field').hidden=query;
+    $('noRuleAck').parentElement.hidden=!!$('ruleParam').value;
+    $('ruleWrap').hidden=query||!$('ruleParam').value;
+    if($('allowDup').checked)advancedPolicy.open=true
+ }
+ function validatePolicy(v,err,warn){
+    if(output.value!=='select'){
+        if(ret()&&!v.rule&&!ret().log)warn('未勾選 RETURN 日誌，無法從輸出分析回傳值。');
+        return
+    }
+    v.query=true;
+    if(!ret()||advancedMode||S.params.some(p=>!isRet(p)&&(p.mode!=='IN'||p.source==='default')||!['VARCHAR2','CHAR','NUMBER','DATE','TIMESTAMP'].includes(p.type)))err('SELECT 僅支援 SQL 純量 IN 參數與單一 RETURN，請改用 PL/SQL');
+    if(!$('bsSafe').checked)err('SELECT 需要確認實際簽名及無副作用');
+    if($('tx').value!=='rollback'||$('targetEnv').value==='PROD'||v.rule)err('SELECT 請使用 DEV / UAT、測試預設及保留全部回傳值');
+    warn('SELECT 遇到例外可能整體失敗，不會建立交易或批次日誌。請先核實 Function 無副作用。')
+ }
+ function querySQL(v,header){
+    const inputs=args(),cols=inputs.map((p,i)=>'arg_'+(i+1));
+    const style=format.value,indent=style==='Expanded'?',\n       ':', ';
+    const body=v.records.map(r=>{
+        const vals=r.values.map(x=>'CAST('+x.literal+' AS '+({CHAR:'VARCHAR2(4000)',VARCHAR2:'VARCHAR2(4000)',TIMESTAMP:'TIMESTAMP(9)'}[x.p.type]||x.p.type)+')');
+        return '  SELECT '+[r.row,...vals].join(indent)+' FROM dual'
+    }).join(style==='Compact'?' UNION ALL\n':'\n  UNION ALL\n');
+    const params=inputs.map((p,i)=>p.name.trim().toUpperCase()+' => '+cols[i]);
+    const sql=[header,'-- SELECT | '+v.records.length+' rows | '+$('targetEnv').value+' (NOT verified) | '+v.batchId,
+        '-- Verify identity, overload and side effects. A single exception may abort the query.',
+        'SET DEFINE OFF','SET SQLBLANKLINES ON','WITH input_data ('+['row_no',...cols].join(', ')+') AS (',body,')',
+        'SELECT '+['row_no',...cols,v.proc+'('+params.join(indent)+') AS result'].join(indent),
+        'FROM input_data ORDER BY row_no;','SET DEFINE ON',''].join('\n');
+    if(sql.split('\n').some(line=>bytesLen(line)>2000))throw Error('SELECT 單行過長，請使用 Expanded 或縮小輸入');
+    if(bytesLen(sql)>LIMIT.sql)throw Error('SQL 超過 12 MB，請縮小批次');
+    return sql
+ }
+ function summary(){
+    const records=rows();cursor=Math.max(0,Math.min(cursor,records.length-1));
+    const current=records[cursor],caption=['資料摘要','映射預覽','策略摘要','審閱摘要'][stepNo];
+    panel.replaceChildren(row(el('h2',caption),gap(),badge(S.selected.size+' / '+S.rows.length+' 筆')));
+    if(stepNo===0){
+        panel.append(el('p',S.headers.length+' 欄 · '+(S.source||'請匯入資料'),'hint'));
+        if(current)panel.append(el('div',S.headers.slice(0,5).map((h,i)=>h+'　'+current.values[i]).join('\n'),'bsValue'))
+    }else if(stepNo===1){
+        const back=btn('←',()=>{cursor--;refresh()}),next=btn('→',()=>{cursor++;refresh()});
+        back.disabled=cursor===0;next.disabled=cursor+1>=records.length;
+        panel.append(row('第 '+(current?cursor+1:0)+' / '+records.length+' 筆',gap(),back,next));
+        const parts=args().filter(p=>p.source!=='default').map(p=>{
+            let value='？';
+            try{if(p.source==='null')value='NULL';else if(raw(p,current)!=null)value=convert(raw(p,current),p).literal}catch{value='〈請檢查資料〉'}
+            return '  '+p.name+' => '+value
+        });
+        panel.append(el('pre',($('proc').value||'尚未選擇程序')+'(\n'+parts.join(',\n')+'\n)','bsCode'),el('small','輸入配對示意 · 不執行 SQL'));
+        for(const r of records.slice(cursor,cursor+4))panel.append(el('div','列 '+r.line+'　'+args().map(p=>raw(p,r)??'—').join(' · '),'bsValue'))
+    }else{
+        panel.append(el('strong',$('proc').value,'bsName'),el('p',[$('targetEnv').value||'環境待確認',output.value==='select'?'SELECT':$('tx').selectedOptions[0]?.textContent,$('ruleParam').value?'成功碼 '+$('ruleValue').value:$('noRuleAck').checked?'保留回傳值':'判定待確認'].join(' · ')));
+        if(stepNo===3)panel.append(btn('結果分析',results))
+    }
+ }
+ function refresh(){
+    if(previous!==S.params){
+        previous=S.params;checked.firstChild.checked=false;cursor=0;advancedMode=S.params.some(p=>p.mode==='IN OUT'||p.type==='SYS_REFCURSOR');
+        output.value='batch';$('bsSafe').checked=false;advanced.open=advancedMode;
+        if(context!==previous){origin=overload=''}
+    }
+    if(!ret()||$('targetEnv').value==='PROD')output.value='batch';
+    if($('ruleParam').value)$('noRuleAck').checked=false;
+    if(stepNo===1)renderInputs();policyView();if(stepNo>=0)summary()
+ }
+ function step(n){
+    stepNo=n;cursor=0;refresh();
+    if(n<3)$('dockTab-output').click();
+    if(n===3)advancedPolicy.open=true
+    $('dockTab-output').textContent=['資料摘要','映射預覽','策略摘要','SQL 預覽'][n]
+ }
+ function issue(text){
+    const li=el('li',undefined,'err'),match=/^列 (\d+)/.exec(text);
+    const jump=()=>{
+        if(match){
+            const index=S.rows.findIndex(r=>r.line===+match[1]);
+            if(index>=0){
+                route(0);$('onlySelected').checked=false;S.page=Math.floor(index/25);renderData();
+                const p=S.params.find(p=>text.includes('· '+p.name+':'));
+                const tr=$('preview').querySelectorAll('tbody tr')[index%25];
+                const cell=tr?.cells[p?.column!==''&&p?.column!=null?+p.column+2:2];
+                cell?.focus();cell?.scrollIntoView({block:'center'});return
+            }
+        }
+        const p=S.params.find(x=>x.name&&text.includes(x.name));
+        let id=/請核對並確認/.test(text)?'mappingChecked':/成功回傳值/.test(text)?'ruleValue':/成功碼|業務/.test(text)?'ruleParam':/環境/.test(text)?'targetEnv':/Case/.test(text)?'caseId':/SELECT/.test(text)?'batchOutput':/COMMIT/.test(text)?'commitAck':/選取|匯入|批次最多/.test(text)?'drop':'proc';
+        route(id==='drop'?0:['proc','mappingChecked'].includes(id)?1:2);
+        const target=p&&id==='proc'?$('bsCol'+S.params.indexOf(p))||$('proc'):$(id);
+        target.scrollIntoView({block:'center'});target.focus()
+    };
+    li.append(btn(text,jump));return li
+ }
+ function check(n){
+    const v=validate(n);
+    if(v.errorCount){$('dockTab-validation').click();if(!$('validation').offsetWidth)showErrors(v.errors);return false}
+    if(n<2)msg('本步檢查通過 · '+(n?'下一步請設定環境與回傳規則':'下一步請確認參數映射'),'ok');
+    return true
+ }
+ const dialog=el('dialog',undefined,'bsDialog');document.body.append(dialog);
+ const dismiss=()=>{dialog.close();dialog.replaceChildren()};
+ function showErrors(errors){
+    dialog.replaceChildren(row(el('h2','本步檢查'),gap(),btn('關閉',dismiss)));
+    for(const t of errors){const entry=issue(t);entry.firstChild.addEventListener('click',dismiss,true);dialog.append(entry)}
+    dialog.showModal()
+ }
+
+ function results(){
+    const rawText=el('textarea'),view=el('div'),notice=el('div'),search=input('bsSearch','搜尋結果'),status=pick('bsStatus','結果篩選',['全部','正常','符合','NULL','業務失敗','例外','未處理'].map(t=>[t,t]));
+    const demoRule=pick('demoRule','範例成功碼',[['','保留全部回傳值'],['0','成功碼 0'],['1','成功碼 1']]);
+    demoRule.value=$('ruleParam').value&&['0','1'].includes($('ruleValue').value)?$('ruleValue').value:'';
+    const demoFailure=pick('demoFailure','範例錯誤處理',[['collect','逐列收集'],['stop','遇錯即停']]);
+    const labels=['0','1','NULL'].map(s=>input('bsLabel'+s,s+' 的說明'));
+    const cols=['來源列','輸入識別','結果','狀態','說明'];
+    let records=[],example=false;
+    rawText.placeholder='貼上目前批次的完整 DBMS_OUTPUT，或含 ROW_NO、RESULT 標題的 SELECT 結果（TSV / CSV）';
+    rawText.rows=4;rawText.setAttribute('aria-label','結果文字');
+    const filtered=()=>records.filter(a=>(status.value==='全部'||status.value===a[3])&&a.join(' ').toLowerCase().includes(search.value.toLowerCase())).map(a=>{
+        const label=labels[['0','1','NULL'].indexOf(a[2])]?.value;
+        return [...a,label||'']
+    });
+    const render=()=>{
+        view.replaceChildren();const visible=filtered();
+        view.append(el('p',(example?'合成範例 · ':'手動匯入 · ')+visible.length+' / '+records.length+' 筆 · 僅供分析，不能證明已提交','hint'));
+        const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+        for(const c of cols)head.append(el('th',c));
+        for(const rec of visible){
+            const tr=body.insertRow();for(const v of rec)tr.insertCell().textContent=v;
+            tr.className=rec[3]==='例外'||rec[3]==='業務失敗'?'err':'';
+            const details=el('details');details.append(el('summary',String(rec[0])),el('small','來源識別 '+rec[1]+' · '+rec[3]));tr.cells[0].replaceChildren(details)
+        }
+        view.append(group('tablewrap bsScroll',table))
+    };
+    function analyze(){
+        records=[];example=false;notice.replaceChildren();
+        try{
+            const text=rawText.value;
+            if(text.length>5*1024*1024||!text.trim())throw Error('請貼上不超過 5 MB 的結果');
+            if(/^\s*ODMS\|/m.test(text)){
+                const parsed=parseEvidence(text,S.lastRun);
+                if(!parsed.valid)throw Error('批次識別、列或交易標記不完整，請至核對與日誌檢查');
+                const values=new Map(),business=new Set(),keys=new Map();
+                for(const line of text.split(/\r?\n/)){
+                    const verdict=/^ROW=(\d+)(?: KEY=(.*?))? (?:CALL_OK|FAILED: (.*))$/.exec(line);
+                    if(verdict){
+                        if(verdict[2])keys.set(+verdict[1],verdict[2]);
+                        if(verdict[3]?.startsWith('ORA-20001: Unexpected business result: '))business.add(+verdict[1])
+                    }
+                    const match=/^ROW=(\d+) ODMS_FUNCTION_RETURN=(.*)$/.exec(line);
+                    if(match)values.set(+match[1],match[2]==='<NULL>'?'NULL':match[2])
+                }
+                records=S.lastRun.rows.map(n=>{
+                    const state=parsed.seen.get(n),v=values.get(n);
+                    return [n,keys.get(n)||'—',v??'—',!state?'未處理':state==='FAILED'?(business.has(n)?'業務失敗':'例外'):v==='NULL'?'NULL':'正常']
+                });
+                notice.textContent=parsed.end+' · 日誌值可能截斷，分類僅依日誌文字推測，請核對原始輸出。'
+            }else{
+                const matrix=clipboardMatrix(text,'auto'),headers=matrix.shift().map(x=>x.trim().toUpperCase());
+                const line=headers.indexOf('ROW_NO'),result=headers.indexOf('RESULT'),id=headers.indexOf('ARG_1');
+                if(line<0||result<0||!matrix.length||matrix.length>LIMIT.batch)throw Error('需有 ROW_NO、RESULT 欄位，最多 1,000 筆');
+                const seen=new Set();
+                records=matrix.map(a=>{
+                    if(a.length!==headers.length)throw Error('結果欄數與標題不符');
+                    const n=Number(a[line]);if(!Number.isSafeInteger(n)||n<1||seen.has(n))throw Error('來源列須為唯一正整數');seen.add(n);
+                    const v=a[result];return [n,a[id]??'—',v||'NULL',!v||v==='NULL'?'NULL':'正常']
+                });notice.textContent='外部表格，未核實來源。空白及 NULL 作空值顯示。'
+            }
+        }catch(e){records=[];notice.textContent=e.message}
+        render()
+    }
+    const exportRows=csv=>{
+        const a=filtered();if(!a.length||!confirm('確認已審閱 '+a.length+' 筆，且有權輸出識別及回傳值？'))return;
+        const text=[cols,...a].map(r=>r.map(x=>{
+            let v=String(x).replace(/[\x00-\x1f]/g,' ');if(/^\s*[=+@-]/.test(v))v="'"+v;
+            return csv?'"'+v.replaceAll('"','""')+'"':v
+        }).join(csv?',':'\t')).join('\r\n');
+        if(csv)downloadText(example?'ODMS-demo.csv':'ODMS-results.csv','\ufeff'+text,'text/csv');else copyText(text)
+    };
+    const demo=()=>{
+        example=true;
+        let stopped=false;
+        records=Array.from({length:53},(_,i)=>{
+            const value=stopped||i%11===5?'—':i%8===3?'NULL':String(i%2);
+            const state=stopped?'未處理':value==='—'?'例外':demoRule.value?(demoRule.value===value?'符合':'業務失敗'):value==='NULL'?'NULL':'正常';
+            if(demoFailure.value==='stop'&&['例外','業務失敗'].includes(state))stopped=true;
+            return [i+2,'DEMO'+String(i+1).padStart(4,'0'),value,state]
+        });
+        notice.textContent='合成示例 · 未呼叫任何 Function，範例策略不會改動批次。';render()
+    };
+    demoRule.onchange=demoFailure.onchange=()=>{if(example)demo()};
+    for(const x of [search,status,...labels])x.oninput=render;
+    rawText.oninput=()=>{records=[];example=false;notice.replaceChildren();render()};
+    dialog.replaceChildren(row(el('h2','結果分析'),gap(),btn('關閉',dismiss)),rawText,
+        row(btn('分析結果',analyze,'bsAnalyze'),gap(),btn('複製表格',()=>exportRows(false)),btn('匯出 CSV',()=>exportRows(true),'bsExport')),
+        row(btn('載入 53 筆模擬結果',demo,'bsDemo'),demoRule,demoFailure),
+        details('自訂回傳值說明',row(...labels)),row(search,status),notice,view);
+    dialog.showModal()
+ }
+ dialog.onclose=()=>dialog.replaceChildren();
+ output.onchange=()=>{
+    if(output.value==='select'&&($('tx').value!=='rollback'||$('ruleParam').value)){
+        output.value='batch';alert('請先選擇測試回滾並取消業務成功碼，才能切換 SELECT。');return
+    }
+    $('bsSafe').checked=false;invalidate()
+ };
+ $('bsSafe').onchange=()=>invalidate();
+ format.onchange=()=>{const confirmed=$('bsSafe').checked;invalidate();$('bsSafe').checked=confirmed};
+ $('proc').addEventListener('input',()=>{origin=overload='';output.value='batch';$('bsSafe').checked=false;refresh()});
+ $('targetEnv').addEventListener('change',()=>{$('bsSafe').checked=false;refresh()});
+ let lastRows=S.rows;
+ document.addEventListener('odms-mapping-changed',()=>{
+    if(!document.activeElement?.closest('#policy')&&document.activeElement!==format)$('bsSafe').checked=false;
+    if(document.activeElement?.closest('#procedure,#data')||lastRows!==S.rows)checked.firstChild.checked=false;
+    lastRows=S.rows;
+    refresh()
+ });
+ checked.firstChild.onchange=()=>{if(!checked.firstChild.checked)invalidate();else summary()};
+ function validateMapping(err){
+    if(single()&&args()[0]===suggested&&suggested.column!==''&&!checked.firstChild.checked)err('請核對並確認建議映射')
+ }
+ return {step,issue,check,validateMapping,validatePolicy,querySQL,results,
+    metadata(env,id){origin=env;context=S.params;overload=id||''},
+    clearSession(){origin=overload='';$('bsSafe').checked=false;dismiss();refresh()}
+ }
+})();
