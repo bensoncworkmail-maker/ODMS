@@ -1,5 +1,10 @@
 # Change history
 
+## 3.1.0-rc.16 — Automated Acceptance and Visual Regression (2026-12-22)
+
+- 新增 D01–D200 驗收對照、離線 HTML 報告、原型與實際畫面比較及一鍵驗收。
+- Windows 測試在獨立暫存目錄開啟 WPF 與 WebView2。保留原有使用者設定、唯讀政策及人工發佈限制。
+
 ## 3.1.0-rc.15 — Batch Studio v7 (2026-12-22)
 
 - 程序大綱支援搜尋、類型篩選、闊度記憶及送至批次處理，套用前可核對簽名及 Overload。

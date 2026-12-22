@@ -3,10 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import json, os, re
 root=Path(__file__).resolve().parents[1]/'src/ODMS.WebUI/dist/desktop'
-profile={'id':'DEV_READ','label':'DEV read only','environment':'DEV','owners':['HR_SCHEMA'],'transport':'TCPS','metadataScope':'ExplicitAllowlist','views':[],'bookmarkScope':'A'*64}
-identity={'dbUniqueName':'DEV','container':'PDB','service':'svc','sessionUser':'ODMS_READ','protocol':'tcps','encryption':None,'integrity':None}
-responses={'profiles':[profile],'test':{'identity':identity,'environment':'DEV','mode':'READ_ONLY','owners':['HR_SCHEMA'],'ownersTruncated':False},'catalog':{'identity':identity,'owner':'HR_SCHEMA','offset':0,'rows':[['F_STAFF','TABLE','VALID','123',None,'2026-01-01','2026-01-02']],'hasMore':False,'limitReached':False},'structure':{'identity':identity,'owner':'HR_SCHEMA','item':['F_STAFF','TABLE','VALID','123',None,'2026-01-01','2026-01-02'],'sections':['columns','constraints','indexes','triggers','properties','dependencies','dependents'],'section':'columns','offset':0,'headers':['Column','Type'],'rows':[['STAFF_ID','VARCHAR2']],'hasMore':False,'limitReached':False}}
-mock='''(()=>{const handlers=[];window.requests=[];window.hold=false;window.chrome??={};window.chrome.webview={addEventListener:(n,fn)=>handlers.push(fn),emitVersion:data=>handlers.forEach(fn=>fn({data})),emitExpiry:()=>handlers.forEach(fn=>fn({data:{sessionState:'disconnected'}})),postMessage:m=>{requests.push(m);if(['cancel','disconnect'].includes(m.command)||window.hold)return;if(window.nextError){const error=window.nextError;window.nextError=null;for(const fn of handlers)queueMicrotask(()=>fn({data:{id:m.id,status:429,data:{error}}}));return;}const data=window.aiFixture?window.aiFixture(m):structuredClone(window.responses[m.command]);for(const fn of handlers){fn({data:{id:'wrong-id',status:200,data:[]}});queueMicrotask(()=>fn({data:{id:m.id,status:200,data}}));}}};window.responses=RESPONSES;})();'''.replace('RESPONSES',json.dumps(responses))
+from desktop_fixture import mock, profile, identity, responses
 with sync_playwright() as pw:
     opts={'args':['--no-sandbox']}; chromium=os.environ.get('ODMS_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None)
     if chromium:opts['executable_path']=chromium
@@ -59,6 +56,9 @@ with sync_playwright() as pw:
     page.keyboard.press('Control+Enter')
     result=page.input_value('#devOutput')
     assert "O''Brien" in result and "'000323'" in result and '中文' in result, result
+    assert '{0}' in page.input_value('#devTpl')
+    page.locator('[aria-label="佔位符"]').first.select_option(index=1)
+    assert '{A}' in page.input_value('#devTpl')
     page.locator('[aria-label="佔位符"]').first.select_option(index=2)
     expect(page.locator('#devTpl')).to_have_value(re.compile(r'\{ORGAN_ID\}'))
     dev_click('產生 SQL')
@@ -77,6 +77,10 @@ with sync_playwright() as pw:
         page.select_option('.devDoc [aria-label="SQL 類型"]',label=op)
         dev_click('產生 SQL')
         assert page.input_value('#devOutput').startswith(op)
+    dev_click('格式化')
+    with page.expect_download() as draft:
+        dev_click('下載')
+    assert 'WHERE' in draft.value.path().read_text(encoding='utf-8-sig')
     dev_click('草稿')
     expect(page.locator('#devEditor')).to_have_value(re.compile('WHERE'))
     assert page.evaluate('requests.length')==before
@@ -209,6 +213,24 @@ with sync_playwright() as pw:
     expect(db.get_by_text('加入比較',exact=True)).to_be_visible()
     print('PASS RC14 eleven English detail tabs, Traditional Chinese tooltips and actions')
     expect(db.locator('#page')).to_contain_text('STAFF_ID')
+    assert db.locator('#page td').first.evaluate("x=>getComputedStyle(x).position==='sticky'")
+    assert db.locator('#page th .resize').first.evaluate("x=>getComputedStyle(x).resize==='horizontal'")
+    db.locator('.node').first.click(button='right')
+    db.get_by_text('影響分析',exact=True).click()
+    expect(db.locator('.pop pre')).to_contain_text('STAFF_ID')
+    with page.expect_download() as impact:
+        db.get_by_text('匯出報告',exact=True).click()
+    assert 'F_STAFF' in impact.value.path().read_text(encoding='utf-8-sig')
+    db.locator('.pop button').first.click()
+    db.locator('.node').first.click(button='right')
+    db.get_by_text('依賴樹',exact=True).click()
+    expect(db.locator('.pop .branches')).to_contain_text('STAFF_ID')
+    db.locator('.pop button').first.click()
+    db.locator('.node').first.click(button='right')
+    db.get_by_text('尋找引用',exact=True).click()
+    expect(db.locator('#q')).to_have_value('F_STAFF')
+    expect(db.locator('#results button')).to_have_count(1)
+    print('PASS Explorer impact export, dependencies, reference search and sticky first column')
     db.locator('#q').fill('SAMPLE')
     db.locator('#kind').select_option(label='原始碼')
     page.evaluate('window.delayNext=true')
@@ -250,6 +272,10 @@ with sync_playwright() as pw:
     db.locator('#go').press('Enter')
     check_progress('#viewer','#viewStatus','第 1 頁')
     expect(db.locator('#L1.target')).to_contain_text('PROCEDURE')
+    db.locator('#needle').fill('NOT_FOUND')
+    db.get_by_text('到定義',exact=True).click()
+    expect(db.locator('.pop')).to_contain_text('查無定義')
+    db.locator('.pop button').first.click()
     db.locator('#needle').fill('sample')
     expect(db.locator('#code mark')).to_have_count(2)
     db.locator('.tab').first.locator('button').first.click()
@@ -661,6 +687,7 @@ with sync_playwright() as pw:
     page.evaluate("window.hold=false;window.nextError='TIMEOUT'")
     page.click('#dbTest')
     expect(page.locator('#dbTest')).to_have_text('重新連線')
+    expect(page.locator('#dbStatus')).to_be_visible()
     page.click('#dbTest')
     expect(page.locator('#dbIdentity')).to_be_visible()
     assert page.evaluate("localStorage.getItem('odms.last.scope.v1')")==profile['bookmarkScope']
@@ -672,6 +699,10 @@ with sync_playwright() as pw:
     page.click('#dbFind')
     page.click('#dbRoutines button')
     expect(page.locator('#dbArguments')).to_contain_text('P_ID')
+    assert all(not re.match(r'^\d+',t) for t in page.locator('#dbDialog h3:visible').all_inner_texts())
+    click13('進階 Metadata')
+    expect(page.locator('#dbArguments')).to_have_class(re.compile('expandedMeta'))
+    click13('精簡 Metadata')
     page.click('#dbApply')
     expect(page.locator('#proc')).to_have_value('HR_SCHEMA.P_DEMO')
     page.click('#side [data-go=view]')
@@ -767,6 +798,8 @@ with sync_playwright() as pw:
     page.click('#stage [data-go=s1]')
     page.click('#batchNext')
     expect(page.locator('#issues')).to_contain_text('尚未映射')
+    expect(page.locator('#validationResult')).to_contain_text('錯誤')
+    expect(page.locator('#topStatus')).to_contain_text('檢查失敗')
     page.locator('#issues button').first.click()
     page.click('#bsSuggest')
     page.click('#batchNext')

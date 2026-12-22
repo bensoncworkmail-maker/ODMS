@@ -1,6 +1,10 @@
-# Oracle Data Maintenance Studio · v3.1.0-rc.15
+# Oracle Data Maintenance Studio · v3.1.0-rc.16
 
 Windows Desktop **unsigned release candidate**, based on the verified dev.1 full source plus Hotfix 1, dev.2 and RC1–RC7 changes. This is source, not an approved Stable or production release. The previous dev.1 build/start was reported successful; RC Windows and Oracle verification are still required. Direct Execution/Commit remain disabled in both hosts.
+
+## Automated acceptance (RC16)
+
+Run `ODMS-Auto-Acceptance.cmd` from the reviewed checkout. See [Phase 2A gates](docs/RELEASE_GATE_v3.1.0-rc.16.md) for prerequisites, evidence and manual exceptions.
 
 ## Batch Studio v7 (RC15)
 
@@ -54,7 +58,7 @@ Tools in the Windows menu continue to own profile files and external utilities.
 
 Desktop Database Explorer uses the existing verified session. Expand a schema and type, or use Ctrl+Shift+F to search loaded schemas. Ctrl+F searches loaded source and Ctrl+G jumps to a line. Tabs and stars are session-only. The classic browser remains available.
 
-See docs/RELEASE_GATE_v3.1.0-rc.15.md for additional checks.
+See docs/RELEASE_GATE_v3.1.0-rc.16.md for additional checks.
 
 ## Before updating an existing checkout
 
@@ -166,7 +170,7 @@ OpenSSL is needed for signature tests. The suite validates generated assets, .NE
 .\tools\Publish-Desktop.ps1
 ```
 
-Or double-click `Publish-Desktop.cmd`. Generates an unsigned self-contained Windows x64 folder, ZIP and outer ZIP SHA-256 file under `artifacts/ODMS_Desktop_3.1.0-rc.15_win-x64*`. Uses a new staging directory, rejects sensitive/unexpected configuration files, checks the published UI and verifies the manifest before and after ZIP extraction. Existing outputs are not overwritten. On failure a staging folder may remain for inspection; archive or remove only that failed staging folder after closing the publisher. No Python or SDK is needed on the target machine, but WebView2 Evergreen Runtime is required. Extract the complete ZIP and launch `ODMS.Desktop.exe`; verify the ZIP hash against a trusted separately obtained value before extraction. `Verify-Portable.ps1` checks the extracted folder, not the identity of its publisher. No actual EXE or signed installer is delivered in the source patch.
+Or double-click `Publish-Desktop.cmd`. Generates an unsigned self-contained Windows x64 folder, ZIP and outer ZIP SHA-256 file under `artifacts/ODMS_Desktop_3.1.0-rc.16_win-x64*`. Uses a new staging directory, rejects sensitive/unexpected configuration files, checks the published UI and verifies the manifest before and after ZIP extraction. Existing outputs are not overwritten. On failure a staging folder may remain for inspection; archive or remove only that failed staging folder after closing the publisher. No Python or SDK is needed on the target machine, but WebView2 Evergreen Runtime is required. Extract the complete ZIP and launch `ODMS.Desktop.exe`; verify the ZIP hash against a trusted separately obtained value before extraction. `Verify-Portable.ps1` checks the extracted folder, not the identity of its publisher. No actual EXE or signed installer is delivered in the source patch.
 
 The native Tools menu opens packaged offline HTML in the Windows default browser. The About menu identifies the RC and safety limits. On Windows, run `Test-Desktop.cmd` (includes synthetic portable tamper/missing/extra/path tests) and the manual acceptance matrix. See `docs/RELEASE_GATE_v3.1.0-rc.6.md` for promotion criteria. Stable promotion, signing, installer and enterprise/write capability are separate gates, not enabled by publishing an RC.
 

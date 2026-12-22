@@ -9,11 +9,12 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Oracle.ManagedDataAccess.Client;
 
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("NativeAcceptance")]
 namespace ODMS.Desktop;
 public partial class MainWindow : Window {
     const string Entry="https://odms.local/index.html";
     const int RequestLimit=64*1024, ResponseLimit=8*1024*1024;
-    readonly string dataDirectory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ODMS");
+    readonly string dataDirectory;
     DesktopReadService? service;
     readonly ReadOnlySession session=new();
     readonly DispatcherTimer sessionTimer=new(){Interval=TimeSpan.FromSeconds(5)};
@@ -21,7 +22,10 @@ public partial class MainWindow : Window {
     string? operationId;
     bool closing,allowClose,initializing=true;
     sealed record BridgeRequest(string? Id,string? Command,JsonElement Payload);
-    public MainWindow(){InitializeComponent();WindowPreferences.Restore(this,dataDirectory);Loaded+=Initialize;Closing+=OnClosing;sessionTimer.Tick+=(_,_)=>{if(operation is null&&session.Expired)ClearSession(true);};sessionTimer.Start();}
+    public MainWindow():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ODMS")){}
+    internal MainWindow(string directory){
+        dataDirectory=directory;
+        InitializeComponent();WindowPreferences.Restore(this,dataDirectory);Loaded+=Initialize;Closing+=OnClosing;sessionTimer.Tick+=(_,_)=>{if(operation is null&&session.Expired)ClearSession(true);};sessionTimer.Start();}
     void ClearSession(bool notify=false){
         session.Clear();
         if(notify&&!closing&&Trusted(Browser.Source?.AbsoluteUri))try{Browser.CoreWebView2.PostWebMessageAsJson("{\"sessionState\":\"disconnected\"}");}catch{/* renderer unavailable */}

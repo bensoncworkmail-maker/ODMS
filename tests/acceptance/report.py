@@ -1,0 +1,90 @@
+"""Offline HTML. Render only bounded diagnostics and synthetic images."""
+from collections import Counter
+from html import escape
+import json
+from pathlib import Path
+
+
+def h(value):
+    return escape(str(value))
+
+
+def badge(status):
+    return f'<b class="{status.split()[0]}">{status}</b>'
+
+
+def table(head, rows):
+    return '<div class="scroll"><table><thead><tr>'+''.join('<th>'+x+'</th>' for x in head.split('|'))+'</tr></thead><tbody>'+''.join(
+        '<tr>'+''.join('<td>'+str(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
+
+
+def render(meta, screens):
+    refs=json.loads(Path(__file__).with_name('prototypes.json').read_text())
+    rows=meta['rows']
+    totals=Counter(x['status'] for x in rows)
+    tests=meta['checks']
+    names={'home':'工作首頁','generator':'SQL Generator','compare':'比較與快照',
+           'map':'參數映射','strategy':'執行策略','results':'結果分析','s0':'匯入','s1':'映射','s2':'策略'}
+    title='ODMS · v'+h(meta['version'])
+    dirty=' · 工作目錄有異動' if meta['dirty'] else ''
+    count=sum(t['status']=='FAIL' for t in tests)
+    cards=[('直接證據',totals['PASS']),('部分覆蓋',totals['REVIEW']),('缺少證據',totals['NOT RUN']),('失敗測試組',count)]
+    manual=[c['name'] for c in tests if c['status']=='NOT RUN']
+    info=''.join('<article><small>'+k+'</small><strong>'+str(v)+'</strong></article>' for k,v in cards)
+    intro=f"""<header><div><span>ODMS　 /　 PHASE 2A　 /　 v{h(meta['version'])}</span>
+    <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
+    <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
+    </div><button onclick="print()">列印報告</button></header>
+    <nav><a href="#gates">驗收結果</a><a href="#cases">15 個情境</a><a href="#visual">畫面比較</a><a href="#sizes">視窗檢查</a><a href="#index">D01–D200</a></nav>
+    <main><div class="cards">{info}</div>
+    <aside><strong>發佈仍需覆核</strong>　未執行項目包括 {h('、'.join(manual))}。先檢查 FAIL，再看 REVIEW 與 NOT RUN。這份報告不會授權合併或執行 SQL。</aside>
+    <h2 id="gates">01　驗收結果</h2><p>PASS 代表指定測試完成。REVIEW 代表部分覆蓋、視覺差異或外部驗收待確認。缺少應有證據會使自動檢查失敗。CI 步驟時間請見 Actions。</p>"""
+    checks=table('檢查項目|狀態|秒|執行依據',[(h(x['name']),badge(x['status']),x['seconds'] if x['seconds'] is not None else '—',h(x['detail'])) for x in tests])
+    cases=[]
+    for i,(label,ids) in enumerate(meta['scenarios'],1):
+        subset=[rows[n-1] for n in ids]
+        status=next((k for k in ['NOT RUN','REVIEW'] if any(x['status']==k for x in subset)),'PASS')
+        cases.append((f'{i:02}',h(label),badge(status),' '.join(f'<button onclick="lookup(this.innerText)">{x["id"]}</button>' for x in subset)))
+    scenarios='<h2 id="cases">02　批次處理 · 15 個情境</h2><p>狀態取自下列對應檢查點。按編號查看自動測試依據。多項需求可共用同一組操作。</p>'+table('編號|情境|證據|對應需求',cases)
+    visual="""<h2 id="visual">03　原型與 Desktop WebUI</h2>
+    <p>左圖為核准原型，右圖為模擬 WebView2 的 Chromium 實測，皆以 1440 × 900 擷取再縮小。原型導覽及合成資料有差異。色差圖以亮度差超過 35 的像素比例提示人工覆核。</p>
+    <p>回歸比較另以 RC16 首次實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
+    for k,x in screens.items():
+        ref=refs[k]
+        drift=x['drift']
+        flag='FAIL' if drift is None else 'REVIEW' if drift>3 else 'PASS'
+        def img(data,alt):
+            return f'<img loading="lazy" alt="{alt}" src="data:image/jpeg;base64,{data}">'
+        visual+=f"""<section><h3>{names[k]}　{badge(flag)}　<small>回歸差異 {drift}%　 /　原型差異 {x['pct']}%</small></h3>
+        <div class="pair"><div>核准原型 v{ref['version']}{img(ref['jpeg'],'核准原型')}</div><div>實測 WebUI{img(x['actual'],'實測畫面')}</div></div>
+        <details><summary>原型差異圖與來源</summary><code>SHA-256 {h(ref['source'])} · {h(ref['view'])}</code>{img(x['heat'],'差異圖')}</details></section>"""
+    sizes='<h2 id="sizes">04　視窗與縮放</h2><p>依縮放比例換算 CSS 可用空間。檢查頁面溢出、指定操作按鈕重疊、截字及底列位置。沒有更改 Windows 系統設定。</p>'
+    sizes+=table('解像度|模擬縮放|畫面|狀態|發現',[(f'{w} × {t}',f'{d}%',names[target],badge('REVIEW' if issues else 'PASS'),h('、'.join(issues) or '—')) for w,t,d,target,issues in meta['sizes']])
+    index="""<h2 id="index">05　D01–D200 需求追蹤</h2><p>依 v4–v7 原型、RC12 指南及 RC14 驗收文件整理。每列顯示實際通過的相關檢查點或待補證據。測試名稱可在 test_desktop_ui.py 或 acceptance/visual.py 定位。這些檢查不涵蓋所有資料組合。</p>
+    <div class="tools"><input id="search" placeholder="搜尋編號、功能或測試"><select id="filter"><option value="">全部狀態</option><option>PASS</option><option>REVIEW</option><option>NOT RUN</option></select><button onclick="lookup('')">重設</button><span id="total"></span></div>
+    <div id="matrix">"""+table('編號|需求|覆蓋|檢查點',[(x['id'],h(x['title']),badge(x['status']),h(x['test'])) for x in rows])+'</div></main>'
+    return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+STYLE+intro+checks+scenarios+visual+sizes+index+SCRIPT+'</html>'
+
+
+STYLE="""<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,"Microsoft JhengHei",sans-serif;color:#183749;background:#f3f6f9;margin:0}
+main,header,nav{padding:18px max(4%,(100vw - 1260px)/2)}header,nav,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#122f42;color:white;justify-content:space-between;padding-block:30px}header span{color:#81e0d2;letter-spacing:.1em}h1{font-size:clamp(21px,3vw,32px);margin:12px 0}header p{margin:0;color:#cae1ed}nav{background:white;gap:25px;border-bottom:1px solid #dbe4ec}a,summary{color:#006d64;text-decoration:none;cursor:pointer}h2{font-size:21px;margin:38px 0 10px}h3{margin-top:0}
+.cards,.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:15px}.pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+article,section,.scroll{border:1px solid #dbe4ec;border-radius:12px;background:white;overflow:auto}article,section{padding:17px;margin-bottom:16px}article strong{display:block;font-size:30px}aside{padding:14px;background:#fff4dc;border-left:4px solid #cb8a31}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:10px 15px;border-bottom:1px solid #e5edf0}th{background:#e7f0f4;white-space:nowrap}tr:hover{background:#f2faf8}b{font-size:12px;border-radius:6px;display:inline-block;padding:3px 9px;vertical-align:middle;white-space:nowrap}.PASS{background:#d7f6ea;color:#075f48}.REVIEW{background:#ffebc2;color:#825112}.FAIL{background:#ffdede;color:#932434}.NOT{background:#e7ebef;color:#46586b}small{color:#50697c;font-size:14px}code{overflow-wrap:anywhere}
+img{display:block;width:100%;border:1px solid #dde6eb;margin:7px 0;cursor:zoom-in}details img{max-width:800px}
+button,input,select{font:inherit;border:1px solid #bfd2d7;border-radius:7px;background:white;color:#125e5a;padding:5px 11px;cursor:pointer}input{cursor:text}button:hover{background:#d5f2eb}.tools{padding-bottom:12px}dialog{max-width:98vw;border:none;border-radius:10px}dialog::backdrop{background:#112b3bc9}dialog img{width:min(90vw,1400px);cursor:zoom-out}
+@media print{nav,.tools,header button,dialog{display:none}section,tr{break-inside:avoid}.scroll{overflow:visible}table{font-size:10px}td,th{padding:4px}}
+</style>"""
+SCRIPT="""<dialog><button>關閉</button><img alt="放大畫面"></dialog><script>
+const q=document.querySelector('#search'),f=document.querySelector('#filter'),box=document.querySelector('dialog');
+function apply(){let n=0;for(const row of document.querySelectorAll('#matrix tbody tr')){
+ const term=q.value.trim().toLowerCase();
+ const matches=/^d[0-9]{2,3}$/.test(term)?row.cells[0].textContent.toLowerCase()===term:row.textContent.toLowerCase().includes(term);
+ row.hidden=!matches||!!(f.value&&row.cells[2].textContent!==f.value);if(!row.hidden)n++
+}document.querySelector('#total').textContent=n+' / 200'}
+function lookup(x){q.value=x;f.value='';apply();document.querySelector('#index').scrollIntoView()}
+q.oninput=f.onchange=apply;apply();box.onclick=()=>box.close();
+for(const im of document.querySelectorAll('section img'))im.onclick=()=>{box.querySelector('img').src=im.src;box.showModal()}
+</script>"""
