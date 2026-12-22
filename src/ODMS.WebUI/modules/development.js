@@ -1,6 +1,6 @@
 'use strict';
 // Local-only documents. No bridge, dynamic evaluation or persistent document storage.
-function createDevelopment(stage, go) {
+function createDevelopment(stage, go, procedures=[]) {
  const box=(...items)=>{const d=el('div',undefined,'devLine');d.append(...items);return d};
  const btn=(s,fn,c='')=>{const b=el('button',s,c);b.type='button';b.onclick=fn;return b};
  const field=(v,fn,label,multi=false)=>{
@@ -20,7 +20,7 @@ function createDevelopment(stage, go) {
  const save=(name,s)=>downloadText(name,s,'text/plain;charset=utf-8');
  const formats=['索引 {0}','Excel {A}','欄名 {CODE}'],operations=['INSERT','UPDATE','MERGE','DELETE','SELECT'];
  const kinds=['文字','NUMBER','DATE','TIMESTAMP','固定文字','SYSDATE','SYSTIMESTAMP','略過'];
- let sheets=[],g,output,grid,feedback,zoom=-1,layout=0,draft='',history=[],dirty=false,revision=0;
+ let sheets=[],g,output,grid,feedback,zoom=-1,layout=0,history=[],dirty=false,revision=0;
  let sizes;
  function remember(){try{localStorage.setItem('odms.dev.layout.v2.'+g.method,JSON.stringify({layout,sizes}))}catch{}}
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
@@ -181,10 +181,57 @@ function statement(r,seen,warn){
     if(!n||n>100||a.length>500+Number(first)||a.some(r=>r.length!==n))fail('限 500 列、100 欄，各列欄數須相同');
     const h=first?a.shift().map(v=>String(v).trim().toUpperCase()):Array.from({length:n},(_,i)=>(g.meta?g.cols[i]?.name:g.head[i])||'COL_'+(i+1));
     if(!a.length||new Set(h).size!==n||h.some(v=>!v||v.length>128))fail('資料不可空白，欄名需唯一且不超過 128 字');
+    if(g.meta&&(n!==g.cols.length||first&&g.cols.some(c=>!h.includes(c.name)))){
+        return reviewPaste(a,h,first)
+    }
     if(g.values.length&&!confirm('取代本分頁的來源資料？'))return;
     checkpoint();if(g.meta)g.cols.forEach((c,i)=>c.idx=first?h.indexOf(c.name):i<n?i:-1);
     else g.cols=metadata(h);
     g.head=h;g.values=a.map(r=>r.map(v=>String(v??'')));g.sel=a.map(()=>true);resetColumns();close();redraw()
+ }
+ // Stage mismatches without changing the document or its undo history.
+ function reviewPaste(rows,names,first){
+    const doc=g, cols=g.cols, list=el('div',undefined,'mapList'), preview=el('div',undefined,'mapList');
+    const info=el('p'); info.setAttribute('role','status');
+    const byPosition=()=>cols.map((_,i)=>i<names.length?i:-1);
+    const byName=()=>cols.map(c=>names.indexOf(c.name));
+    let map=first?byName():byPosition(),discard=false,confirmed=false;
+    const ack=check('已核對映射，確認取代本分頁資料',false,v=>{confirmed=v;validate()});
+    const apply=btn('套用至資料表',()=>{
+        if(!validate()||doc!==g||cols!==g.cols||!sheets.includes(doc))return;
+        const used=names.map((_,i)=>i).filter(i=>!discard||map.includes(i));
+        checkpoint();
+        g.head=used.map(i=>names[i]); g.values=rows.map(r=>used.map(i=>String(r[i]??'')));
+        g.sel=rows.map(()=>true); cols.forEach((c,j)=>c.idx=used.indexOf(map[j]));
+        resetColumns();close();redraw()
+    },'go');
+    const fixed=c=>['略過','SYSDATE','SYSTIMESTAMP','固定文字'].includes(c.type);
+    function validate(){
+        const used=map.filter(i=>i>=0);
+        const missing=cols.some((c,j)=>map[j]<0&&!fixed(c)&&(c.key||!c.nullable&&!c.def));
+        const error=new Set(used).size!==used.length?'來源欄位重複':missing||!used.length?'請完成必填映射':'';
+        info.textContent=error||'未映射 '+(names.length-used.length)+' 欄，不輸出至 SQL。';
+        apply.disabled=!!error||!confirmed;
+        return !apply.disabled
+    }
+    function update(){
+        confirmed=ack.firstChild.checked=false;validate();preview.replaceChildren();
+        names.forEach((name,i)=>preview.append(box(el('strong',name),el('small',map.includes(i)?'已配對':'未映射'),el('span',rows.slice(0,3).map(r=>String(r[i]??'').slice(0,80)).join(' · ')))))
+    }
+    function draw(next){
+        map=next;list.replaceChildren();
+        cols.forEach((c,j)=>{
+            if(fixed(c))map[j]=-1;
+            const example=el('span'),show=()=>example.textContent=String(rows[0][map[j]]??'').slice(0,120);
+            const select=pick(['未映射',...names.map((n,i)=>(i+1)+' · '+n)],map[j]+1,i=>{map[j]=i-1;show();update()},'來源 '+c.name);
+            select.disabled=fixed(c);show();list.append(box(el('strong',c.name),el('small',fixed(c)?c.type:c.key||!c.nullable&&!c.def?'必填':'選填'),select,example))
+        });update()
+    }
+    const back=modal.open?Array.from(modal.children):[];
+    show('貼上資料映射 · '+g.target,box(el('strong',rows.length+' 列 · 來源 '+names.length+' 欄 → 目標 '+cols.length+' 欄'),gap(),btn('按名稱',()=>draw(byName())),btn('按位置',()=>draw(byPosition())),btn('清除',()=>draw(cols.map(()=>-1)))),
+        list,box(el('strong','來源預覽 · 前三列'),gap(),check('只保留已映射欄位',false,v=>{discard=v;update()})),preview,info,
+        box(ack,gap(),btn('取消',()=>back.length&&back.some(x=>x.tagName==='TEXTAREA')?modal.replaceChildren(...back):close()),apply));
+    draw(map)
  }
  function paste(v=''){
     let first=false,sep=0;const a=field(v,()=>{},'從 Excel 貼上資料',true);
@@ -459,7 +506,15 @@ function statement(r,seen,warn){
         edge.onpointermove=p=>{if(edge.hasPointerCapture(p.pointerId)){g.widths[j]=Math.round(Math.min(560,Math.max(140,w+p.clientX-x)));resize()}}
     };
     edge.onpointerup=rememberWidths;edge.ondblclick=()=>{fit(j);resize();rememberWidths()};
-    th.append(b,edge);return th
+    th.classList.toggle('unmapped',!c); th.classList.toggle('pinned',g.pins.includes(j));
+    const pin=el('span',g.pins.includes(j)?'◆':'◇','pinCol');
+    pin.setAttribute('role','button');pin.tabIndex=0;
+    pin.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pin.click()}};
+    pin.onclick=()=>{
+        g.pins=g.pins.includes(j)?g.pins.filter(x=>x!==j):[...g.pins,j];render()
+    };
+    pin.title=(g.pins.includes(j)?'取消固定 ':'固定 ')+h; pin.setAttribute('aria-label',pin.title);
+    th.append(b,pin,edge);return th
  }
  function gridView(){
     observer.disconnect();anchor=extent=drag=null;marks=[];
@@ -532,7 +587,10 @@ function statement(r,seen,warn){
           })
     }
     show('SQL / 文字範本 · 關閉前請匯出自訂範本',box(search,btn('新增',()=>edit()),btn('匯出 JSON',()=>save('templates.json',JSON.stringify(library,null,2))),
-        btn('匯入',()=>choose('.json',async f=>{
+        btn('匯入',()=>importLibrary(draw))),list);draw()
+ }
+ function importLibrary(draw){
+    choose('.json',async f=>{
             try{
                 if(f.size>500000)fail('');
                 const arr=JSON.parse(await f.text());
@@ -542,7 +600,8 @@ function statement(r,seen,warn){
                     return {name,cat,sql,fmt,plain,star:star===true}
                 }));dirty=true;draw()
             }catch{alert('請核對範本格式，最多 100 筆。')}
-        }))),list);draw()
+        })
+
  }
  function edit(i,source){
     const t={name:'',cat:'自訂',sql:'',fmt:0,plain:false,...(source||library[i])};
@@ -550,14 +609,102 @@ function statement(r,seen,warn){
         check('純文字，不套用 SQL 引號',t.plain,v=>t.plain=v)),field(t.sql,v=>t.sql=v,'內容',true),
         btn('儲存至本次工作階段',()=>{
             if(!t.name.trim()||!t.sql.trim()||(i==null&&library.length>=100))return alert('請核對內容及數量');
-            library[i??library.length]=t;dirty=true;templates()
+            library[i??library.length]=t;dirty=true;if(stage.querySelector(".v9Pair")){close();go("templates")}else templates()
         },'go'))
  }
- function put(text){if(draft)history.push(draft);if(history.length>10)history.shift();dirty=true;draft=text;go('editor')}
+ const recent=[], drafts=[{name:'查詢草稿',text:''}];
+ let current=drafts[0];
+ function hub(){
+    const search=field('',draw,'搜尋名稱、Package 或內容'),filters=box(),items=el('div'),preview=el('section');
+    const wrap=el('div',undefined,'v9Pair'),left=el('section');
+    let filter=0,chosen=null;
+    const touch=t=>{const i=recent.indexOf(t);if(i>=0)recent.splice(i,1);recent.unshift(t);recent.length=Math.min(12,recent.length)};
+    const controls=box(btn('參數映射範本',()=>go('batchTemplates')),btn('SQL 範本庫',templates),gap(),
+        btn('匯入 JSON',()=>importLibrary(draw)),btn('匯出 JSON',()=>save('templates.json',JSON.stringify(library,null,2))),btn('新增範本',()=>edit(),'go'));
+    controls.children[0].dataset.go='batchTemplates';controls.children[1].dataset.go='sqlTemplates';
+    controls.children[0].onclick=controls.children[1].onclick=null;
+    function draw(){
+        const all=[...library,...procedures], proc=t=>procedures.includes(t);
+        const fav=t=>proc(t)?'favorite':'star';
+        const arr=(filter===2?recent:all).filter(t=>all.includes(t)&&
+            (!filter||filter===2||filter===1&&t[fav(t)]||filter===3&&!proc(t)&&!t.plain||filter===4&&proc(t)||filter===5&&t.plain)&&
+            [t.name,t.cat,t.category,t.sql,t.template?.procedure].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+        if(!arr.includes(chosen))chosen=arr[0];
+        filters.replaceChildren(...['全部','★ 收藏','最近使用','SQL','程序','文字'].map((x,i)=>btn(x,()=>{filter=i;draw()},filter===i?'active':'')));
+        items.replaceChildren(el('small',arr.length+' 個範本 · 本次工作階段'));
+        preview.replaceChildren(el('h2','範本預覽'));
+        for(const t of arr){
+            const row=box(btn(t.name,()=>{chosen=t;touch(t);draw()},chosen===t?'active':''),el('small',proc(t)?'程序':t.cat),btn(t[fav(t)]?'★':'☆',()=>{t[fav(t)]=!t[fav(t)];draw()}));
+            row.lastChild.setAttribute('aria-label',(t[fav(t)]?'取消收藏 ':'收藏 ')+t.name);
+            items.append(row)
+        }
+        const t=chosen;
+        if(!t){preview.append(el('p','沒有符合的範本，請調整篩選或新增。'));return}
+        const content=proc(t)?t.template.procedure:t.sql;
+        preview.append(el('h3',t.name),el('small',(t.category||t.cat||'一般')+' · '+(proc(t)?'程序':t.plain?'文字':'SQL')),el('pre',content));
+        if(proc(t)){
+            preview.append(btn('開啟參數映射範本',()=>{touch(t);$('libSearch').value=t.name;go('batchTemplates')},'go'))
+        }else preview.append(box(btn('複製內容',()=>copyText(content)),btn('編輯',()=>edit(library.indexOf(t))),
+            btn('更多…',()=>show('範本操作',btn('建立副本',()=>edit(null,{...t,name:t.name+' 副本'})),btn('匯出 JSON',()=>save('template.json',JSON.stringify([t]))),btn('刪除',()=>{if(confirm('刪除範本？')){library.splice(library.indexOf(t),1);dirty=true;close();draw()}}))),
+            btn('套用',()=>{if(create()){touch(t);Object.assign(g,{name:t.name,template:t.sql,fmt:t.fmt||0,plain:!!t.plain});redraw()}}),
+            btn('開啟編輯器',()=>{touch(t);put(t.sql,t.name)},'go')));
+        preview.append(el('p','本機工作階段 · SQL 與文字請另行匯出。程序使用既有核對流程。','hint'))
+    }
+    left.append(search,filters,items);items.className='hubItems';
+    const grip=el('div',undefined,'hubGrip');grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-label','調整範本清單寬度');
+    let percent=40;
+    function split(v){percent=Math.max(25,Math.min(65,v));wrap.style.setProperty('--hub',percent+'%')}
+    try{const v=Number(localStorage.getItem('odms.desktop.hub.width'));if(v>=25&&v<=65)split(v)}catch{}
+    const store=()=>{try{localStorage.setItem('odms.desktop.hub.width',String(percent))}catch{}};
+    grip.onpointerdown=e=>grip.setPointerCapture(e.pointerId);
+    grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))split(100*(e.clientX-wrap.getBoundingClientRect().left)/wrap.clientWidth)};
+    grip.onpointerup=store;
+    grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();split(percent+(e.key==='ArrowLeft'?-2:2));store()}};
+    wrap.append(left,grip,preview);stage.append(controls,wrap);draw()
+ }
+ // Tab operations only mutate the in-memory lists. Never store a draft in preferences.
+ function bar(list,active,select,add){
+    const strip=box(),root=box(strip,btn('＋',add),btn('⌄',()=>show('已開啟分頁',...list.map(d=>btn(d.name,()=>{close();select(d)})))),btn('⋯',()=>optionsFor(active)));
+    root.classList.add('v9Tabs'); strip.classList.add('v9Strip');
+    root.children[1].title='新增分頁';root.children[2].title='所有分頁';root.children[3].title='分頁操作';
+    function remove(d,others=false){
+        const doomed=list.filter(x=>!x.pin&&(others?x!==d:x===d));
+        if(!doomed.length||!confirm('關閉所選分頁並捨棄內容？'))return;
+        close();for(const x of doomed)list.splice(list.indexOf(x),1);
+        if(!list.length){if(list===sheets)g=null;add()}else select(others?d:list.includes(active)?active:list.at(-1))
+    }
+    function rename(d){const n=prompt('分頁名稱',d.name)?.trim();if(n&&n.length<=100){d.name=n;close();select(d)}}
+    function optionsFor(d){
+        show('分頁操作 · '+d.name,btn(d.pin?'取消固定':'固定分頁',()=>{d.pin=!d.pin;close();select(d)}),
+            btn('重新命名',()=>rename(d)),btn('複製分頁',()=>{
+                if(list.length>=10)return alert('最多 10 個分頁');
+                const copy=structuredClone({...d,undo:[],redo:[],pin:false,name:d.name+' 副本'});
+                list.push(copy);close();select(copy)
+            }),btn('關閉其他未固定分頁',()=>remove(d,true)),btn('關閉此分頁',()=>remove(d)))
+    }
+    list.forEach((d,i)=>{
+        const group=box(),button=btn((d.pin?'◆ ':'')+(i+1)+'　'+d.name,()=>{if(d!==active)select(d)},d===active?'active':'');
+        button.title=d.name;button.ondblclick=()=>rename(d);button.oncontextmenu=e=>{e.preventDefault();optionsFor(d)};
+        button.onauxclick=e=>{if(e.button===1)remove(d)};
+        button.setAttribute('aria-selected',String(d===active));
+        const x=btn('×',()=>remove(d));x.setAttribute('aria-label','關閉 '+d.name);x.disabled=!!d.pin;
+        group.append(button,x);strip.append(group);
+        if(d===active)requestAnimationFrame(()=>{if(group.isConnected)group.scrollIntoView({block:'nearest',inline:'nearest'})})
+    });
+    return root
+ }
+ function put(text,name){
+    if(name||text&&current.text){
+        if(drafts.length>=10)return alert('最多 10 個草稿，請先關閉一個。');
+        current={name:name||'草稿 '+(drafts.length+1),text:''};drafts.push(current)
+    }
+    if(current.text)history.push(current.text);if(history.length>10)history.shift();dirty=true;current.text=text;go('editor')
+ }
  function editor(){
-    const a=field(draft,v=>{draft=v;dirty=true},'本機 SQL 草稿 · 不執行',true);a.id='devEditor';
-    stage.replaceChildren(panel(box(el('strong','SQL 草稿 · 本次工作階段'),gap(),btn('上一份',()=>{if(history.length){draft=history.pop();editor()}}),
-        btn('複製',()=>copyText(draft)),btn('下載',()=>save('draft.sql',draft)),btn('清空',()=>put(''))),a))
+    const a=field(current.text,v=>{current.text=v;dirty=true},'本機 SQL 草稿 · 不執行',true);a.id='devEditor';
+    const tabs=bar(drafts,current,d=>{current=d;editor()},()=>put('','草稿 '+(drafts.length+1)));
+    stage.replaceChildren(panel(tabs,box(el('strong','SQL 草稿 · 本次工作階段'),gap(),btn('上一份',()=>{if(history.length){current.text=history.pop();editor()}else if(drafts.length>1){current=drafts[(drafts.indexOf(current)+drafts.length-1)%drafts.length];editor()}}),
+        btn('複製',()=>copyText(current.text)),btn('下載',()=>save('draft.sql',current.text)),btn('另存範本',()=>edit(null,{name:current.name,sql:current.text})),btn('清空',()=>put(''))),a))
  }
  function act(i){
     if(!g.sql)return alert('請先產生完整輸出');
@@ -582,15 +729,9 @@ function statement(r,seen,warn){
     if(!g)return create();
     modeLayout();
     const doc=el('div',undefined,'devDoc'),layoutBox=el('div',undefined,'devZones'+(layout?' devSplit':''));
-    const tabs=sheets.flatMap((s,i)=>{
-        const x=btn('×',()=>{
-            if(!confirm('關閉本分頁並捨棄內容？'))return;
-            sheets.splice(i,1);if(s===g){g=sheets[i]||sheets.at(-1);zoom=-1}render()
-        });
-        x.setAttribute('aria-label','關閉 '+s.name);
-        return [btn((i+1)+'　'+s.name,()=>{g=s;zoom=-1;render()},s===g?'active':''),x]
-    });
-    doc.append(box(...tabs,btn('＋',()=>create()),gap(),btn('範本庫',templates),pick(['Classic','Split'],layout,i=>{layout=i;remember();render()},'布局')));
+    const tabs=bar(sheets,g,s=>{g=s;zoom=-1;render()},()=>create());
+    tabs.append(gap(),btn('範本庫',templates),pick(['Classic','Split'],layout,i=>{layout=i;remember();render()},'布局'));
+    doc.append(tabs);
     doc.append(box(...['快速範本','SQL Builder','資料庫輔助'].map((s,i)=>btn(s,()=>{
         if(i===2&&!g.meta){alert('請在已連線的物件樹右鍵選擇資料表，再按「產生 SQL」。');go('explore');return}
         if(g.meta&&i!==2){if(create()){g.method=i;restoreWidths(g);zoom=-1;redraw()}return}
@@ -608,11 +749,16 @@ function statement(r,seen,warn){
         const a=field(g.target,v=>{g.target=v;g.pref=null;invalidate()},'SCHEMA.TABLE');a.readOnly=g.meta;a.onchange=()=>restoreWidths(g);
         const details=el('details'),list=box(...g.cols.map(c=>btn((c.key?'◆ ':'')+c.name+' · '+c.type,mapping)));
         list.classList.add('devWrap');details.append(el('summary',g.cols.length+' 欄 · '+g.cols.filter(c=>c.key).length+' 鍵'));
-        details.open=!!g.expanded;details.ontoggle=()=>{if(details.isConnected){g.expanded=details.open;top.classList.toggle('compactTarget',g.meta&&!details.open&&zoom<0&&!layout&&sizes[0]===15)}};
+        details.open=!!g.expanded;details.ontoggle=()=>{if(details.isConnected){g.expanded=details.open;top.classList.toggle('compactTarget',!details.open&&zoom<0&&!layout)}};
         top=panel(box(el('b','01　目標'),pick(operations,operations.indexOf(g.op),i=>{g.op=operations[i];invalidate()},'SQL 類型'),a,details,expand(0)));
         top.append(list);list.hidden=!details.open;
-        details.addEventListener('toggle',()=>list.hidden=!details.open);
-        if(g.meta&&!g.expanded&&zoom<0&&!layout&&sizes[0]===15)top.classList.add('compactTarget')
+        details.addEventListener('toggle',()=>{
+            list.hidden=!details.open;
+            if(top.isConnected&&zoom<0&&!layout&&!!top.nextElementSibling?.classList.contains('devResize')!==details.open){
+                render();stage.querySelector('details summary')?.focus()
+            }
+        });
+        if(!g.expanded&&zoom<0&&!layout)top.classList.add('compactTarget')
     }
     summary=el('small');links=box();links.classList.add('devLinks');
     const mid=panel(box(el('b','02　資料'),btn('搜尋欄位',columns),check('只看已映射',g.only,v=>{g.only=v;render()}),btn('自動欄寬',()=>{g.order.forEach(fit);resize();rememberWidths()}),gap(),btn('貼上資料',()=>paste(),'active'),btn('Excel / CSV',()=>choose('.xlsx,.csv,.tsv,.txt',file)),
@@ -635,10 +781,12 @@ function statement(r,seen,warn){
         layoutBox.append(p);
         if(i===2||layout||zoom>=0)return;
         const handle=el('div',undefined,'devResize');handle.tabIndex=0;handle.setAttribute('role','separator');
+        if(i===0&&top.classList.contains('compactTarget'))return;
         const shift=dy=>{
             const a=panes.map(x=>x.offsetHeight),mins=[top.classList.contains('compactTarget')?46:105,194,110];
             const d=Math.max(mins[i]-a[i],Math.min(dy,a[i+1]-mins[i+1]));
             if(i===0)top.classList.remove('compactTarget');
+            if(i===1&&top.classList.contains('compactTarget'))a[0]=sizes[0]*(a[1]+a[2])/(sizes[1]+sizes[2]);
             a[i]+=d;a[i+1]-=d;sizes=a;panes.forEach((x,j)=>x.style.flex=a[j]+' 1 0')
         };
         handle.onpointerdown=e=>handle.setPointerCapture(e.pointerId);
@@ -652,5 +800,5 @@ function statement(r,seen,warn){
     else if(g.validate||g.auto)generate(!!g.validate);
     else{preview([]);stats('待驗證')}
  }
- return {render,editor,templates,fromBatch,create,hasDrafts:()=>dirty}
+ return {hub,render,editor,templates,fromBatch,create,hasDrafts:()=>dirty}
 }

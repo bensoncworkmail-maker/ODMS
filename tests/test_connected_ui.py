@@ -1,4 +1,5 @@
 """Mock backend only; does not establish Oracle or C# connector safety."""
+from browser_test_support import fixture_csp
 from browser_test_support import launch_chromium, temp_path
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -16,7 +17,7 @@ with sync_playwright() as pw:
  responses={'profiles':[profile],'test':{'identity':identity,'environment':'DEV','mode':'READ_ONLY','owners':['HR_SCHEMA','MOBADM'],'ownersTruncated':False},'objects':{'identity':identity,'rows':[['F_STAFF','TABLE','VALID'],['PKG','PACKAGE','VALID']],'truncated':False},'columns':{'identity':identity,'rows':[['STAFF_ID','VARCHAR2','20',None,None,'N','1','1']],'truncated':False},'search':{'identity':identity,'rows':[item],'truncated':False},'arguments':{'identity':identity,'item':item,'rows':args},'read':{'identity':identity,'columns':['LEAVE_ID','STATUS'],'rows':[['10001','A'],['10002','<img src=x onerror=alert(1)>']],'truncated':False}}
  prefix="<script>window.mockResponses="+json.dumps(responses)+";window.mockRequests=[];window.mockFault=false;window.fetch=async(path,opts)=>{const key=path.split('/').pop();mockRequests.push([path,JSON.parse(opts.body)]);const d=structuredClone(mockResponses[key]);if(key==='read'&&mockFault)d.identity.dbUniqueName='WRONG';return {ok:true,json:async()=>d};};</script>"
  mock=html.replace("if(ODMS_EDITION==='legacy'&&location.origin===origin){const m=/^#odms=([A-F0-9]{64})$/.exec(location.hash);if(m){token=m[1];history.replaceState(null,'',location.pathname);}}", "token='"+token+"';").replace('<script>',prefix+'<script>',1)
- page.set_content(mock)
+ page.set_content(fixture_csp(mock))
  page.click('#aboutOpen')
  expect(page.locator('#versionSummary')).to_contain_text('Legacy Connector')
  assert token not in page.inner_text('#versionSummary')

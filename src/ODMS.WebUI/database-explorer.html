@@ -46,8 +46,11 @@ header #quick{min-width:80px;flex:1;max-width:390px}
 #outlineGrip{flex:none;width:8px;cursor:ew-resize;touch-action:none;background:#dce7ee}
 #outlineGrip:hover{background:#75c7b6}
 @media(max-width:1000px){#viewer .body:has(#outline:not([hidden])){flex-direction:column}#outline:not([hidden]){display:block;width:100%!important;max-width:none;max-height:38%}#outlineGrip{display:none}}
+#tabs .tab{max-width:270px;border-radius:8px;background:#f7fafb;margin:3px}
+#tabs .tab.active{background:white;border-top-color:transparent;box-shadow:inset 0 -3px #08766c;color:#075e58}
+#tabs .tab button:first-child{max-width:224px;text-overflow:ellipsis;overflow:hidden}
 </style><div id="shell">
-<header><button id="menu" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="help" title="返回工作區">返回</button></header>
+<header><button id="menu" title="切換物件樹" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="help" title="返回工作區">返回</button></header>
 <main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="篩選名稱後按 Enter…"><div id="tree"></div><div class="bar muted" id="treeInfo"></div></aside>
 <div class="grip" id="x" tabindex="0" role="separator" aria-label="物件樹寬度"></div>
 <section><div id="tabs"></div><div id="viewFrame"><div id="viewStatus" role="status" hidden></div><div id="viewer"></div></div><div id="y" tabindex="0" class="grip" role="separator" aria-label="搜尋面板高度"></div>

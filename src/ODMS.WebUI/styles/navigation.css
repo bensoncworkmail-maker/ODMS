@@ -404,3 +404,49 @@ body.pinRail #ui #side button,body.pinRail #ui .brand{justify-content:flex-start
 .desktop .mappingGuide button{min-height:var(--control);border-radius:8px;padding:6px 12px}
 .desktop .mappingGuide .primary{background:var(--accent);color:white;border-color:var(--accent)}
 .desktop .mappingGuide[hidden]{display:none}
+
+/* Phase 2E • scoped desktop workspaces */
+.v9Pair{display:grid;grid-template-columns:minmax(0,var(--hub,40%)) 12px minmax(0,1fr);margin-top:14px}
+.v9Pair>section{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.v9Pair h2{font-size:17px;margin:0 0 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.v9Pair h3{font-size:20px;margin:8px 0}
+.v9Pair .devLine{padding:8px 0;flex-wrap:wrap;white-space:normal}
+.v9Pair pre,.routineText{background:#112f40;color:#e2f5ef;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace;border-radius:10px;overflow:auto;max-height:47vh}
+.hubItems{max-height:52vh;overflow:auto}
+.hubItems .devLine{border-bottom:1px solid var(--line);flex-wrap:nowrap}
+#ui .hubItems button:first-child{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;white-space:normal;padding:14px;border-color:transparent}
+.hubItems small{max-width:24%;overflow-wrap:anywhere}
+.hubGrip{cursor:col-resize;touch-action:none;background:linear-gradient(#9ab4bd,#9ab4bd) center/2px 40px no-repeat}
+#ui .v9Tabs{background:#edf3f6;overflow:auto}
+#ui .v9Strip{flex:1;min-width:128px;overflow-x:auto;gap:6px;padding:2px}
+#ui .v9Strip .devLine{gap:0;background:white;border:1px solid var(--line);border-radius:9px;padding:0}
+#ui .v9Strip button{background:transparent;border:0}
+#ui .v9Strip button:first-child{max-width:250px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+#ui .v9Strip .devLine:has(.active){box-shadow:inset 0 -3px #08766c}
+#ui .v9Strip button.active{color:#06685e;border-radius:0}
+#ui .devDoc .compactTarget{min-height:0;flex:0 0 auto!important}
+#ui .devDoc .compactTarget .devLine{border:0}
+#ui .devDoc .compactTarget .devWrap[hidden],.devResize[hidden]{display:none!important}
+#ui .devGrid th.unmapped{background:#f3f5f7;color:#657484}
+#ui .devGrid th.pinned{background:#e2f5ef}
+#ui .devGrid th button[data-col]{padding-right:34px}
+.pinCol{position:absolute;right:10px;top:11px;cursor:pointer;color:#087269;padding:5px;z-index:1}
+.pinCol:focus-visible,.hubGrip:focus-visible{outline:2px solid #147cca}
+.mapList{overflow:auto;flex:1 1 220px;min-height:84px}
+.mapList .devLine{border-bottom:1px solid var(--line);position:static!important}
+.mapList strong{width:25%;white-space:normal;overflow-wrap:anywhere}
+.mapList select{max-width:40%}
+.desktop #dbDialog.routineMode{width:min(1260px,96vw);max-height:94vh}
+.desktop #dbDialog.routineMode #dbWork{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.routineTabs,.routinePager,.routineFilters,.routineActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 0}
+.routinePager{justify-content:space-between}
+.routineFilters select{width:auto;flex:1;min-width:95px}
+.routineActions{background:white;border-top:1px solid var(--line);padding:12px 20px;justify-content:flex-end;position:sticky;bottom:0}
+#dbRoutines{max-height:36vh;overflow:auto}
+.desktop #dbRoutines .routineEntry{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,30%) auto;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--line);padding:9px 8px;border-radius:0;overflow-wrap:anywhere;margin:0!important}
+#dbRoutines .routineEntry.favorite strong:before{content:'★ ';color:#956100}
+.routineEntry small{border-radius:6px;font-size:12px;padding:2px 6px}
+.functionTag{background:#eeeafa;color:#594092}.procedureTag{background:#e4f1ff;color:#245998}
+.desktop #dbRoutines .routineEntry.picked,.routineTabs button.active{background:#def6ef;color:#075b52;box-shadow:inset 3px 0 #098172}
+.desktop #dbRoutines .routineEntry[hidden],.routineTabs[hidden],.routineActions[hidden],.routineText[hidden]{display:none!important}
+@media(max-width:1020px){.v9Pair,.desktop #dbDialog.routineMode #dbWork{grid-template-columns:minmax(0,1fr);gap:14px}.hubGrip{display:none}.hubItems{max-height:34vh}}

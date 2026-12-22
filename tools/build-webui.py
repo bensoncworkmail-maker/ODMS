@@ -22,6 +22,10 @@ for section in re.split(r'^## ',(root/'CHANGELOG.md').read_text(encoding='utf-8'
 if not history:
     raise SystemExit('No version history')
 sidebar='''<aside class="desktop-rail" aria-label="桌面工作區"><div class="rail-brand"><strong>ODMS</strong><button id="desktopRailToggle" type="button" aria-label="收合導覽" aria-expanded="true" title="收合導覽">«</button></div><small>DESKTOP / DEV</small><div class="rail-label">工作區</div><button id="desktopConnections" type="button" title="資料庫連線"><span aria-hidden="true">◇</span><span class="rail-text">資料庫連線</span></button><button id="desktopImport" type="button" title="快速匯入"><span aria-hidden="true">＋</span><span class="rail-text">快速匯入</span></button><nav aria-label="工作區頁面"><button data-page="data" type="button" title="資料工作區"><span aria-hidden="true">01</span><span class="rail-text">資料工作區</span></button><button data-page="procedure" type="button" title="參數映射"><span aria-hidden="true">02</span><span class="rail-text">參數映射</span></button><button data-page="policy" type="button" title="執行策略"><span aria-hidden="true">03</span><span class="rail-text">執行策略</span></button></nav><div class="rail-label">工具</div><button id="desktopDatabase" type="button" title="Database Explorer"><span>◫</span><span class="rail-text">Database Explorer</span></button><button id="desktopObjects" type="button" title="物件瀏覽"><span aria-hidden="true">▦</span><span class="rail-text">物件瀏覽</span></button><button id="desktopAi" type="button" title="AI Context Export"><span aria-hidden="true">AI</span><span class="rail-text">AI Context Export</span></button><button data-dock="validation" type="button" title="資料驗證"><span aria-hidden="true">✓</span><span class="rail-text">資料驗證</span></button><button data-dock="verify" type="button" title="核對與日誌"><span aria-hidden="true">≡</span><span class="rail-text">核對與日誌</span></button><button data-dock="output" type="button" title="SQL 預覽"><span aria-hidden="true">⌘</span><span class="rail-text">SQL 預覽</span></button><button id="desktopTemplates" type="button" title="範本庫"><span aria-hidden="true">▤</span><span class="rail-text">範本庫</span></button><div class="rail-foot"><button type="button" id="railHistory">v__VERSION__<br><span data-build></span><br>查看更新歷史</button>唯讀 · 禁止執行</div></aside>'''
+def source_hash(body):
+    digest=base64.b64encode(hashlib.sha256(body.encode('utf-8')).digest()).decode('ascii')
+    return "'sha256-"+digest+"'"
+
 errors=[]
 def write(p,s):
     b=s.encode('utf-8')
@@ -46,13 +50,15 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
         target=output.parent;write(target/'edition.js',code);write(target/'styles.css',css+'\n'+(ui/'styles/desktop.css').read_text(encoding='utf-8')+'\n'+(ui/'styles/navigation.css').read_text(encoding='utf-8'))
         for name,body in scripts:write(target/name,body)
         js='\n'.join('<script src="'+name+'"></script>' for name in ['edition.js']+[n for n,_ in scripts]);styles='<link rel="stylesheet" href="styles.css">';csp="script-src 'self'"
-        text=text.replace("style-src 'unsafe-inline'","style-src 'self' 'unsafe-inline'").replace("form-action 'none'","form-action 'none'; frame-src 'none'; worker-src 'none'")
+        shadow_styles=re.findall(r'<style>(.*?)</style>',text,re.S)
+        if len(shadow_styles)!=1:
+            raise SystemExit('Unexpected desktop style template')
+        text=text.replace('__ODMS_STYLE_CSP__',"style-src 'self' "+source_hash(shadow_styles[0])).replace("form-action 'none'","form-action 'none'; frame-src 'none'; worker-src 'none'")
         text=text.replace('沒有長駐 DB Session','沒有長駐 DB Session；15 分鐘閒置或 2 小時後需重新連線').replace('Database Connector · 安全連線','Desktop · 安全連線').replace('不會保存或要求 Oracle 密碼','Oracle 密碼僅暫存於原生記憶體，不傳入 WebView、不寫入磁碟').replace('Connector 啟動器','Desktop 原生視窗').replace('直接開啟 HTML 不會連接資料庫。請依 ZIP 內 README 啟動 C# Connector，並使用終端顯示的私人啟動連結。現有離線功能仍可使用。','Native Bridge 尚未就緒；請從 ODMS.Desktop.exe 啟動。現有離線功能仍可使用。')
     else:
-        combined=code+'\n'.join(body for _,body in scripts);js='<script>\n'+combined+'</script>';styles='<style>\n'+css+'</style>';csp="script-src 'unsafe-inline'"
-        if edition=='offline':
-            digest=base64.b64encode(hashlib.sha256(('\n'+combined).encode('utf-8')).digest()).decode('ascii')
-            csp="script-src 'sha256-"+digest+"'"
+        combined=code+'\n'.join(body for _,body in scripts);js='<script>\n'+combined+'</script>';styles='<style>\n'+css+'</style>'
+        csp="script-src "+source_hash('\n'+combined)
+        text=text.replace('__ODMS_STYLE_CSP__',"style-src "+source_hash('\n'+css))
     text=text.replace('<!-- ODMS_SCRIPTS -->',js).replace('<!-- ODMS_STYLES -->',styles).replace('__ODMS_SCRIPT_CSP__',csp).replace('__ODMS_EDITION_LABEL__',label+' · Oracle 19c').replace('__ODMS_BODY_CLASS__','desktop' if edition=='desktop' else '').replace('<!-- ODMS_SIDEBAR -->',sidebar if edition=='desktop' else '')
     text=text.replace('__VERSION__',version).replace('__HISTORY__',''.join(history))
     build='__ODMS_HOST_REVISION__' if edition=='legacy' else 'unknown'

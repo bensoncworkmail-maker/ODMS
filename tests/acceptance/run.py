@@ -27,7 +27,7 @@ SCENARIOS = [
     ('確認交易與環境',[185,186,193]),('切換 SQL 格式',[194,195,196]),
     ('檢閱混合結果',[197]),('篩選及匯出 CSV',[198]),
     ('窄視窗與布局記憶',[144,149,167])]
-EXTRA = {'RC19 shell','RC19 notices','RC19 isolation','generator','advanced','layout','collect','results','documents','transfer'}
+EXTRA = {f'2E.{i}' for i in range(1,16)} | {'RC19 shell','RC19 notices','RC19 isolation','generator','advanced','layout','collect','results','documents','transfer'}
 
 
 def catalog():
@@ -219,7 +219,7 @@ def main():
         rows[-1]['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
     meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
-              system=sys.platform,status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
+              system=sys.platform,phase2e=[x for x in data['passed'] if x.startswith('2E.')],status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')

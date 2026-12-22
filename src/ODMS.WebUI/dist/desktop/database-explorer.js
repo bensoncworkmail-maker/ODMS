@@ -8,7 +8,7 @@ dialog.append(host);
 document.body.append(dialog);
 const $=id=>root.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const icons={menu:'M4 6h16M4 12h16M4 18h16',db:'M3 6a9 4 0 1 0 18 0A9 4 0 1 0 3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0',star:'M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',fold:'M5 9l7-6 7 6M5 15l7 6 7-6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',folder:'M3 6h7l2 2h9v12H3z',table:'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',pin:'M8 3h8l-1 7 4 4H5l4-4zM12 14v7',copy:'M8 8h12v13H8zM15 5V3H4v13h1',loc:'M3 12h18M12 3v18M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0'};
+const icons={menu:'M3 4h18v16H3zM10 4v16M5 8h3m-3 4h3',db:'M3 6a9 4 0 1 0 18 0A9 4 0 1 0 3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0',star:'M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',fold:'M5 9l7-6 7 6M5 15l7 6 7-6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',folder:'M3 6h7l2 2h9v12H3z',table:'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',pin:'M8 3h8l-1 7 4 4H5l4-4zM12 14v7',copy:'M8 8h12v13H8zM15 5V3H4v13h1',loc:'M3 12h18M12 3v18M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 function highlight(s,q){
  if(!q)return esc(s);
@@ -269,7 +269,18 @@ function select(t){
     for(const entry of tabs){
         const tab=el('div',undefined,'tab'+(entry===t?' active':''));
         const title=entry.owner+'.'+entry.name+' · '+entry.type;
-        const pick=button((entry.pin?'◆ ':'')+title,()=>select(entry));pick.title=title;
+        const label=tabs.some(x=>x.name===entry.name&&x.owner!==entry.owner)?title:entry.name+' · '+entry.type;
+        const pick=button((entry.pin?'◆ ':'')+(entry.alias||label),()=>{if(entry!==current)select(entry)});pick.title=title;
+        pick.setAttribute('aria-selected',String(entry===t));
+        const rename=()=>{const v=prompt('分頁名稱',entry.alias||entry.name);if(v!=null&&v.length<=100){entry.alias=v.trim();select(current)}};
+        pick.ondblclick=rename;
+        pick.oncontextmenu=e=>{
+            e.preventDefault();popup(title,
+                button(entry.pin?'取消固定':'固定分頁',()=>{clearTools();entry.pin=!entry.pin;select(current)}),
+                button('重新命名',()=>{clearTools();rename()}),
+                button('複製完整名稱',()=>copyText(entry.owner+'.'+entry.name)),
+                button('關閉其他未固定分頁',()=>{clearTools();closed=[...tabs.filter(x=>x!==entry&&!x.pin),...closed].slice(0,5);tabs=tabs.filter(x=>x===entry||x.pin);select(entry)}))
+        };
         const close=button('×',()=>{
             closed.unshift(entry);closed.length=Math.min(5,closed.length);
             tabs=tabs.filter(x=>x!==entry);select(entry===current?tabs.at(-1):current);
@@ -279,6 +290,7 @@ function select(t){
             e.preventDefault();const from=tabs.findIndex(x=>x.key===dragKey),to=tabs.indexOf(entry);
             if(from>=0&&to>=0){tabs.splice(to,0,tabs.splice(from,1)[0]);select(current)}
         };
+        pick.onauxclick=e=>{if(e.button===1)close.click()};
         close.title='關閉分頁';close.disabled=entry.pin;tab.append(pick,close);$('tabs').append(tab);
     }
     if(closed.length)$('tabs').append(button('重開分頁',()=>{if(tabs.length>=12)return note('請先關閉分頁');const x=closed.shift();tabs.push(x);select(x)}));
@@ -301,7 +313,7 @@ async function openItem(d,section,offset=0,line=0,term=''){
     if(!data)return;
     if(prev&&!tabs.includes(prev))return;
     if(data.section!==section||[0,1,3,4,6].some(i=>data.item[i]!==d.row[i]))return note('物件已變更，請重新搜尋。');
-    const t={...d,section,offset,line,term,pin:prev?.pin,wrap:prev?.wrap};
+    const t={...d,section,offset,line,term,pin:prev?.pin,alias:prev?.alias,wrap:prev?.wrap};
     closed=closed.filter(x=>x.key!==t.key);
     if(prev)tabs[tabs.indexOf(prev)]=t;else tabs.push(t);
     t.panel=el('div');t.panel.style.display='contents';

@@ -20,13 +20,18 @@ with sync_playwright() as pw:
     if os.environ.get('ODMS_TEST_INLINE')=='1':
         text=(root/'index.html').read_text(encoding='utf-8')
         assert "script-src 'self'" in text and "connect-src 'none'" in text
-        text=text.replace("script-src 'self'","script-src 'unsafe-inline'")
+        import hashlib,base64
+        def csp_hash(body):
+            return "'sha256-"+base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()+"'"
         text=text.replace('<link rel="stylesheet" href="styles.css">','<style>'+ (root/'styles.css').read_text(encoding='utf-8')+'</style>')
         def inline(m):
             code=(root/m[1]).read_text(encoding='utf-8').replace("location.origin==='https://odms.local'","true")
             return '<script>'+code+'</script>'
         text=re.sub(r'<script src="([^"]+)"></script>',inline,text)
         inline_document=text.replace('<script>','<script>'+mock+"{const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}});}"+"if(!crypto.randomUUID){let n=0;crypto.randomUUID=()=>('00000000-0000-4000-8000-'+String(++n).padStart(12,'0'));}</script><script>",1)
+        for tag in ('script','style'):
+            bodies=re.findall('<'+tag+'>(.*?)</'+tag+'>',inline_document,re.S)
+            inline_document=inline_document.replace(tag+"-src 'self'",tag+"-src "+' '.join(map(csp_hash,bodies)))
         page.set_content(inline_document)
         print('NOTE mock inline harness; production origin/CSP and external asset loading NOT RUN')
     else:
@@ -52,6 +57,12 @@ with sync_playwright() as pw:
         dev_click('貼上資料')
         page.fill('.devModal textarea',text)
         page.locator('.devModal').get_by_role('button',name='匯入',exact=True).click()
+    def accept_mapping():
+        dialog=page.locator('.devModal')
+        apply=dialog.get_by_text('套用至資料表',exact=True)
+        expect(apply).to_be_disabled()
+        dialog.get_by_text('已核對映射',exact=False).locator('input').check()
+        apply.click()
     paste_rows("000323\tTEST\tA\tO'Brien\n000324\tTEST\tB\t中文")
     page.keyboard.press('Control+Enter')
     result=page.input_value('#devOutput')
@@ -513,6 +524,7 @@ with sync_playwright() as pw:
         assert "DATE '2026-12-21'" in page.input_value('#devOutput')
     print('PASS v5 empty and populated 5/25/50/100 columns at four widths')
     paste_rows("ADDRESS1\tPARTY_ID\tFROM_DATE\nO'Brien\t0001\t2026-12-21\nNorth\t0002\t2026-12-22")
+    accept_mapping()
     dev_click('欄位設定')
     page.locator('.devModal').get_by_text('按欄名配對',exact=True).click()
     assert page.locator('.devModal [aria-label="來源欄"]').first.input_value()=='2'
@@ -563,6 +575,7 @@ with sync_playwright() as pw:
     print('PASS RC18 mapped filter and grid counters')
     print('PASS v5 header matching, SQL links, Shift range, undo/redo, hide/reveal and auto-fit')
     paste_rows("PARTY_ID\tFROM_DATE\n"+'\n'.join(str(i)+'\t2026-12-21' for i in range(25))+"\n26\t2026-02-30")
+    accept_mapping()
     dev_click('產生 SQL')
     assert not page.input_value('#devOutput')
     page.locator('.devNotice button').first.click()
@@ -581,6 +594,16 @@ with sync_playwright() as pw:
     assert not errors and not external,(errors,external)
     print('PASS v5 error on page two, correction, Classic/Split/Focus, zero bridge requests')
     paste_rows("PARTY_ID\tADDRESS1\n001\tSample")
+    page.locator('.devModal').get_by_text('已核對映射',exact=False).locator('input').check()
+    expect(page.locator('.devModal').get_by_text('套用至資料表',exact=True)).to_be_disabled()
+    page.locator('.devModal').get_by_text('取消',exact=True).click()
+    expect(page.locator('.devModal textarea')).to_have_value("PARTY_ID\tADDRESS1\n001\tSample")
+    page.locator('.devModal').get_by_text('關閉 ×',exact=True).click()
+    assert page.input_value('#devOutput').count('INSERT INTO')==26
+    # Independently verify that a manual change cannot bypass required-column validation.
+    dev_click('欄位設定')
+    page.locator('.devModal [aria-label="來源欄"]').nth(1).select_option(index=0)
+    page.locator('.devModal').get_by_text('套用',exact=True).click()
     dev_click('產生 SQL')
     expect(page.locator('.devNotice')).to_contain_text('FROM_DATE')
     assert not page.input_value('#devOutput')
@@ -640,6 +663,7 @@ with sync_playwright() as pw:
         assert not page.input_value('#devOutput')
     print('PASS RC12 invalid input, required fields, excess precision, escaped diagnostics and blocked batch')
     paste_rows('1\t2026-01-01T01:30:00.123000000+08:00\t\t \t\t\tTest\n2\t2026-01-01T00:00:00Z\t\t\t\t\tTest')
+    accept_mapping()
     assert not page.input_value('#devOutput')
     dev_click('日期轉換')
     modal=page.locator('.devModal')
@@ -655,6 +679,7 @@ with sync_playwright() as pw:
     dev_click('重做')
     assert page.input_value('[data-cell="1-1"]')=='2026-01-01 00:00:00'
     paste_rows('1\t2026-01-01T00:00:00Z\t\t\t\t\tTest\n2\t2026-02-01T00:00:00Z\t\t\t\t\tTest')
+    accept_mapping()
     page.locator('.sheetScroll tbody tr').nth(1).locator('input[type=checkbox]').first.uncheck()
     dev_click('日期轉換')
     modal.locator('input[type=checkbox]').check()
@@ -686,7 +711,6 @@ with sync_playwright() as pw:
     page.add_init_script(mock)
     page.route('**/*',route)
     if os.environ.get('ODMS_TEST_INLINE')=='1':
-        page.set_content(inline_document)
     else:
         page.goto('https://odms.local/index.html')
     # RC14 · synthetic clipboard only. Never access the workstation clipboard.
