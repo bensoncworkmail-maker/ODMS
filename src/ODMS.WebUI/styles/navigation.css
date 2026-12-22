@@ -296,3 +296,11 @@ body.work main{padding-bottom:105px}
 .desktop #preview tbody td[tabindex]:focus-within{outline:2px solid #087367;outline-offset:-2px}
 .desktop #preview textarea{min-width:160px;max-width:480px;padding:6px}
 .desktop #desktopProfileSummary+label{display:flex;align-items:center;gap:7px;margin:8px 0}
+#ui #intro select[aria-label="批次布局"],#ui .rvRow>select{width:auto;max-width:100%}
+#ui .rvRow>input[type=search]{width:min(240px,100%)}
+#ui .reviewSpace button.go{color:#fff;background:#086c63}
+#ui .reviewSpace button.go:hover{background:#05574f}
+#ui .rvRow button{white-space:nowrap}
+#ui .rvRow h2{margin-right:auto}
+#ui .rvPair select{overflow:hidden;text-overflow:ellipsis}
+#ui .rvPanel .rvRow>b{overflow-wrap:anywhere}
