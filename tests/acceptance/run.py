@@ -62,9 +62,13 @@ def gate(checks, rows, screens, sizes):
 def execute(name, args, timeout=300, optional=False):
     start=time.monotonic()
     print('CHECK',name,flush=True)
+    env={**os.environ,'PYTHONUTF8':'1'}
+    # Never pass pwsh's module search path to Windows PowerShell or vice versa.
+    if args[0] in ENGINES.values():
+        env={k:v for k,v in env.items() if k.lower()!='psmodulepath'}
     try:
         result=subprocess.run(args,cwd=ROOT,capture_output=True,encoding='utf-8',
-                              errors='replace',timeout=timeout,env={**os.environ,'PYTHONUTF8':'1'})
+                              errors='replace',timeout=timeout,env=env)
         code=result.returncode
         log=result.stdout+'\n'+result.stderr
     except (OSError, subprocess.TimeoutExpired) as exc:

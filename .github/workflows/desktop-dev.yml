@@ -65,6 +65,7 @@ jobs:
             }
           }
       - name: Automated acceptance and visual regression
+        shell: cmd
         if: ${{ !cancelled() }}
         timeout-minutes: 12
         env:

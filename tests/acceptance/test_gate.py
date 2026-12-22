@@ -78,6 +78,17 @@ class GateTests(unittest.TestCase):
         from recovery import diagnostic
         self.assertEqual(diagnostic('password=secret PROFILE_ID /private/person',1),'exit=1 · PROFILE_ID')
 
+    def test_engine_isolation(self):
+        from unittest.mock import patch
+        from recovery import POLICY
+        from run import execute
+        import subprocess
+        for key in ('Portable PS7','Portable PS5.1','Connector PS5.1','Connector PS7'):
+            with patch.dict('os.environ',{'PSModulePath':'other-version'}), patch('subprocess.run') as child:
+                child.return_value=subprocess.CompletedProcess([],0,'','')
+                execute(key,POLICY[key])
+                self.assertFalse(any(k.lower()=='psmodulepath' for k in child.call_args.kwargs['env']))
+
     def test_policy_inventory(self):
         from recovery import PROJECTS, PYTHON, POLICY
         from run import ROOT

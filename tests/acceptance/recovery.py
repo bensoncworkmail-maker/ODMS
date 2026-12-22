@@ -2,7 +2,6 @@
 import base64
 import json
 import os
-import re
 import sys
 
 PROJECTS = 'DesktopPolicyChecks GovernanceChecks EnterpriseChecks'.split()
@@ -11,7 +10,8 @@ PYTHON = ('profile_validation pilot_policy commit_policy phase6a_policy offline 
 ENGINES = {'Connector PS5.1': 'powershell.exe', 'Connector PS7': 'pwsh.exe'}
 POLICY = {k: ['dotnet','run','--project','tests/'+k,'--no-build','--no-restore'] for k in PROJECTS}
 POLICY.update({k:[sys.executable,'tests/test_'+k+'.py'] for k in PYTHON})
-POLICY['Portable'] = ['powershell.exe','-NoProfile','-NonInteractive','-File','tools/Test-Portable.ps1']
+POLICY['Portable PS7'] = ['pwsh.exe','-NoProfile','-NonInteractive','-File','tools/Test-Portable.ps1']
+POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-File','tools/Test-Portable.ps1']
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Integrity','Baseline','Assets','Build','Audit','Gate tests',
@@ -21,7 +21,10 @@ REQUIRED = set(POLICY) | {'Integrity','Baseline','Assets','Build','Audit','Gate 
 def diagnostic(log, code):
     # Log only fixed signals, never stderr, arguments, user paths or matched values.
     signals = ['PROFILE_ID','PROFILE_COUNT','PROFILE_ROUTINES','TimeoutExpired','FileNotFoundError',
-               'PermissionError','AssertionError','TimeoutError','PILOT_DISABLED',
+               'PermissionError','CommandNotFoundException','Get-FileHash','FileNotFoundException',
+               'ParameterBindingException','PSSecurityException','UnauthorizedAccessException',
+               'Invalid manifest line','Required manifest entries missing','Manifest missing',
+               'Expected rejection','Hash mismatch','Unexpected file','AssertionError','TimeoutError','PILOT_DISABLED',
                'Diagnostic did not stop before DNS','Execution gate not enforced',
                'authorized profiles (200)','Incorrect engine','ModuleNotFoundError']
     found = [s for s in signals if s in log]
