@@ -45,7 +45,7 @@ def exercise():
                 return
             r.fulfill(path=UI/path,content_type={'html':'text/html','css':'text/css','js':'text/javascript'}[path.rsplit('.',1)[1]])
         p.route('**/*',route)
-        p.add_init_script(mock)
+        p.add_init_script(mock.replace('status:200,data}}','status:200,ticket:m.id,data}}'))
         p.goto('https://odms.local/index.html')
         p.click('#signal')
         p.select_option('#dbProfile','DEV_READ')
@@ -184,6 +184,7 @@ def exercise():
             hit('開始整理',pop)
             with p.expect_download() as event:
                 hit('下載 ZIP',pop)
+            assert re.fullmatch(r'ODMS_DDL_[0-9]{8}_[0-9]{6}\.zip',event.value.suggested_filename)
             with zipfile.ZipFile(event.value.path()) as z:
                 records=json.loads(z.read('manifest.json'))['records']
                 assert len(records)==5 and len(z.namelist())==7 and z.testzip() is None
@@ -192,6 +193,35 @@ def exercise():
                     suffix='_2' if not numbered and i==5 else ''
                     assert r['path']==f"HR_SCHEMA/TABLE/{prefix}{r['name']}{suffix}.sql"
                     assert 'CREATE TABLE '+r['name'] in z.read(r['path']).decode()
+        # Simulate host acknowledgements without opening an OS dialog or exposing any user data.
+        p.evaluate("""()=>{
+            chrome.webview.emitVersion({ddlOutput:true});
+            const original=chrome.webview.postMessage;
+            window.restoreHost=()=>{chrome.webview.postMessage=original;nativeDdlOutput=false};
+            chrome.webview.postMessage=m=>{
+                if(m.command!=='copyDdl')return original(m);
+                window.nativeCopy=m.payload;
+                chrome.webview.emitVersion({id:m.id,status:200,data:{state:'COPIED'}})
+            }
+        }""")
+        right_copy()
+        expect(pop).to_have_count(0)
+        assert p.evaluate("""()=>Object.keys(nativeCopy).join()==='tickets'&&nativeCopy.tickets.length===5&&
+            nativeCopy.tickets.every(id=>requests.some(m=>m.id===id&&m.payload.section==='ddl'))""")
+        nodes.first.click(button='right')
+        hit('匯出 DDL…',pop)
+        pop.locator('select').select_option(index=1)
+        hit('開始整理',pop)
+        for state,msg in [('cancelled','已取消儲存'),('blocked','安全檢查'),('failed','儲存失敗'),('saved','檔案已儲存')]:
+            with p.expect_download() as event:
+                hit('下載 ZIP',pop)
+            assert event.value.path().stat().st_size>0
+            expect(pop).to_contain_text('正在等候儲存確認')
+            p.evaluate("""state=>chrome.webview.emitVersion({downloadUri:[...ddlDownloads.keys()][0],downloadState:state})""",state)
+            expect(pop).to_contain_text(msg)
+        close()
+        p.evaluate('restoreHost()')
+        print('PASS DE51–60 native references, timestamped ZIP, completion, rejection and cancellation')
         p.evaluate('window.aiFixture=originalFixture;true')
         right_copy()
         expect(pop).to_contain_text('資料不完整')

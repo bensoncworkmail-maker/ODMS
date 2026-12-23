@@ -388,12 +388,45 @@ function archivePath(t,ext,paths,index){
     paths.add(path.toUpperCase());
     return path
 }
-async function copyDefinitions(text,count){
+function archiveName(){
+    const d=new Date(),two=n=>String(n).padStart(2,'0');
+    return 'ODMS_DDL_'+d.getFullYear()+two(d.getMonth()+1)+two(d.getDate())+'_'+two(d.getHours())+two(d.getMinutes())+two(d.getSeconds())+'.zip'
+}
+function saveDefinitions(name,data,mime){
+    if(!nativeDdlOutput)return downloadText(name,data,mime);
+    const panel=overlay;
+    if(!panel||panel.dataset.saving)return;
+    panel.dataset.saving='true';
+    const status=panel.querySelector('.saveStatus')||el('p',undefined,'saveStatus');
+    status.setAttribute('role','status');status.textContent='正在等候儲存確認…';panel.prepend(status);
+    const link=el('a'),url=URL.createObjectURL(new Blob([data],{type:mime}));
+    const timer=setTimeout(()=>finish('unknown'),180000);
+    function finish(state){
+        clearTimeout(timer);ddlDownloads.delete(url);URL.revokeObjectURL(url);
+        if(!panel.isConnected)return;
+        delete panel.dataset.saving;
+        status.textContent=({saved:'檔案已儲存。',cancelled:'已取消儲存。',blocked:'下載遭安全檢查阻擋，請檢查檔名。',
+            extension:'副檔名不符，請保留原副檔名。',failed:'儲存失敗，請檢查磁碟空間和寫入權限。'})[state]||'未收到儲存結果，請先檢查目的地。'
+    }
+    ddlDownloads.set(url,finish);
+    try{link.href=url;link.download=name;document.body.append(link);link.click()}
+    catch{finish('failed')}
+    finally{link.remove()}
+}
+async function copyDefinitions(text,count,tickets){
     const summary=count+' 個物件的 DDL，共 '+text.length.toLocaleString()+' 個字元';
     const panel=overlay;
     if(!panel?.isConnected||panel.dataset.writing)return;
     panel.dataset.writing='true';
-    const ok=await writeExplorerDDL(text,panel);
+    let ok=false,reason='';
+    if(nativeDdlOutput){
+        try{
+            const response=await copyNativeDefinitions(tickets);
+            const {state}=await response.json();
+            ok=response.ok&&state==='COPIED';
+            reason=({CLIPBOARD_BUSY:'剪貼簿使用中。',INACTIVE:'視窗未啟用或連線已變更。',DDL_EXPIRED:'定義已失效，請重新取得。',BUSY:'正在複製。'})[state]||'Windows 寫入失敗。'
+        }catch{reason='未收到 Windows 回覆。'}
+    }else ok=await writeExplorerDDL(text,panel);
     if(panel!==overlay||!dialog.open||!panel.isConnected)return;
     delete panel.dataset.writing;
     if(ok){
@@ -409,12 +442,12 @@ async function copyDefinitions(text,count){
     }
     const preview=el('textarea',undefined,'ddlPreview');
     preview.readOnly=true;preview.value=text;preview.setAttribute('aria-label','DDL 預覽');
-    popup('無法寫入剪貼簿',el('p','已取得 '+summary+'。請切回 ODMS 重試或全選後按 Ctrl+C。'),
-        button('重新複製',()=>copyDefinitions(text,count),'primary'),
+    popup('無法寫入剪貼簿',el('p',reason+'已取得 '+summary+'。請切回 ODMS 重試或全選後按 Ctrl+C。'),
+        button('重新複製',()=>copyDefinitions(text,count,tickets),'primary'),
         button('全選',()=>{preview.focus();preview.select()}),
         button('儲存 SQL',()=>{
             if(confirm('確認已獲授權將 '+count+' 份 DDL 另存至本機？'))
-                downloadText('ODMS_DDL.sql',text,'text/plain')
+                saveDefinitions('ODMS_DDL.sql',text,'text/plain')
         }),preview)
 }
 function exportOptions(a){
@@ -429,7 +462,7 @@ function exportOptions(a){
 async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
     if(a.length>100)return popup('超過上限',el('p','每批最多 100 個物件，請縮小範圍。'));
     const id=startTask(copy?'複製 DDL':'整理 DDL',a.length);if(!id)return;
-    const queue=[...a],seen=new Set(a.map(x=>x.key)),files={},records=[],paths=new Set();
+    const queue=[...a],seen=new Set(a.map(x=>x.key)),files={},records=[],paths=new Set(),tickets=[];
     let size=0;
     for(let i=0;i<queue.length;i++){
         const t=queue[i];
@@ -447,6 +480,7 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
         const ext=t.type==='PACKAGE'?'pks':t.type==='PACKAGE BODY'?'pkb':'sql';
         rec.path=archivePath(t,ext,paths,numbered?i+1:0);
         rec.status='成功';
+        if(copy)tickets.push(d.ddlTicket);
         files[rec.path]=(comments?'-- '+safePart(t.type)+' '+safePart(t.owner)+'.'+safePart(t.name)+'\n':'')+sql;
         if(!isTable(t))continue;
         for(const [enabled,key,kind] of [[indexes,'indexes','INDEX'],[triggers,'triggers','TRIGGER']]){
@@ -468,7 +502,7 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
     if(task!==id)return;
     task=null;
     const n=Object.keys(files).length,partial=n!==records.length;
-    const copyReady=()=>copyDefinitions(Object.values(files).join('\n\n'),n);
+    const copyReady=()=>copyDefinitions(Object.values(files).join('\n\n'),n,tickets);
     if(copy&&!partial)return copyReady();
     const table=reportTable(['Owner','名稱','類型','結果'],records.map(r=>[r.owner,r.name,r.type,r.status]));
     const nodes=[el('p',copy?'資料不完整，未複製任何 DDL。':'請確認本機儲存權限。僅供審閱，非部署腳本。'),table];
@@ -478,11 +512,11 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
         if(zip){
             const extra={'manifest.json':JSON.stringify({executionValidated:false,records},null,2),
                 'export-summary.html':'<!doctype html><meta charset="utf-8"><title>ODMS</title><h1>ODMS · DDL 匯出摘要</h1>'+table.outerHTML};
-            downloadText('ODMS_DDL.zip',aiZip({...files,...extra}),'application/zip')
-        }else downloadText((n===1?safePart(records.find(r=>r.path).name):'ODMS_DDL')+'.sql','-- ODMS review only\n'+Object.values(files).join('\n\n'),'text/plain');
-        clearTools()
+            saveDefinitions(archiveName(),aiZip({...files,...extra}),'application/zip')
+        }else saveDefinitions((n===1?safePart(records.find(r=>r.path).name):'ODMS_DDL')+'.sql','-- ODMS review only\n'+Object.values(files).join('\n\n'),'text/plain');
+        if(!nativeDdlOutput)clearTools()
     },'primary'));
-    popup('成功 '+n+' / '+records.length,...nodes)
+    popup('DDL 取得成功 '+n+' / '+records.length,...nodes)
 }
 async function bulkSummary(input){
     const a=input.filter(isTable);

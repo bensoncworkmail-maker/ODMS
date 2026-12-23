@@ -1,0 +1,61 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+
+namespace ODMS.Desktop;
+
+// Dispatcher only. The renderer can reference recent complete metadata, never supply clipboard text.
+internal sealed class DdlClipboard {
+    const int Limit=8*1024*1024;
+    readonly Queue<(string Ticket,string Text)> entries=new();
+    int length;
+    long generation;
+    bool writing;
+
+    internal void Clear(){entries.Clear();length=0;generation++;}
+
+    internal string? Remember(JsonElement result){
+        if(!result.TryGetProperty("ddlStatus",out var status)||status.GetString()!="collected"||
+           result.GetProperty("hasMore").GetBoolean()||result.GetProperty("limitReached").GetBoolean())return null;
+        var rows=result.GetProperty("rows");
+        if(rows.GetArrayLength()!=1||rows[0].GetArrayLength()!=1)return null;
+        var text=rows[0][0].GetString();
+        if(string.IsNullOrWhiteSpace(text)||text.Length>256*1024||text.Contains('\0'))return null;
+        while(entries.Count>=100||length+text.Length>Limit)length-=entries.Dequeue().Text.Length;
+        var ticket=Guid.NewGuid().ToString("D");
+        entries.Enqueue((ticket,text));length+=text.Length;
+        return ticket;
+    }
+
+    internal async Task<string> Write(JsonElement payload,Func<bool> active,Action<string>? writer=null){
+        if(writing)return "BUSY";
+        if(payload.ValueKind!=JsonValueKind.Object||payload.EnumerateObject().Count()!=1||
+           !payload.TryGetProperty("tickets",out var ids)||ids.ValueKind!=JsonValueKind.Array||
+           ids.GetArrayLength() is <1 or >100)return "INVALID_REQUEST";
+        var used=new HashSet<string>();
+        var parts=new List<string>();
+        foreach(var id in ids.EnumerateArray()){
+            if(id.ValueKind!=JsonValueKind.String||id.GetString() is not string key||!used.Add(key))return "INVALID_REQUEST";
+            var part=entries.FirstOrDefault(x=>x.Ticket==key).Text;
+            if(part is null)return "DDL_EXPIRED";
+            parts.Add(part);
+        }
+        var text=string.Join("\n\n",parts);
+        var epoch=generation;
+        writing=true;
+        try{
+            for(int i=0;i<4;i++){
+                if(generation!=epoch||!active())return "INACTIVE";
+                try{
+                    if(writer is null)Clipboard.SetText(text,TextDataFormat.UnicodeText);
+                    else writer(text);
+                    return "COPIED";
+                }catch(ExternalException){
+                    if(i<3)await Task.Delay(60*(i+1));
+                }
+            }
+            return "CLIPBOARD_BUSY";
+        }catch(Exception){return "WRITE_FAILED";}
+        finally{writing=false;}
+    }
+}

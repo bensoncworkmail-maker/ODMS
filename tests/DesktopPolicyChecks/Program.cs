@@ -9,6 +9,8 @@ try {
     JsonElement Payload(string value){using var d=JsonDocument.Parse(value);return d.RootElement.Clone();}
     Check(new[]{"ODMS_DDL.zip","ODMS_AI_Context.zip","ODMS_AI_Context.md","table.sql","list.csv","report.json","impact.txt"}.All(DesktopDownloadPolicy.Allows),"reviewed download formats");
     Check(!new[]{"other.zip","ODMS_DDL.zip.exe","odms_ddl.zip","../ODMS_DDL.zip","ODMS_DDL.md","report.html","file:report.sql"}.Any(DesktopDownloadPolicy.Allows),"reject unrelated archives, paths and unapproved downloads");
+    Check(new[]{"ODMS_DDL (1).zip","ODMS_DDL_20261223_115402.zip","ODMS_DDL_20261223_115402 (2).zip"}.All(DesktopDownloadPolicy.Allows),"DDL timestamps and duplicate names");
+    Check(!new[]{"ODMS_DDL_20260231_010203.zip","ODMS_DDL_20261223_246000.zip","ODMS_DDL (0).zip","ODMS_AI_Context (1).zip","ODMS_DDL_new.zip","ODMS_DDL_20261223_115402.zip.exe","..\\ODMS_DDL.zip"}.Any(DesktopDownloadPolicy.Allows),"reject invalid DDL names and unrelated variants");
     Check(service.LoadProfiles().Count==0,"missing profiles => offline only");
     Check(!DesktopReadService.Allows("pilot/run")&&!DesktopReadService.Allows("execute")&&!DesktopReadService.Allows("sql")&&!DesktopReadService.Allows("profiles/save")&&!DesktopReadService.Allows("profiles/delete"),"execution / arbitrary SQL absent from allowlist");
     Check(!MetadataBrowser.FullSource(new Profile{ProceduresView="HR.FILTERED"})&&!MetadataBrowser.FullSource(new Profile{ArgumentsView="HR.FILTERED"}),"filtered routine metadata blocks source search");

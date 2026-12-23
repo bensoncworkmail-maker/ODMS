@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -41,9 +42,39 @@ internal static class Program
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern int CountClipboardFormats();
 
+    static string Stage(DdlClipboard cache,string text) =>
+        cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="collected",rows=new[]{new[]{text}},hasMore=false,limitReached=false}))
+        ?? throw new InvalidOperationException("Definition rejected");
+
+    static async Task ClipboardPolicy()
+    {
+        var cache=new DdlClipboard();
+        var key=Stage(cache,"CREATE TABLE T (ID NUMBER)");
+        var request=JsonSerializer.SerializeToElement(new{tickets=new[]{key}});
+        int calls=0;
+        void Busy(string text){calls++;if(calls<3)throw new System.Runtime.InteropServices.ExternalException();}
+        if(await cache.Write(request,()=>true,Busy)!="COPIED"||calls!=3)throw new InvalidOperationException("Retry");
+        foreach(var invalid in new[]{
+            JsonSerializer.SerializeToElement(new{text="arbitrary"}),
+            JsonSerializer.SerializeToElement(new{tickets=new[]{key,key}}),
+            JsonSerializer.SerializeToElement(new{tickets=new[]{key,"unknown"}}),
+            JsonSerializer.SerializeToElement(new{tickets=new[]{key},extra=true})
+        })if(await cache.Write(invalid,()=>true,Busy)=="COPIED")throw new InvalidOperationException("Invalid input");
+        if(await cache.Write(request,()=>false,Busy)!="INACTIVE")throw new InvalidOperationException("Inactive");
+        int attempts=0;
+        if(await cache.Write(request,()=>true,_=>{attempts++;throw new System.Runtime.InteropServices.ExternalException();})!="CLIPBOARD_BUSY"||attempts!=4)
+            throw new InvalidOperationException("Unbounded clipboard retries");
+        if(cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="unavailable"}))!=null)
+            throw new InvalidOperationException("Unavailable metadata");
+        cache.Clear();
+        if(await cache.Write(request,()=>true,Busy)!="DDL_EXPIRED"||calls!=3)throw new InvalidOperationException("Stale ticket");
+        Console.WriteLine("WPF Clipboard policy PASS");
+    }
+
     // Synthetic data only. Never snapshot an existing clipboard or expose its contents in logs.
     static async Task ClipboardProbe(MainWindow window, CoreWebView2 core)
     {
+        await ClipboardPolicy();
         window.Activate();
         window.Browser.Focus();
         await Task.Delay(200);
@@ -54,7 +85,7 @@ internal static class Program
         }
         var stamp=Guid.NewGuid().ToString("N");
         string expected=string.Join("\n\n",Enumerable.Range(1,5).Select(i=>$"-- {stamp} {i}\nCREATE TABLE TEST_{i} (ID NUMBER)"));
-        var literal=System.Text.Json.JsonSerializer.Serialize(expected);
+        var literal=JsonSerializer.Serialize(expected.Split("\n\n").Select(part=>Stage(window.Ddl,part)).ToArray());
         if (CountClipboardFormats()!=0)
         {
             Console.WriteLine("WPF Clipboard NOT RUN (changed)");
@@ -62,15 +93,9 @@ internal static class Program
         }
         await core.ExecuteScriptAsync($$"""
             (()=>{
-                const dialog=document.createElement('dialog');
-                document.body.append(dialog);dialog.showModal();
-                const panel=document.createElement('div');
-                dialog.append(panel);
-                const root=panel.attachShadow({mode:'open'});
-                const box=document.createElement('div');root.append(box);
                 window.probeDDL='pending';
-                writeExplorerDDL({{literal}},box).then(ok=>window.probeDDL=ok?'ok':'denied')
-                    .finally(()=>dialog.remove());
+                copyNativeDefinitions({{literal}}).then(r=>r.json()).then(data=>window.probeDDL=data.state)
+                    .catch(()=>window.probeDDL='error');
             })()
             """);
         for (int i=0;i<50;i++)
@@ -78,7 +103,7 @@ internal static class Program
             await Task.Delay(100);
             var result=await core.ExecuteScriptAsync("window.probeDDL");
             if (result=="\"pending\"") continue;
-            if (result!="\"ok\"") break;
+            if (result!="\"COPIED\"") throw new InvalidOperationException("DDL native write refused");
             if (Clipboard.GetText().ReplaceLineEndings("\n")==expected)
             {
                 Console.WriteLine("WPF Clipboard PASS (5 synthetic definitions)");

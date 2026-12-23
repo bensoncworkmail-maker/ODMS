@@ -3,7 +3,7 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "ROOT=%~dp0"
 if not exist "%ROOT%tests\acceptance\run.py" set "ROOT=C:\Tools\ODMS-Preview\"
 if not exist "%ROOT%tests\acceptance\run.py" (
- echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.22.1 checkout.
+ echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.22.2 checkout.
  goto fail
 )
 pushd "%ROOT%" || goto fail

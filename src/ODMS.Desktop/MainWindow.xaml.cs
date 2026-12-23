@@ -16,6 +16,7 @@ public partial class MainWindow : Window {
     const int RequestLimit=64*1024, ResponseLimit=8*1024*1024;
     readonly string dataDirectory;
     DesktopReadService? service;
+    internal readonly DdlClipboard Ddl=new();
     readonly ReadOnlySession session=new();
     readonly DispatcherTimer sessionTimer=new(){Interval=TimeSpan.FromSeconds(5)};
     CancellationTokenSource? operation;
@@ -27,7 +28,7 @@ public partial class MainWindow : Window {
         dataDirectory=directory;
         InitializeComponent();WindowPreferences.Restore(this,dataDirectory);Loaded+=Initialize;Closing+=OnClosing;sessionTimer.Tick+=(_,_)=>{if(operation is null&&session.Expired)ClearSession(true);};sessionTimer.Start();}
     void ClearSession(bool notify=false){
-        session.Clear();
+        Ddl.Clear();session.Clear();
         if(notify&&!closing&&Trusted(Browser.Source?.AbsoluteUri))try{Browser.CoreWebView2.PostWebMessageAsJson("{\"sessionState\":\"disconnected\"}");}catch{/* renderer unavailable */}
     }
     void OpenConfigurationFolder(object sender,RoutedEventArgs e){
@@ -98,7 +99,7 @@ public partial class MainWindow : Window {
     }
     static void SendIdentity(CoreWebView2 core, bool showAbout) =>
         core.PostWebMessageAsJson(JsonSerializer.Serialize(new {
-            buildRevision=BuildIdentity.Revision, hostVersion=BuildIdentity.Version, showAbout
+            ddlOutput=true, buildRevision=BuildIdentity.Revision, hostVersion=BuildIdentity.Version, showAbout
         }));
     static bool Trusted(string? uri)=>Uri.TryCreate(uri,UriKind.Absolute,out var u)&&u.GetLeftPart(UriPartial.Path)==Entry&&u.Query.Length==0&&u.UserInfo.Length==0;
     async void Initialize(object sender,RoutedEventArgs e){
@@ -143,14 +144,37 @@ public partial class MainWindow : Window {
     }
     void SaveDownload(object? sender,CoreWebView2DownloadStartingEventArgs e){
         var deferral=e.GetDeferral();
+        var download=e.DownloadOperation;
+        var uri=download.Uri;
+        bool accepted=false,finished=false;
+        void Report(string state){
+            if(!accepted||finished)return;
+            finished=true;
+            if(closing||!Trusted(Browser.Source?.AbsoluteUri))return;
+            try{Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{downloadUri=uri,downloadState=state}));}
+            catch{/* closed renderer */}
+        }
+        void Changed(object? source,object args){
+            if(download.State==CoreWebView2DownloadState.InProgress)return;
+            download.StateChanged-=Changed;
+            Report(download.State==CoreWebView2DownloadState.Completed?"saved":"failed");
+        }
         try{
             e.Cancel=true;e.Handled=true;
-            if(closing||!Trusted(Browser.Source?.AbsoluteUri)||!e.DownloadOperation.Uri.StartsWith("blob:https://odms.local/",StringComparison.Ordinal))return;
+            if(closing||!Trusted(Browser.Source?.AbsoluteUri)||!uri.StartsWith("blob:https://odms.local/",StringComparison.Ordinal))return;
+            accepted=true;
             var name=Path.GetFileName(e.ResultFilePath);
-            if(!DesktopDownloadPolicy.Allows(name))return;
-            var dialog=new SaveFileDialog{FileName=name,OverwritePrompt=true,AddExtension=true,DefaultExt=Path.GetExtension(name)};
-            if(dialog.ShowDialog(this)==true){e.ResultFilePath=dialog.FileName;e.Cancel=false;}
-        }catch{e.Cancel=true;}finally{deferral.Complete();}
+            if(!DesktopDownloadPolicy.Allows(name)){Report("blocked");return;}
+            var extension=Path.GetExtension(name);
+            var dialog=new SaveFileDialog{FileName=name,OverwritePrompt=true,AddExtension=true,DefaultExt=extension};
+            if(dialog.ShowDialog(this)!=true){Report("cancelled");return;}
+            if(!string.Equals(Path.GetExtension(dialog.FileName),extension,StringComparison.OrdinalIgnoreCase)){
+                Report("extension");return;
+            }
+            e.ResultFilePath=dialog.FileName;
+            download.StateChanged+=Changed;
+            e.Cancel=false;
+        }catch{e.Cancel=true;Report("failed");}finally{deferral.Complete();}
     }
     async void Receive(object? sender,CoreWebView2WebMessageReceivedEventArgs e){
         var currentService=service;
@@ -171,6 +195,11 @@ public partial class MainWindow : Window {
             if(request.Payload.EnumerateObject().Any()){Reply(id,400,new{error="INVALID_REQUEST"});return;}
             operation?.Cancel();ClearSession();Reply(id,200,new{disconnected=true});return;
         }
+        if(request.Command=="copyDdl"){
+            var state=await Ddl.Write(request.Payload,()=>!closing&&IsActive&&!session.Expired&&
+                operation is null&&Trusted(Browser.Source?.AbsoluteUri));
+            Reply(id,state=="COPIED"?200:409,new{state});return;
+        }
         if(!DesktopReadService.Allows(request.Command)){Reply(id,403,new{error="COMMAND_NOT_ALLOWED"});return;}
         if(operation is not null){Reply(id,429,new{error="BUSY"});return;}
         using var cts=new CancellationTokenSource();operation=cts;operationId=id;
@@ -178,9 +207,11 @@ public partial class MainWindow : Window {
         SecureString? entered=null;
         try{
             object result;
+            bool definition=false;
             if(request.Command=="profiles")result=await Task.Run(()=>currentService.List(request.Payload),cts.Token);
             else{
                 var typed=currentService.Parse(request.Command!,request.Payload);
+                definition=typed is StructureRequest {Section:"ddl"};
                 var profile=await Task.Run(()=>currentService.Find(typed.ProfileId),cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
                 if(request.Command is "test" or "diagnostics"){
@@ -198,17 +229,18 @@ public partial class MainWindow : Window {
                 if(request.Command=="test")session.Start(profile,entered!);
                 else if(request.Command!="diagnostics")session.Touch();
             }
-            cts.Token.ThrowIfCancellationRequested();Reply(id,200,result);
+            cts.Token.ThrowIfCancellationRequested();Reply(id,200,result,definition);
         }catch(Exception ex){
             if(!cts.IsCancellationRequested||request.Command is "test" or "diagnostics")ClearSession();
             var code=ex switch{PolicyException p=>p.Code,OracleException o=>$"ORA-{o.Number:D5}",OperationCanceledException=>"TIMEOUT_OR_CANCELLED",JsonException=>"INVALID_CONFIGURATION",IOException or UnauthorizedAccessException=>"CONFIGURATION_UNREADABLE",_=>"REQUEST_FAILED"};
             Reply(id,400,new{error=code});
         }finally{entered?.Dispose();password=null;operation=null;operationId=null;if(closing&&!initializing)FinishClose();}
     }
-    void Reply(string id,int status,object data){
+    void Reply(string id,int status,object data,bool definition=false){
         if(closing||!Trusted(Browser.Source?.AbsoluteUri))return;
         try{
-            var json=JsonSerializer.Serialize(new{id,status,data},ReadOnlyOperations.StrictJson);
+            var ticket=definition?Ddl.Remember(JsonSerializer.SerializeToElement(data,ReadOnlyOperations.StrictJson)):null;
+            var json=JsonSerializer.Serialize(new{id,status,data,ticket},ReadOnlyOperations.StrictJson);
             if(Encoding.UTF8.GetByteCount(json)>ResponseLimit)json=JsonSerializer.Serialize(new{id,status=413,data=new{error="RESPONSE_TOO_LARGE"}},ReadOnlyOperations.StrictJson);
             Browser.CoreWebView2.PostWebMessageAsJson(json);
         }catch{/* renderer closed; never log request data */}
