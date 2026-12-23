@@ -80,6 +80,11 @@ def execute(name, args, timeout=300, optional=False):
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
+        if name=='Visual':
+            lines=re.findall(r'^VISUAL_LINE ([0-9]{1,5})$',log,re.M)
+            if lines:
+                detail+=' · visual.py:'+','.join(lines[-3:])
+                print(detail,flush=True)
     return dict(name=name,status=status,seconds=round(time.monotonic()-start,1),detail=detail),log
 
 

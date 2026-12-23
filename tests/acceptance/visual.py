@@ -422,6 +422,8 @@ def exercise(out):
         out['workspaceMetrics']=[]
         for width,height in [(944,636),(1184,636),(1440,900)]:
             p.set_viewport_size(dict(width=width,height=height))
+            p.wait_for_function("()=>document.body.classList.contains('autoRail')===(innerWidth>740&&innerWidth<=1120)")
+            p.evaluate("async()=>{await document.fonts.ready; await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))}")
             info=p.evaluate('''()=>{
                 const rect=e=>e.getBoundingClientRect();
                 const levels=q=>Array.from(document.querySelectorAll(q),e=>rect(e).top+rect(e).height/2);
@@ -430,8 +432,8 @@ def exercise(out):
                 return {width:innerWidth,toolbar:diff(levels('.hubActions button')),
                     filters:diff(levels('.hubFilters button')),align:getComputedStyle(b).justifyContent}
             }''')
-            assert info['toolbar']<=1 and info['filters']<=1 and info['align']=='flex-start',info
             out['workspaceMetrics'].append(info)
+            assert info['toolbar']<=1 and info['filters']<=1 and info['align']=='flex-start',info
         p.locator('.batchIO').click()
         expect(p.locator('.devModal')).to_contain_text('匯入映射')
         p.keyboard.press('Escape')
@@ -646,5 +648,11 @@ if __name__=='__main__':
     data={'screens':{},'sizes':[],'passed':[]}
     try:
         exercise(data)
+    except Exception as error:
+        import traceback
+        for frame in traceback.extract_tb(error.__traceback__):
+            if Path(frame.filename).name=='visual.py':
+                print('VISUAL_LINE',frame.lineno,flush=True)
+        raise
     finally:
         Path(sys.argv[1]).write_text(json.dumps(data),encoding='utf-8')
