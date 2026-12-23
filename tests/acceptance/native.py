@@ -7,7 +7,9 @@ from pathlib import Path
 from PIL import Image
 from visual import signature
 
-SCENES=('home','mapping','narrow','reopen')
+LABELS={'home':'首頁','mapping':'程序與參數映射','narrow':'窄視窗','reopen':'重開後',
+        'templates':'範本庫','explorer':'Database Explorer · 未連線入口','generator':'SQL Generator','paste':'貼上資料映射'}
+SCENES=tuple(LABELS)
 
 
 def distance(grid, baseline):
@@ -48,6 +50,8 @@ def collect(log, out):
             base=reference.get('profiles',{}).get(key)
             state='MATCH' if base else 'ENV DIFF' if any(
                 json.loads(k)[0]==scene for k in reference.get('profiles',{})) else 'MISSING'
+            if base and not environment:
+                raise ValueError('Missing native environment')
             drift=None
             if base:
                 drift=distance(grid,base64.b64decode(base['grid'],validate=True))

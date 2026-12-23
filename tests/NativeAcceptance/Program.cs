@@ -18,7 +18,7 @@ internal static class Program
         {
             try
             {
-                await Exercise(folder.FullName).WaitAsync(TimeSpan.FromSeconds(60));
+                await Exercise(folder.FullName).WaitAsync(TimeSpan.FromSeconds(85));
                 app.Shutdown(0);
             }
             catch (Exception e)
@@ -155,6 +155,7 @@ internal static class Program
             legacy.Width!=Math.Clamp(SystemParameters.WorkArea.Width,900,960))
             throw new InvalidOperationException("Previous layout migration");
         legacy.Close();
+        Console.WriteLine("WPF legacy layout PASS");
         File.WriteAllText(preferences, "{invalid");
         for (int attempt=0; attempt<2; attempt++)
         {
@@ -180,6 +181,19 @@ internal static class Program
             {
                 if (await core.ExecuteScriptAsync(script)!="true") throw new InvalidOperationException(script);
             }
+            async Task Fit(int width)
+            {
+                // Size the client area, accounting for window chrome and the status strip.
+                for (int i=0; i<3; i++)
+                {
+                    await Task.Delay(180);
+                    var css=JsonSerializer.Deserialize<int[]>(await core.ExecuteScriptAsync("[innerWidth,innerHeight]"))!;
+                    if (css[0]==width && css[1]==636) return;
+                    window.Width=Math.Max(window.MinWidth,window.ActualWidth+width-css[0]);
+                    window.Height=Math.Max(window.MinHeight,window.ActualHeight+636-css[1]);
+                }
+                // A constrained desktop may clamp dimensions. Record the actual viewport.
+            }
             async Task Capture(string scene)
             {
                 await Task.Delay(500);
@@ -197,6 +211,7 @@ internal static class Program
                 Console.WriteLine($"CAPTURE {scene} {Convert.ToBase64String(image.ToArray())}");
             }
             await Check("!window.odmsHasDrafts() && document.querySelector('#versionWarning').hidden");
+            await Fit(1184);
             if (attempt==0) await Capture("home");
             await Check("document.querySelector('#side [data-go=batch]').click(),!!document.querySelector('#data').offsetWidth");
             await Check("document.querySelector('#stage [data-go=s1]').click(),!!document.querySelector('#procedure').offsetWidth");
@@ -214,12 +229,40 @@ internal static class Program
                 Console.WriteLine("WPF WebView2 zoom 125%, 150%, 100%");
             }
             window.Width=960;
-            await Task.Delay(350);
+            await Fit(944);
             await Check("document.documentElement.scrollWidth<=innerWidth+2 && !window.odmsHasDrafts()");
             if (attempt==0) await Capture("narrow");
             else await Capture("reopen");
             Console.WriteLine($"WPF {attempt+1} DPI {VisualTreeHelper.GetDpi(window).PixelsPerInchX} · {window.HostStatus.Text}");
-            if (attempt==1) await ClipboardProbe(window,core);
+            if (attempt==1)
+            {
+                await ClipboardProbe(window,core);
+                await Fit(1184);
+                await Check("document.querySelector('#side [data-go=templates]').click(),!!document.querySelector('.v9Pair')");
+                await Capture("templates");
+                await Check("document.querySelector('#side [data-go=explore]').click(),true");
+                await Task.Delay(500);
+                await Check("document.getElementById('dbDialog').open");
+                await Capture("explorer");
+                await Check("document.getElementById('dbClose').click(),!document.getElementById('dbDialog').open");
+                await Check("""
+                    document.dispatchEvent(new CustomEvent('odms-generate',{detail:{
+                      name:'DEMO.T_SAMPLE',rows:['PERSON_ID','NAME'].map(n=>[n,'VARCHAR2',80,80,'B',null,null,'N'])}})),
+                      !!document.querySelector('.devDoc')
+                    """);
+                await Capture("generator");
+                await Check("""
+                    [...document.querySelectorAll('.devDoc button')].find(b=>b.textContent.trim()==='貼上資料').click(),
+                    !!document.querySelector('.devModal[open] textarea')
+                    """);
+                await Check("""
+                    document.querySelector('.devModal textarea').value='S001	DEMO	3	4	5	6	7	8	9',
+                    [...document.querySelectorAll('.devModal button')].find(b=>b.textContent.trim()==='匯入').click(),
+                    document.querySelector('.devModal').textContent.includes('未映射 7 欄')
+                    """);
+                await Capture("paste");
+                await Check("document.querySelector('.devModal').close(),!window.odmsHasDrafts()");
+            }
             var closed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed+=(_,_)=>closed.SetResult(true);
             window.Close();

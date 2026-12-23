@@ -621,3 +621,26 @@ body.pinRail #ui #side button,body.pinRail #ui .brand{justify-content:flex-start
 .desktop #dbRoutines .routineEntry.picked,.routineTabs button.active{background:#def6ef;color:#075b52;box-shadow:inset 3px 0 #098172}
 .desktop #dbRoutines .routineEntry[hidden],.routineTabs[hidden],.routineActions[hidden],.routineText[hidden]{display:none!important}
 @media(max-width:1020px){.v9Pair,.desktop #dbDialog.routineMode #dbWork{grid-template-columns:minmax(0,1fr);gap:14px}.hubGrip{display:none}.hubItems{max-height:34vh}}
+
+/* Phase 2F: keep the disclosure in the same control row as the library. */
+.desktop #procedure .panel-head .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.desktop #procedure .mappingMore{margin:0;padding:0;border:0}
+.desktop #procedure :is(#libraryBtn,.mappingMore summary){
+ box-sizing:border-box;line-height:1.35;height:var(--control);white-space:nowrap
+}
+.desktop #procedure .mappingMore summary{display:flex;align-items:center;gap:6px;list-style:none}
+.desktop .mappingMore summary::before{content:"▸"}
+.desktop .mappingMore[open] summary::before{content:"▾"}
+.desktop .mappingGuide{padding:14px;margin:10px 0}
+.desktop .mappingGuide .actions{margin-top:9px}
+.desktop #procedure .panel-head h2{overflow-wrap:anywhere}
+@media(max-height:700px){
+ .desktop .mappingGuide{padding:10px;margin:8px 0}
+ .desktop .mappingGuide .hint{margin:3px 0}
+ .desktop #procedure .panel-head{margin-bottom:8px}
+}
+@media (forced-colors:none) and (pointer:fine){
+ html:has(body.desktop),body.desktop :is(main,aside,dialog,pre,textarea,.scroll,.devDoc,.devDoc *,#stage *,#procedure *) {
+  scrollbar-width:thin;scrollbar-color:#718a93 #eff4f5
+ }
+}

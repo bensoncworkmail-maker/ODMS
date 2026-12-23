@@ -1,4 +1,4 @@
-"""Phase 2E. A fresh report per run, no authority to publish or contact Oracle."""
+"""Phase 2F. A fresh report per run, no authority to publish or contact Oracle."""
 import argparse
 import datetime
 import json
@@ -108,6 +108,8 @@ def main():
         if not latest:
             raise SystemExit('Run full acceptance first')
         selected=failed(json.loads(latest.read_text(encoding='utf-8')),revision,dirty)
+    from phase2f import snapshot, actions, history
+    before=snapshot()
     checks=[]
     evidence=set()
     def record(name,status,detail):
@@ -168,7 +170,7 @@ def main():
         ok,_=test('Visual',[PY,'tests/acceptance/visual.py',str(result)])
         if result.exists():
             data=json.loads(result.read_text(encoding='utf-8'))
-        if ok and set(data['passed'])!=EXTRA:
+        if ok and (set(data['passed'])!=EXTRA or len(data.get('metrics',[]))!=15 or len(data.get('workspaces',{}))!=15):
             checks[-1].update(status='FAIL',detail='Visual evidence incomplete')
         if ok and set(data['passed'])==EXTRA:
             evidence.update(EXTRA)
@@ -198,6 +200,9 @@ def main():
         for name,step in zip(ENGINES,('PS51','PS7')):
             if os.environ.get('GATE_'+step)!='success':
                 record('CI '+name,'FAIL','Windows Actions engine step failed or missing')
+    after=snapshot()
+    record('Settings isolation','NOT RUN' if before is None or after is None else
+           'PASS' if before==after else 'FAIL','desktop-window.json · 僅比較變更狀態，不保存個人內容')
     errors=[c for c in checks if c['status']=='FAIL']
     if errors:
         (out/'failures.json').write_text(json.dumps(dict(revision=revision,errors=errors),ensure_ascii=False,indent=2),encoding='utf-8')
@@ -226,15 +231,20 @@ def main():
     meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,phase2e=[x for x in data['passed'] if x.startswith('2E.')],status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
+    meta.update(metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
+    if alerts and status=='PASS':
+        meta['status']=status='REVIEW'
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'summary.json').write_text(json.dumps(dict(revision=revision,status=status,readiness=meta['readiness'],
+        stable=meta['stable'],nextSteps=meta['nextSteps']),ensure_ascii=False,indent=2),encoding='utf-8')
     from report import render
     report=out/'ODMS_Acceptance.html'
-    report.write_text(render(meta,data['screens'],out),encoding='utf-8')
+    report.write_text(render(meta,data['screens'],out,data),encoding='utf-8')
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### Database Explorer v10 + Phase 2E · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### RC23 · Phase 2F · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

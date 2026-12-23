@@ -15,7 +15,7 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement'}
+                         'Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
 
 
 def diagnostic(log, code):
@@ -36,7 +36,7 @@ def failed(previous, revision, dirty):
             or previous.get('mode')!='local' or previous.get('status')!='FAIL'):
         raise ValueError('A clean, same-build failed full local run is required')
     names={c['name'] for c in previous['checks'] if c['status']=='FAIL'}
-    if not names or not names<=REQUIRED or names & {'Integrity','Assets','Baseline','Build'}:
+    if not names or not names<=REQUIRED or names & {'Integrity','Assets','Baseline','Build','Settings isolation'}:
         raise ValueError('Run full acceptance to restore prerequisites')
     return names-{'Policy'} or set(POLICY)|{'Desktop'}
 
@@ -96,7 +96,8 @@ def decide(meta, path):
     rows=meta.get('rows',[])
     direct=sum(x['status']=='PASS' for x in rows)
     native=meta.get('native',{})
-    clean_visual=(not meta.get('nativeAlerts') and set(native)=={'home','mapping','narrow','reopen'}
+    from native import SCENES
+    clean_visual=(not meta.get('nativeAlerts') and set(native)==set(SCENES)
                   and all(v.get('decision')=='MATCH' and v.get('environment')
                           and v.get('drift') is not None and 0<=v['drift']<=3 for v in native.values())
                   and 0<=native['reopen'].get('repeat',100)<=3

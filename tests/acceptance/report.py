@@ -18,7 +18,41 @@ def table(head, rows):
         '<tr>'+''.join('<td>'+str(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
 
 
-def render(meta, screens, folder=None):
+def phase_panel(meta,data):
+    import base64
+    from phase2f import valid
+    spec=json.loads(Path(__file__).with_name('phase2f.json').read_text(encoding='utf-8'))
+    statuses=Counter(c['status'] for c in meta['checks'])
+    summary={k:meta[k] for k in ('version','revision','status','readiness','stable','nextSteps')}
+    token=base64.b64encode(json.dumps(summary,ensure_ascii=False,indent=2).encode()).decode()
+    result='<section id="phase"><h2>驗收總覽　/　Phase 2F</h2>'
+    result+='<div class="cards">'+''.join(f'<article><small>{k}</small><strong>{v}</strong></article>' for k,v in [
+        ('檢查通過',statuses['PASS']),('失敗項目',statuses['FAIL']),('未執行',statuses['NOT RUN']),
+        ('需求追蹤',len(meta['rows']))])+'</div>'
+    result+=f'<a download="ODMS_summary.json" href="data:application/json;base64,{token}">下載本次摘要</a>'
+    result+='<h3>需要留意</h3>'+table('步驟|狀態|修復建議|重跑',[[h(x) for x in r] for r in meta['nextSteps']])
+    result+='<p>請另行安排 Oracle 19c、多螢幕 DPI 及 Stable 驗收。R 只適用於同版本最近一次失敗的本機完整驗收。</p>'
+    result+='<details><summary>歷史比較 · 同版最近八次本機驗收</summary>'+table('紀錄|通過|失敗|未執行',
+        [[h(x) for x in row] for row in meta['history']]+[['本次',statuses['PASS'],statuses['FAIL'],statuses['NOT RUN']]])+'</details>'
+    result+='<details><summary>Phase 2F.1～2F.25 · 驗證途徑</summary>'+table('編號|項目|驗證方式|證據',
+        [(f'2F.{i}',h(title),h(desc),f'<a href="#{target}">查看</a>') for i,(title,desc,target) in enumerate(spec['tasks'],1)])+'</details>'
+    result+='<details><summary>DE01～DE70 · 群組追蹤</summary><p>共用 Explorer 測試組，個別編號仍需對照操作。</p><input placeholder="搜尋 DE 編號或名稱" oninput="for(const r of this.nextElementSibling.querySelectorAll(\'tbody tr\'))r.hidden=!r.textContent.toUpperCase().includes(this.value.toUpperCase())">'+table('編號|需求|測試組',[(f'DE{i:02}',h(n),'Explorer' if i<=40 else 'Explorer / DesktopPolicyChecks' if i<=60 else 'Explorer / WPF') for i,n in enumerate(spec['de'],1)])+'</details></section>'
+    result+='<section id="metrics"><h2>UI 量測　/　範本庫與更多</h2><p>中心線 ≤ 1 px，間距 6–8 px，按鈕等高。檢查分隔線、裁切、溢出與底部操作列。</p>'+table('視窗|模式|中心差|間距|高度|判定',
+        [(f"{r['width']} × {r['viewport']}",['標準','緊湊','專注'][r['density']],r['delta'],r['gap'],r['height'],badge('PASS' if valid(r) else 'FAIL')) for r in meta['metrics']])
+    if data.get('faultImage'):
+        result+='<img alt="量測失敗" src="data:image/jpeg;base64,'+data['faultImage']+'">'
+    result+='</section><section id="workspaces"><h2>五個工作區　/　Chromium 實測</h2><p>使用隔離合成資料。點擊圖片放大，原生 WebView2 截圖另列。</p>'
+    for name,title,labels in [('templates','範本庫','清單 搜尋 尺寸記憶'),('explorer','Database Explorer','物件樹 收合 搜尋'),
+                              ('generator','SQL Generator','目標 SQL 欄位'),('paste','貼上資料映射','輸入 衝突 確認'),('mapping','程序與參數映射','引導 Function Procedure')]:
+        images=[v for k,v in data.get('workspaces',{}).items() if k.startswith(name+'-')]
+        result+='<details><summary>'+title+'　'+str(len(images))+' / 3</summary><div class="pair">'
+        for label,img in zip(labels.split(),images):
+            result+=f'<div>{label}<img loading="lazy" alt="{title} {label}" src="data:image/jpeg;base64,{img}"></div>'
+        result+='</div></details>'
+    return result+'</section>'
+
+
+def render(meta, screens, folder=None, data=None):
     refs=json.loads(Path(__file__).with_name('prototypes.json').read_text())
     rows=meta['rows']
     totals=Counter(x['status'] for x in rows)
@@ -35,11 +69,11 @@ def render(meta, screens, folder=None):
     phase=table('項目|原型 v9 操作|自動化證據',[
         (f'2E.{i}',h(t),badge('PASS' if f'2E.{i}' in meta.get('phase2e',[]) else 'NOT RUN'))
         for i,t in enumerate(topics,1)])
-    intro=f"""<header><div><span>ODMS　 /　 EXPLORER V10　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC23 · PHASE 2F　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
-    <nav><a href="#gates">驗收結果</a><a href="#cases">15 個情境</a><a href="#visual">畫面比較</a><a href="#native">原生截圖</a><a href="#sizes">視窗檢查</a><a href="#index">D01–D200</a></nav>
+    <nav><a href="#phase">驗收總覽</a><a href="#metrics">UI 量測</a><a href="#workspaces">五個工作區</a><a href="#gates">驗收結果</a><a href="#cases">15 個情境</a><a href="#visual">畫面比較</a><a href="#native">原生截圖</a><a href="#sizes">視窗檢查</a><a href="#index">D01–D200</a></nav>
     <main><div class="cards">{info}</div>
     <aside><strong>發佈仍需覆核</strong>　未執行項目包括 {h('、'.join(manual))}。先檢查 FAIL，再看 REVIEW 與 NOT RUN。這份報告不會授權合併或執行 SQL。</aside>
     <div class="pair"><article><small>PR 審閱條件</small><h2>{h(meta['readiness'])}</h2>
@@ -51,8 +85,8 @@ def render(meta, screens, folder=None):
     <p>本次需覆核的需求 · {h('、'.join(x['id'] for x in rows if x['status']!='PASS') or '無')}</p></details>
     <p>ENV DIFF 代表執行環境有差異，需在相同條件下重測。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
     <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 可包括畫面漂移及原生視窗尺寸差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
-    <p>若有失敗，請查看同目錄的 failures.json，修正後重開 CMD 選 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
-    <details open><summary>Database Explorer · DE01–DE40</summary><p>Explorer 自動檢查組　{badge(next((x["status"] for x in tests if x["name"]=="Explorer"),"NOT RUN"))}</p><p>以合成 Metadata 驗證跨物件分頁、預覽、多選、欄位操作、摘要、比較及 SQL／ZIP 匯出。此狀態只代表測試組結果。實機權限與畫面仍需覆核。</p></details>
+    <p>若有失敗，請查看同目錄的 failures.json，按診斷建議選 F 或 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
+    <details open><summary>Database Explorer · DE01–DE70</summary><p>Explorer 自動檢查組　{badge(next((x["status"] for x in tests if x["name"]=="Explorer"),"NOT RUN"))}</p><p>以合成 Metadata 驗證跨物件分頁、預覽、多選、欄位操作、摘要、比較及 SQL／ZIP 匯出。此狀態只代表測試組結果。實機權限與畫面仍需覆核。</p></details>
     <details open><summary>Phase 2E.1～2E.15 · 五個工作區</summary>
     <p>以下項目使用 Chromium、模擬主機及合成資料。獨立列出原有 15 個批次情境與 D01～D200。視覺偏差請另外查看畫面比較。</p>{phase}</details>
     <details><summary>Phase 2D.1～2D.10 · 設計與 PR 技術審查</summary>
@@ -60,6 +94,7 @@ def render(meta, screens, folder=None):
     <p>2D.9　{ "　".join(h(r['id'])+' '+h(r['status']) for r in meta['rows'] if r.get('design')) }</p>
     <p>2D.10　{h(meta['readiness'])} · Stable {h(meta['stable'])}。需同版乾淨本機與 CI 一致，所有檢查有證據，並獨立覆核安全及視覺。禁止自動合併。</p></details>
     <h2 id="gates">01　驗收結果</h2><p>PASS 代表指定測試完成。REVIEW 代表部分覆蓋、視覺差異或外部驗收待確認。缺少應有證據會使自動檢查失敗。CI 步驟時間請見 Actions。</p>"""
+    intro=intro.replace('<main>', '<main>'+phase_panel(meta,data or {}))
     checks=table('檢查項目|狀態|秒|執行依據',[(h(x['name']),badge(x['status']),x['seconds'] if x['seconds'] is not None else '—',h(x['detail'])) for x in tests])
     cases=[]
     for i,(label,ids) in enumerate(meta['scenarios'],1):
@@ -76,11 +111,12 @@ def render(meta, screens, folder=None):
     if not frames:
         native+='<aside>此輪未取得完整原生截圖，請檢查 WPF / WebView2 結果。</aside>'
     elif folder:
+        from native import LABELS
         native+='<div class="tools" id="sceneBar"><button data-scene="all">全部畫面</button>'
         native+=''.join(f'<button data-scene="{k}">{label}</button>' for k,label in
-                        [('home','首頁'),('mapping','映射'),('narrow','窄視窗'),('reopen','重新開啟')])
+                        LABELS.items())
         native+='</div><div class="pair" id="nativeFrames">'
-        for key,label in [('home','首頁'),('mapping','參數映射'),('narrow','縮窄視窗'),('reopen','重開後')]:
+        for key,label in LABELS.items():
             entry=frames[key]
             image=base64.b64encode((folder/(key+'.png')).read_bytes()).decode()
             state='REVIEW' if key in meta['nativeAlerts'] else 'PASS'

@@ -519,6 +519,13 @@ function statement(r,seen,warn){
  function gridView(){
     observer.disconnect();anchor=extent=drag=null;marks=[];
     grid=el('div',undefined,'devGrid');scroll=el('div',undefined,'sheetScroll');
+    scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','資料列捲動區');
+    scroll.addEventListener('keydown',e=>{
+        if(e.target!==e.currentTarget||e.altKey||e.shiftKey||e.ctrlKey||e.metaKey)return;
+        const pane=e.currentTarget;
+        const pos={Home:0,End:pane.scrollHeight,PageDown:pane.scrollTop+pane.clientHeight,PageUp:pane.scrollTop-pane.clientHeight};
+        if(Object.hasOwn(pos,e.key)){e.preventDefault();pane.scrollTop=pos[e.key]}
+    });
     const table=el('table'),group=el('colgroup'),tr=table.createTHead().insertRow(),cols=visible();
     table.prepend(group);
     for(const width of [76,...cols.map(j=>g.widths[j]),44]){

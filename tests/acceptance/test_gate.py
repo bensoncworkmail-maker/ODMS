@@ -13,6 +13,39 @@ class GateTests(unittest.TestCase):
     def status(self):
         return gate(self.checks,self.rows,self.views,self.sizes)
 
+    def test_repair(self):
+        import tempfile
+        from pathlib import Path
+        from bootstrap import prepare
+        for answer,want in [([True,False,True,True],['check','ensurepip','ready']),
+                            ([False,True,True,True],['check','quarantine','create','ready']),
+                            ([True,False,False,False],['check','ensurepip','quarantine','create','stop'])]:
+            with tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                env=root/'artifacts'/'acceptance-venv'
+                env.mkdir(parents=True)
+                (env/'original').touch()
+                def run(exe,args):
+                    if 'venv' in args:
+                        self.assertEqual(args[-1],str(env))
+                    return answer.pop(0)
+                if want[-1]=='stop':
+                    with self.assertRaises(RuntimeError):
+                        prepare(root,run)
+                    import json
+                    self.assertEqual(json.loads((env.parent/'acceptance-bootstrap.json').read_text()),want)
+                else:
+                    self.assertEqual(prepare(root,run),want)
+                self.assertEqual(len(list(env.parent.glob('*/original'))),1)
+                self.assertFalse(answer)
+
+    def test_invalid_layout(self):
+        from phase2f import valid
+        row=dict(delta=1,gap=8,height=36,other=36,border=0,clipped=False,overflow=False,overlap=False)
+        self.assertTrue(valid(row))
+        for key,value in dict(delta=11.51,gap=9,border=1,other=33,clipped=True,overflow=True,overlap=True).items():
+            self.assertFalse(valid({**row,key:value}))
+
     def test_missing(self):
         self.assertEqual('PASS',self.status())
         without_design=classify(catalog(),{x[k] for x in catalog() for k in ('test','extra') if k in x})
@@ -133,7 +166,7 @@ class GateTests(unittest.TestCase):
                 collect(frame()+'\n'+frame(),out)
             data=collect('\n'.join(frame().replace('home',k) for k in SCENES),out)
             self.assertEqual(data['reopen']['repeat'],0)
-            self.assertEqual(len(inspect_frames(data)),4)
+            self.assertEqual(len(inspect_frames(data)),len(SCENES))
 
     def test_native_profile_isolation(self):
         from native import collect, inspect_frames, SCENES
@@ -191,7 +224,7 @@ class GateTests(unittest.TestCase):
         meta=dict(mode='ci',revision='a'*40,version='3.1',dirty=False,status='REVIEW',nativeAlerts=[],
                   checks=[dict(name=k,status='PASS') for k in REQUIRED],native={
                       k:dict(decision='MATCH',environment=['test'],drift=0,repeat=0)
-                      for k in ('home','mapping','narrow','reopen')},
+                      for k in __import__('native').SCENES},
                   rows=self.rows,visual=self.views,sizes=self.sizes)
         data=base64.b64encode(json.dumps(projection(meta)).encode()).decode()
         meta['mode']='local'

@@ -389,9 +389,22 @@ function archivePath(t,ext,paths,index){
     paths.add(path.toUpperCase());
     return path
 }
+function matchesManifest(files,records){
+    const paths=new Set();
+    for(const r of records){
+        if(r.status!=='成功'){if(r.path)return false;continue}
+        if(!r.path||!Object.hasOwn(files,r.path)||!files[r.path].trim()||paths.has(r.path.toUpperCase()))return false;
+        paths.add(r.path.toUpperCase())
+    }
+    return paths.size>0&&paths.size===Object.keys(files).length
+}
+let lastArchive="",archiveIndex=0;
 function archiveName(){
     const d=new Date(),two=n=>String(n).padStart(2,'0');
-    return 'ODMS_DDL_'+d.getFullYear()+two(d.getMonth()+1)+two(d.getDate())+'_'+two(d.getHours())+two(d.getMinutes())+two(d.getSeconds())+'.zip'
+    const stamp='ODMS_DDL_'+d.getFullYear()+two(d.getMonth()+1)+two(d.getDate())+'_'+two(d.getHours())+two(d.getMinutes())+two(d.getSeconds());
+    archiveIndex=lastArchive===stamp?archiveIndex+1:0;
+    lastArchive=stamp;
+    return stamp+(archiveIndex?' ('+archiveIndex+')':'')+'.zip'
 }
 function saveDefinitions(name,data,mime){
     if(!nativeDdlOutput)return downloadText(name,data,mime);
@@ -538,6 +551,10 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
     if(!copy&&n)nodes.push(button((partial?'僅下載成功項目 ':'下載 ')+(zip?'ZIP':'SQL'),()=>{
         if(!confirm('確認已獲授權將 '+n+' 份 DDL 另存至本機？'))return;
         if(zip){
+            if(!matchesManifest(files,records)){
+                popup('無法匯出 ZIP',el('p','清單與 DDL 檔案不一致。請重新選取物件。'));
+                return
+            }
             const extra={'manifest.json':JSON.stringify({executionValidated:false,records},null,2),
                 'export-summary.html':'<!doctype html><meta charset="utf-8"><title>ODMS</title><h1>ODMS · DDL 匯出摘要</h1>'+table.outerHTML};
             saveDefinitions(archiveName(),aiZip({...files,...extra}),'application/zip')

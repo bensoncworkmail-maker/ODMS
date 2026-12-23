@@ -173,6 +173,7 @@ def exercise():
         hit('重新複製',pop)
         expect(pop).to_have_count(0)
         assert p.evaluate('writes')==[expected,expected]
+        p.clock.set_fixed_time("2026-12-23T04:24:23Z")
         for numbered in (False,True):
             nodes.first.click(button='right')
             hit('匯出 DDL…',pop)
@@ -184,9 +185,10 @@ def exercise():
             hit('開始整理',pop)
             with p.expect_download() as event:
                 hit('下載 ZIP',pop)
-            assert re.fullmatch(r'ODMS_DDL_[0-9]{8}_[0-9]{6}\.zip',event.value.suggested_filename)
+            assert re.fullmatch(r'ODMS_DDL_[0-9]{8}_[0-9]{6}'+(r' \(1\)' if numbered else '')+r'\.zip',event.value.suggested_filename)
             with zipfile.ZipFile(event.value.path()) as z:
                 records=json.loads(z.read('manifest.json'))['records']
+                assert sorted(r['path'] for r in records)==sorted(set(z.namelist())-{'manifest.json','export-summary.html'})
                 assert len(records)==5 and len(z.namelist())==7 and z.testzip() is None
                 for i,r in enumerate(records,1):
                     prefix=f'{i:03}_' if numbered else ''
