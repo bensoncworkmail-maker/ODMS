@@ -27,7 +27,7 @@ internal sealed class DdlClipboard {
         return ticket;
     }
 
-    internal async Task<string> Write(JsonElement payload,Func<bool> active,Action<string>? writer=null){
+    internal async Task<string> Write(JsonElement payload,Func<string?> blocked,Action<string>? writer=null){
         if(writing)return "BUSY";
         if(payload.ValueKind!=JsonValueKind.Object||payload.EnumerateObject().Count()!=1||
            !payload.TryGetProperty("tickets",out var ids)||ids.ValueKind!=JsonValueKind.Array||
@@ -45,7 +45,15 @@ internal sealed class DdlClipboard {
         writing=true;
         try{
             for(int i=0;i<4;i++){
-                if(generation!=epoch||!active())return "INACTIVE";
+                // A busy metadata operation can settle. Focus loss, cancellation and expiry
+                // must end this attempt even if the window becomes active again.
+                for(int wait=0;;wait++){
+                    if(generation!=epoch)return "DDL_EXPIRED";
+                    var reason=blocked();
+                    if(reason is null)break;
+                    if(reason!="METADATA_BUSY"||wait==6)return reason;
+                    await Task.Delay(75);
+                }
                 try{
                     if(writer is null)Clipboard.SetText(text,TextDataFormat.UnicodeText);
                     else writer(text);

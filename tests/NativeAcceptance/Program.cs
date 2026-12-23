@@ -53,21 +53,39 @@ internal static class Program
         var request=JsonSerializer.SerializeToElement(new{tickets=new[]{key}});
         int calls=0;
         void Busy(string text){calls++;if(calls<3)throw new System.Runtime.InteropServices.ExternalException();}
-        if(await cache.Write(request,()=>true,Busy)!="COPIED"||calls!=3)throw new InvalidOperationException("Retry");
+        if(await cache.Write(request,()=>null,Busy)!="COPIED"||calls!=3)throw new InvalidOperationException("Retry");
         foreach(var invalid in new[]{
             JsonSerializer.SerializeToElement(new{text="arbitrary"}),
             JsonSerializer.SerializeToElement(new{tickets=new[]{key,key}}),
             JsonSerializer.SerializeToElement(new{tickets=new[]{key,"unknown"}}),
             JsonSerializer.SerializeToElement(new{tickets=new[]{key},extra=true})
-        })if(await cache.Write(invalid,()=>true,Busy)=="COPIED")throw new InvalidOperationException("Invalid input");
-        if(await cache.Write(request,()=>false,Busy)!="INACTIVE")throw new InvalidOperationException("Inactive");
+        })if(await cache.Write(invalid,()=>null,Busy)=="COPIED")throw new InvalidOperationException("Invalid input");
+        if(await cache.Write(request,()=>"FOCUS_LOST",Busy)!="FOCUS_LOST")throw new InvalidOperationException("Inactive");
+        int waits=0,writes=0;
+        if(await cache.Write(request,()=>++waits<3?"METADATA_BUSY":null,_=>writes++)!="COPIED"||writes!=1)
+            throw new InvalidOperationException("Metadata wait");
+        if(await cache.Write(request,()=>"METADATA_BUSY",_=>writes++)!="METADATA_BUSY")
+            throw new InvalidOperationException("Metadata timeout");
+        foreach(var blocked in new[]{"FOCUS_LOST","CANCELLED","SESSION_EXPIRED","UNTRUSTED"}){
+            var checks=0;
+            if(await cache.Write(request,()=>++checks==1?"METADATA_BUSY":blocked,_=>writes++)!=blocked||writes!=1)
+                throw new InvalidOperationException("Retry after invalidation");
+        }
+        var retryChecks=0;
+        if(await cache.Write(request,()=>++retryChecks==1?null:"FOCUS_LOST",_=>{
+            writes++;throw new System.Runtime.InteropServices.ExternalException();
+        })!="FOCUS_LOST"||writes!=2)throw new InvalidOperationException("Focus lost during retry");
+        for(int batch=0;batch<3;batch++)
+            if(await cache.Write(request,()=>null,_=>writes++)!="COPIED")throw new InvalidOperationException("Repeated copy");
+        if(writes!=5)throw new InvalidOperationException("Duplicate writes");
+        Console.WriteLine("WPF DDL focus and metadata checks PASS");
         int attempts=0;
-        if(await cache.Write(request,()=>true,_=>{attempts++;throw new System.Runtime.InteropServices.ExternalException();})!="CLIPBOARD_BUSY"||attempts!=4)
+        if(await cache.Write(request,()=>null,_=>{attempts++;throw new System.Runtime.InteropServices.ExternalException();})!="CLIPBOARD_BUSY"||attempts!=4)
             throw new InvalidOperationException("Unbounded clipboard retries");
         if(cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="unavailable"}))!=null)
             throw new InvalidOperationException("Unavailable metadata");
         cache.Clear();
-        if(await cache.Write(request,()=>true,Busy)!="DDL_EXPIRED"||calls!=3)throw new InvalidOperationException("Stale ticket");
+        if(await cache.Write(request,()=>null,Busy)!="DDL_EXPIRED"||calls!=3)throw new InvalidOperationException("Stale ticket");
         Console.WriteLine("WPF Clipboard policy PASS");
     }
 
@@ -78,6 +96,17 @@ internal static class Program
         window.Activate();
         window.Browser.Focus();
         await Task.Delay(200);
+        // Use a separate native window to exercise WPF Deactivated without touching the clipboard.
+        var before=await core.ExecuteScriptAsync("ddlFocusEpoch");
+        var other=new Window {Owner=window,Title="ODMS acceptance",Width=240,Height=100,ShowInTaskbar=false};
+        try{
+            other.Show();other.Activate();
+            for(int i=0;i<30&&await core.ExecuteScriptAsync("ddlFocusEpoch")==before;i++)await Task.Delay(50);
+            if(window.IsActive||await core.ExecuteScriptAsync("ddlFocusEpoch")==before)
+                throw new InvalidOperationException("Foreground handoff not detected");
+        }finally{other.Close();window.Activate();window.Browser.Focus();}
+        await Task.Delay(200);
+        Console.WriteLine("WPF DDL window switch PASS");
         if (CountClipboardFormats()!=0 || Clipboard.GetDataObject()?.GetFormats(false).Length>0)
         {
             Console.WriteLine("WPF Clipboard NOT RUN (occupied)");

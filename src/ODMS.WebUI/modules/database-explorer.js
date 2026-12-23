@@ -79,6 +79,7 @@ function showProgress(area,message){
 let trail=[],cursor=-1,going=false,baseline=null,dragKey,overlay;
 function clearTools(){
     cancelTask();
+    overlay?.copyController?.abort();
     overlay?.remove();overlay=null;
 }
 function popup(title,...nodes){
@@ -353,7 +354,7 @@ function startTask(title,count){
     const progress=el('progress'),message=el('p','準備中…');
     progress.max=count;progress.value=0;
     popup(title,message,progress,button('取消整理',()=>{clearTools();note('已取消，沒有輸出檔案')}));
-    const id=task={progress,message};
+    const id=task={progress,message,focusEpoch:ddlFocusEpoch};
     return id
 }
 async function collectSection(t,key,id){
@@ -413,22 +414,47 @@ function saveDefinitions(name,data,mime){
     catch{finish('failed')}
     finally{link.remove()}
 }
-async function copyDefinitions(text,count,tickets){
+async function copyDefinitions(text,count,tickets,started=ddlFocusEpoch){
     const summary=count+' 個物件的 DDL，共 '+text.length.toLocaleString()+' 個字元';
     const panel=overlay;
-    if(!panel?.isConnected||panel.dataset.writing)return;
-    panel.dataset.writing='true';
-    let ok=false,reason='';
+    if(!panel?.isConnected||panel.copyController)return;
+    const controller=panel.copyController=new AbortController();
+    const progress=el('p','已取得 '+summary+'。正在寫入剪貼簿…');
+    progress.setAttribute('role','status');
+    panel.prepend(progress);
+    let state='WRITE_FAILED',ok=false;
     if(nativeDdlOutput){
         try{
-            const response=await copyNativeDefinitions(tickets);
-            const {state}=await response.json();
-            ok=response.ok&&state==='COPIED';
-            reason=({CLIPBOARD_BUSY:'剪貼簿使用中。',INACTIVE:'視窗未啟用或連線已變更。',DDL_EXPIRED:'定義已失效，請重新取得。',BUSY:'正在複製。'})[state]||'Windows 寫入失敗。'
-        }catch{reason='未收到 Windows 回覆。'}
+            // Wait only for short-lived metadata work. Never enqueue a write on refocus.
+            for(let i=0;i<6&&nativePending.size&&started===ddlFocusEpoch&&!controller.signal.aborted;i++){
+                progress.textContent='已取得 '+summary+'。正在等待資料讀取完成…';
+                await new Promise(resolve=>setTimeout(resolve,75))
+            }
+            if(controller.signal.aborted)return;
+            if(started!==ddlFocusEpoch)state='FOCUS_LOST';
+            else if(nativePending.size)state='METADATA_BUSY';
+            else{
+                progress.textContent='正在複製 '+summary+'…';
+                const response=await copyNativeDefinitions(tickets,controller);
+                const data=await response.json();
+                state=data.state||data.error;
+                ok=response.ok&&state==='COPIED'
+            }
+        }catch{state='NO_REPLY'}
     }else ok=await writeExplorerDDL(text,panel);
     if(panel!==overlay||!dialog.open||!panel.isConnected)return;
-    delete panel.dataset.writing;
+    delete panel.copyController;
+    progress.remove();
+    const reason=({
+        FOCUS_LOST:'已切換視窗，未自動複製。請回到 ODMS 確認，或全選後按 Ctrl+C。',
+        SESSION_EXPIRED:'連線已逾時，請重新連線。',
+        DDL_EXPIRED:'定義已失效，請重新取得。',
+        METADATA_BUSY:'資料讀取仍在進行，請稍後重試。',
+        CLIPBOARD_BUSY:'剪貼簿使用中，請稍後重試。',
+        BUSY:'另一筆複製仍在進行。',CANCELLED:'已取消複製。',
+        UNTRUSTED:'無法確認工作區來源。',INVALID_REQUEST:'複製要求無效，請重新取得定義。',
+        NO_REPLY:'未收到 Windows 回覆，請先確認剪貼簿內容。'
+    })[state]||'Windows 寫入失敗，請重試或全選後按 Ctrl+C。';
     if(ok){
         clearTools();
         const message='已複製 '+summary;
@@ -442,8 +468,10 @@ async function copyDefinitions(text,count,tickets){
     }
     const preview=el('textarea',undefined,'ddlPreview');
     preview.readOnly=true;preview.value=text;preview.setAttribute('aria-label','DDL 預覽');
-    popup('無法寫入剪貼簿',el('p',reason+'已取得 '+summary+'。請切回 ODMS 重試或全選後按 Ctrl+C。'),
-        button('重新複製',()=>copyDefinitions(text,count,tickets),'primary'),
+    const pending=state==='FOCUS_LOST';
+    const retry=button(pending?'確認複製':'重新複製',()=>copyDefinitions(text,count,tickets),'primary');
+    popup(pending?'DDL 已備妥，等待確認':'無法寫入剪貼簿',
+        el('p',reason+'已取得 '+summary+'。'),retry,
         button('全選',()=>{preview.focus();preview.select()}),
         button('儲存 SQL',()=>{
             if(confirm('確認已獲授權將 '+count+' 份 DDL 另存至本機？'))
@@ -462,6 +490,7 @@ function exportOptions(a){
 async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
     if(a.length>100)return popup('超過上限',el('p','每批最多 100 個物件，請縮小範圍。'));
     const id=startTask(copy?'複製 DDL':'整理 DDL',a.length);if(!id)return;
+    if(copy)$('shell').querySelector('.ddlNotice')?.remove();
     const queue=[...a],seen=new Set(a.map(x=>x.key)),files={},records=[],paths=new Set(),tickets=[];
     let size=0;
     for(let i=0;i<queue.length;i++){
@@ -502,11 +531,10 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
     if(task!==id)return;
     task=null;
     const n=Object.keys(files).length,partial=n!==records.length;
-    const copyReady=()=>copyDefinitions(Object.values(files).join('\n\n'),n,tickets);
-    if(copy&&!partial)return copyReady();
+    if(copy&&!partial)return copyDefinitions(Object.values(files).join('\n\n'),n,tickets,id.focusEpoch);
     const table=reportTable(['Owner','名稱','類型','結果'],records.map(r=>[r.owner,r.name,r.type,r.status]));
     const nodes=[el('p',copy?'資料不完整，未複製任何 DDL。':'請確認本機儲存權限。僅供審閱，非部署腳本。'),table];
-    if(copy&&n)nodes.push(button('僅複製成功項目（'+n+'）',copyReady,'primary'));
+    if(copy&&n)nodes.push(button('僅複製成功項目（'+n+'）',()=>copyDefinitions(Object.values(files).join('\n\n'),n,tickets),'primary'));
     if(!copy&&n)nodes.push(button((partial?'僅下載成功項目 ':'下載 ')+(zip?'ZIP':'SQL'),()=>{
         if(!confirm('確認已獲授權將 '+n+' 份 DDL 另存至本機？'))return;
         if(zip){

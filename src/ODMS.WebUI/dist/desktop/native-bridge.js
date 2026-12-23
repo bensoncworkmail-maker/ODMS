@@ -2,10 +2,11 @@
 // Desktop only. No arbitrary URL, SQL, credential, or host object access.
 const nativeCommands=new Set(['profiles','test','diagnostics','search','arguments','read','objects','columns','catalog','structure']);
 const nativePending=new Map(),ddlDownloads=new Map();
-let nativeDdlOutput=false;
+let nativeDdlOutput=false,ddlFocusEpoch=0;
 const nativeHost=ODMS_EDITION==='desktop'&&location.origin==='https://odms.local'?window.chrome?.webview:null;
 if(nativeHost)nativeHost.addEventListener('message',event=>{
   const reply=event.data,p=nativePending.get(reply?.id);
+  if(reply?.ddlFocusLost===true)ddlFocusEpoch++;
   if(reply?.ddlOutput===true)nativeDdlOutput=true;
   if(ddlDownloads.has(reply?.downloadUri))ddlDownloads.get(reply.downloadUri)(reply.downloadState);
   if(!p||!Number.isInteger(reply.status)||reply.status<200||reply.status>599)return;
@@ -16,8 +17,8 @@ function odmsNativeRequest(command,payload,signal){
   if(!nativeHost||!nativeCommands.has(command))return Promise.resolve({ok:false,status:403,json:async()=>({error:'COMMAND_NOT_ALLOWED'})});
   return sendNativeMessage(command,payload,signal);
 }
-function copyNativeDefinitions(tickets){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+function copyNativeDefinitions(tickets,controller=new AbortController()){
+  const timer=setTimeout(()=>controller.abort(),8000);
   return sendNativeMessage('copyDdl',{tickets},controller.signal).finally(()=>clearTimeout(timer))
 }
 function sendNativeMessage(command,payload,signal){

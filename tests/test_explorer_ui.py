@@ -208,6 +208,53 @@ def exercise():
         expect(pop).to_have_count(0)
         assert p.evaluate("""()=>Object.keys(nativeCopy).join()==='tickets'&&nativeCopy.tickets.length===5&&
             nativeCopy.tickets.every(id=>requests.some(m=>m.id===id&&m.payload.section==='ddl'))""")
+        # Losing focus during the last read must require a fresh explicit action.
+        p.evaluate("""()=>{
+            const send=chrome.webview.postMessage;
+            window.copyCalls=0;
+            window.readCount=0;
+            chrome.webview.postMessage=m=>{
+                if(m.command==='structure'&&m.payload.section==='ddl'&&++readCount===5)
+                    chrome.webview.emitVersion({ddlFocusLost:true});
+                if(m.command==='copyDdl'){
+                    copyCalls++;
+                    if(window.reason==='HOLD'){window.heldCopy=m.id;return}
+                    if(window.reason){
+                        chrome.webview.emitVersion({id:m.id,status:409,data:{state:reason}});
+                        return
+                    }
+                }
+                send(m)
+            }
+        }""")
+        right_copy()
+        expect(pop).to_contain_text('DDL 已備妥，等待確認')
+        expect(pop.locator('textarea')).to_have_value(expected)
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        assert p.evaluate('copyCalls')==0
+        hit('確認複製',pop)
+        expect(pop).to_have_count(0)
+        assert p.evaluate('[copyCalls,readCount]')==[1,5]
+        for attempt in range(3):
+            right_copy()
+            expect(pop).to_have_count(0)
+            assert p.evaluate('copyCalls')==attempt+2
+        for reason,message in [('FOCUS_LOST','等待確認'),('METADATA_BUSY','資料讀取仍在進行'),
+                               ('SESSION_EXPIRED','連線已逾時'),('DDL_EXPIRED','定義已失效'),
+                               ('CLIPBOARD_BUSY','剪貼簿使用中')]:
+            p.evaluate('state=>window.reason=state',reason)
+            right_copy()
+            expect(pop).to_contain_text(message)
+            close()
+        p.evaluate("window.reason='HOLD'")
+        right_copy()
+        expect(pop).to_contain_text('正在複製')
+        close()
+        assert p.evaluate("requests.some(r=>r.command==='cancel'&&r.id===heldCopy)")
+        p.evaluate("chrome.webview.emitVersion({id:heldCopy,status:200,data:{state:'COPIED'}})")
+        expect(db.locator('.ddlNotice')).to_have_count(0)
+        p.evaluate('window.reason=null')
+        print('PASS DE61–70 repeated copy, focus change during metadata, confirmation and distinct failures')
         nodes.first.click(button='right')
         hit('匯出 DDL…',pop)
         pop.locator('select').select_option(index=1)

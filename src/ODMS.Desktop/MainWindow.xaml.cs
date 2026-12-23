@@ -20,12 +20,20 @@ public partial class MainWindow : Window {
     readonly ReadOnlySession session=new();
     readonly DispatcherTimer sessionTimer=new(){Interval=TimeSpan.FromSeconds(5)};
     CancellationTokenSource? operation;
-    string? operationId;
+    string? operationId,copyId;
+    long focusEpoch;
+    void LostForeground(object? sender,EventArgs e){
+        focusEpoch++;
+        if(closing||initializing||!Trusted(Browser.Source?.AbsoluteUri))return;
+        try{Browser.CoreWebView2.PostWebMessageAsJson("{\"ddlFocusLost\":true}");}
+        catch(InvalidOperationException){/* renderer unavailable */}
+    }
     bool closing,allowClose,initializing=true;
     sealed record BridgeRequest(string? Id,string? Command,JsonElement Payload);
     public MainWindow():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ODMS")){}
     internal MainWindow(string directory){
         dataDirectory=directory;
+        Deactivated+=LostForeground;
         InitializeComponent();WindowPreferences.Restore(this,dataDirectory);Loaded+=Initialize;Closing+=OnClosing;sessionTimer.Tick+=(_,_)=>{if(operation is null&&session.Expired)ClearSession(true);};sessionTimer.Start();}
     void ClearSession(bool notify=false){
         Ddl.Clear();session.Clear();
@@ -188,6 +196,7 @@ public partial class MainWindow : Window {
         }catch{return;}
         var id=request.Id!;
         if(request.Command=="cancel"){
+            if(id==copyId&&!request.Payload.EnumerateObject().Any())copyId=null;
             if(id==operationId&&!request.Payload.EnumerateObject().Any())operation?.Cancel();
             return;
         }
@@ -196,9 +205,21 @@ public partial class MainWindow : Window {
             operation?.Cancel();ClearSession();Reply(id,200,new{disconnected=true});return;
         }
         if(request.Command=="copyDdl"){
-            var state=await Ddl.Write(request.Payload,()=>!closing&&IsActive&&!session.Expired&&
-                operation is null&&Trusted(Browser.Source?.AbsoluteUri));
-            Reply(id,state=="COPIED"?200:409,new{state});return;
+            if(copyId is not null){Reply(id,409,new{state="BUSY"});return;}
+            var startFocus=focusEpoch;
+            copyId=id;
+            string? Blocked(){
+                if(closing||copyId!=id)return "CANCELLED";
+                if(!Trusted(Browser.Source?.AbsoluteUri))return "UNTRUSTED";
+                if(session.Expired)return "SESSION_EXPIRED";
+                if(!IsActive||focusEpoch!=startFocus)return "FOCUS_LOST";
+                return operation is null?null:"METADATA_BUSY";
+            }
+            try{
+                var state=await Ddl.Write(request.Payload,Blocked);
+                if(copyId==id)Reply(id,state=="COPIED"?200:409,new{state});
+            }finally{if(copyId==id)copyId=null;}
+            return;
         }
         if(!DesktopReadService.Allows(request.Command)){Reply(id,403,new{error="COMMAND_NOT_ALLOWED"});return;}
         if(operation is not null){Reply(id,429,new{error="BUSY"});return;}
