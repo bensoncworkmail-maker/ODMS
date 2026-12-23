@@ -428,12 +428,17 @@ def exercise(out):
                 const rect=e=>e.getBoundingClientRect();
                 const levels=q=>Array.from(document.querySelectorAll(q),e=>rect(e).top+rect(e).height/2);
                 const diff=v=>Math.max(...v)-Math.min(...v);
-                const b=document.querySelector('.hubItems button');
+                // Compare rendered text to the content edge across CSS serialization variants.
+                const offsets=Array.from(document.querySelectorAll('.hubItems button:first-child'),b=>{
+                    const style=getComputedStyle(b),range=document.createRange();
+                    range.selectNodeContents(b);
+                    return Math.abs(rect(range).left-rect(b).left-parseFloat(style.borderLeftWidth)-parseFloat(style.paddingLeft))
+                });
                 return {width:innerWidth,toolbar:diff(levels('.hubActions button')),
-                    filters:diff(levels('.hubFilters button')),align:getComputedStyle(b).justifyContent}
+                    filters:diff(levels('.hubFilters button')),align:offsets.length>=2?Math.max(...offsets):null}
             }''')
             out['workspaceMetrics'].append(info)
-            assert info['toolbar']<=1 and info['filters']<=1 and info['align']=='flex-start',info
+            assert info['toolbar']<=1 and info['filters']<=1 and info['align'] is not None and info['align']<=1,info
         p.locator('.batchIO').click()
         expect(p.locator('.devModal')).to_contain_text('匯入映射')
         p.keyboard.press('Escape')
