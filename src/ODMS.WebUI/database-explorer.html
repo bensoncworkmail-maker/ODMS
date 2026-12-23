@@ -58,6 +58,7 @@ header #quick{min-width:80px;flex:1;max-width:390px}
 #shell .row button,.deFilters button,#deSelection button,.deTable button{border:1px solid var(--line);padding:6px 9px;border-radius:7px}
 #shell .tools button.on{border-color:#078778;color:#076f66}
 #shell .deFilters{display:flex;gap:5px;flex-wrap:wrap}#shell .deFilters input{width:100%}
+#shell .deConditions{width:100%;padding:0}
 #shell .deFilters select{min-width:0;flex:1 1 26%;max-width:100%;padding:5px;font-size:12px}
 .deFilters .on,#shell .row button:hover{background:#e3f5ef;color:#076f66}
 #deSelection{flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0;font-size:12px}
@@ -84,7 +85,7 @@ header #quick{min-width:80px;flex:1;max-width:390px}
 <main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="查詢 DB 名稱後按 Enter…"><div class="deFilters">
 <input type="search" id="localQuery" maxlength="128" aria-label="篩選已載入物件" placeholder="篩選已載入物件 · F_*_LOG">
 <button id="allView">全部</button><button id="selectedView">已選取</button><button id="localReset">重設篩選</button>
-<div class="bar" style="width:100%;padding:0"><select id="localMode" aria-label="配對"><option>包含</option><option>開頭</option><option>結尾</option></select><select id="localType" aria-label="類型"><option value="">所有類型</option></select><select id="localStatus" aria-label="狀態"><option value="">全部狀態</option><option>VALID</option><option>INVALID</option></select></div></div>
+<div class="bar deConditions"><select id="localMode" aria-label="配對"><option>包含</option><option>開頭</option><option>結尾</option></select><select id="localType" aria-label="類型"><option value="">所有類型</option></select><select id="localStatus" aria-label="狀態"><option value="">全部狀態</option><option>VALID</option><option>INVALID</option></select></div></div>
 <div id="tree"></div><div id="deSelection" class="bar"><span class="grow" id="deSelCount" aria-live="polite"></span><button id="summaryAction">摘要</button><button class="primary" id="selActions">操作 ▴</button></div><div class="bar muted" id="treeInfo"></div></aside>
 <div class="grip" id="x" tabindex="0" role="separator" aria-label="物件樹寬度"></div>
 <section><div id="tabs"></div><div id="viewFrame"><div id="viewStatus" role="status" hidden></div><div id="viewer"></div></div><div id="y" tabindex="0" class="grip" role="separator" aria-label="搜尋面板高度"></div>

@@ -63,6 +63,9 @@ function popup(title,...nodes){
 }
 function historyMove(delta){
     const entry=trail[cursor+delta];if(!entry||job)return;
+    if(current&&trail[cursor]?.key===current.key)Object.assign(trail[cursor],{
+        top:$('page')?.scrollTop,left:$('page')?.scrollLeft,term:$('needle')?.value??current.term,filter:current.filter
+    });
     cursor+=delta;going=true;
     openItem(entry,entry.section,entry.offset,entry.line,entry.term).then(()=>{
         if(current?.key!==entry.key||!$('page'))return;
@@ -72,7 +75,7 @@ function historyMove(delta){
 }
 async function sectionData(t,key,offset=0){
     const data=await read('structure',{owner:t.owner,objectId:Number(t.row[3]),section:key,offset},'viewer','正在讀取 '+(labels[key]||key)+'…');
-    if(!data)return;
+    if(!data||!dialog.open)return;
     if(data.section!==key||!data.sections.includes(key)||[0,1,3,4,6].some(i=>data.item[i]!==t.row[i]))return note('權限或物件已變更，請重新查詢');
     return data
 }
@@ -167,7 +170,8 @@ function pickObject(b,e){
         if(selectedObjects.has(t.key))selectedObjects.delete(t.key);else selectedObjects.set(t.key,t)
     }
     syncSelection();
-    if(!e.ctrlKey&&!e.shiftKey)browse(t,e.detail>1)
+    if(!e.ctrlKey&&!e.shiftKey)browse(t,e.detail>1);
+    else if(selectedOnly)tree()
 }
 function browse(t,keep=false){
     clearTools();
@@ -194,6 +198,7 @@ function treeKeys(e){
     if(!b)return;
     const k=e.key;
     if(k==='F10'&&e.shiftKey){e.preventDefault();objectMenu(b,e);return}
+    if(k==='F5'){e.preventDefault();openItem(b.object,current?.key===b.object.key?current.section:'dependencies');return}
     if(k==='Enter'&&e.ctrlKey){e.preventDefault();browse(b.object,true);return}
     if(k===' '){e.preventDefault();pickObject(b,{ctrlKey:true});return}
     if(!['ArrowDown','ArrowUp','Home','End'].includes(k))return;
@@ -504,7 +509,8 @@ async function allColumns(t){
 function selectableColumns(t,d,table,tools){
     const selected=new Set(),rows=Array.from(table.tBodies[0].rows);
     let start=0;
-    const menu=()=>columnMenu(t,d.rows.filter((_,i)=>selected.has(i)||!selected.size),!selected.size&&!t.offset&&complete(d));
+    const menu=()=>columnMenu(t,d.rows.filter((_,i)=>!rows[i].hidden&&(!selected.size||selected.has(i))),
+        !selected.size&&!t.offset&&complete(d)&&rows.every(r=>!r.hidden));
     const actions=button('欄位操作 ▾',menu);
     const update=()=>{
         rows.forEach((r,i)=>{r.classList.toggle('deMarked',selected.has(i));r.setAttribute('aria-selected',String(selected.has(i)))});
@@ -556,6 +562,7 @@ function actions(t){
         if(!data?.rows?.length)return note('請先開啟物件，選擇有資料的區段。');
         joinReview({...t,section:key,offset:0},data)
     }));
+    if(['FUNCTION','PROCEDURE'].includes(t.type))items.push(button('呼叫範本及參數',()=>{exit();ctx.routine(t.owner,t.name,t.name)}));
     if(t.type==='TABLE'&&!t.row[4])items.unshift(button('產生 SQL',()=>generateFor(t)),button('ER 關聯圖',()=>{clearTools();openItem(t,'relationships')}));
     if(['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION'].includes(t.type))items.push(button('程序參數與映射',()=>{exit();ctx.routine(t.owner,t.name)}));
     items.splice(1,0,button('在新分頁開啟',()=>browse(t,true)),button('固定分頁',async()=>{
@@ -631,7 +638,7 @@ function snapshot(t,d){
 
 function stop(){
     if(!job)return;
-    job.clear();
+    queued=null;job.clear();
     job=null;
     ctx.cancel();
 }
@@ -847,7 +854,7 @@ function render(t,d){
         if(favorites.has(t.key))favorites.delete(t.key);
         else favorites.set(t.key,item(t.owner,t.row));
         star.textContent=favorites.has(t.key)?'★':'☆';
-        if(only)tree();else root.querySelectorAll('.node').forEach(b=>{if(b.dataset.key===t.key)b.replaceWith(node(item(t.owner,t.row)))});
+        if(only)tree();else syncSelection();
     });
     star.title='本次連線收藏';
     const pin=button(t.pin?'取消固定':'固定',()=>{t.pin=!t.pin;t.preview=false;pin.textContent=t.pin?'取消固定':'固定';select(t)});

@@ -27,5 +27,5 @@ Run ODMS-Auto-Acceptance.cmd from this revision on Windows with F. Use R only af
 
 - Only existing identity-checked catalog and structure requests. No new bridge command, credentials, live execution, grant, schema change or automatic approval. DDL uses the existing FullSource, type and size gates. No removal of tablespaces or rewriting of schema identifiers. Related indexes/triggers are opt-in and limited to visible same-owner matches. Scripts are for review, not dependency-ordered deployments.
 - Up to 100 objects per export and 8 Mi UTF-16 code units of DDL. Up to 50 tables per summary. Per-section cap of 5,000 rows and 2 Mi serialized code units. Unknown counts are displayed as unavailable. Invalid dependents are identified only among loaded nodes. Metadata may change between queries.
+- Native ZIP saving adds only the exact ODMS_DDL.zip basename after the trusted origin and blob checks. Exercise cancellation and overwrite confirmation in the native Save dialog. Other archive names remain blocked.
 - Revert the complete change including generated assets and integrity manifest together. Existing settings and execution policies need no migration. The new preference is ignored by RC20.
-

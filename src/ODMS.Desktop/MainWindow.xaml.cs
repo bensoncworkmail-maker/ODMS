@@ -147,8 +147,7 @@ public partial class MainWindow : Window {
             e.Cancel=true;e.Handled=true;
             if(closing||!Trusted(Browser.Source?.AbsoluteUri)||!e.DownloadOperation.Uri.StartsWith("blob:https://odms.local/",StringComparison.Ordinal))return;
             var name=Path.GetFileName(e.ResultFilePath);
-            if((Path.GetExtension(name).ToLowerInvariant() is ".md" or ".zip") && name is not ("ODMS_AI_Context.md" or "ODMS_AI_Context.zip"))return;
-            if(Path.GetExtension(name).ToLowerInvariant() is not (".sql" or ".json" or ".csv" or ".txt" or ".md" or ".zip"))return;
+            if(!DesktopDownloadPolicy.Allows(name))return;
             var dialog=new SaveFileDialog{FileName=name,OverwritePrompt=true,AddExtension=true,DefaultExt=Path.GetExtension(name)};
             if(dialog.ShowDialog(this)==true){e.ResultFilePath=dialog.FileName;e.Cancel=false;}
         }catch{e.Cancel=true;}finally{deferral.Complete();}
