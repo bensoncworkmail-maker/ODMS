@@ -98,7 +98,7 @@ class GateTests(unittest.TestCase):
         import re
         script=(ROOT/'tools/Test-Desktop.ps1').read_text(encoding='utf-8')
         self.assertEqual(set(re.findall(r"tests/(\w+Checks)",script)),set(PROJECTS))
-        self.assertEqual(set(re.findall(r"test_(\w+)",script)),set(PYTHON)|{'desktop_ui'})
+        self.assertEqual(set(re.findall(r"test_(\w+)",script)),set(PYTHON)|{'desktop_ui','explorer_ui'})
         for item in ('Test-Connector.ps1','Test-Portable.ps1'):
             self.assertIn(item,script)
             self.assertTrue(any(item in str(cmd) for cmd in POLICY.values()))

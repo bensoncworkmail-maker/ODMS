@@ -77,6 +77,7 @@ const fixed=el('div',undefined,'batchActions');document.body.append(fixed);
 new ResizeObserver(()=>body.style.setProperty('--action-clearance',(fixed.offsetHeight+18)+'px')).observe(fixed);
 get('topStatus').setAttribute('role','status');
 document.addEventListener('odms-generate',e=>dev.create(e.detail));
+document.addEventListener('odms-editor-draft',e=>{if(typeof e.detail==='string')dev.put(e.detail,'Explorer SQL')});
 document.addEventListener('odms-route',e=>go(e.detail));
 
 get('side').innerHTML='<div class="brand">'+icon('db')+'<span>ODMS</span></div>'+sections.map(a=>typeof a==='string'?'<div class="groupLabel">'+a+'</div>':'<button data-go="'+a[0]+'" title="'+a[1]+'">'+icon(a[2])+'<span>'+a[1]+'</span></button>').join('')+'<div class="spacer"></div><button data-go="about" title="更新歷史">'+icon('clock')+'<span>更新歷史</span></button><div class="version">v'+get('aboutDialog').dataset.version+' · 唯讀</div>';

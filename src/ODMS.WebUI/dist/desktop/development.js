@@ -172,7 +172,7 @@ function statement(r,seen,warn){
         c.length=c.type==='文字'?Number(r[3])||0:0;
         c.bytes=r[4]==='B'?Number(r[2])||0:0
     });
-    g={head,cols,scope:meta?.scope,undo:[],redo:[],parts:[],meta:!!meta,name:meta?.name||'快速範本',target:meta?.name||'F_HRSCTL',op:'INSERT',method:meta?2:0,fmt:0,
+    g={head,cols,scope:meta?.scope,undo:[],redo:[],parts:[],meta:!!meta,name:meta?.name||'快速範本',target:meta?.name||'F_HRSCTL',op:meta&&['INSERT','UPDATE','DELETE','MERGE'].includes(meta.operation)?meta.operation:'INSERT',method:meta?2:0,fmt:0,
        template:library[0]?.sql||'',plain:false,auto:true,nulls:true,values:[],sel:[],sql:'',notice:''};
     resetColumns();sheets.push(g);zoom=-1;go('generator');return true
  }
@@ -800,5 +800,5 @@ function statement(r,seen,warn){
     else if(g.validate||g.auto)generate(!!g.validate);
     else{preview([]);stats('待驗證')}
  }
- return {hub,render,editor,templates,fromBatch,create,hasDrafts:()=>dirty}
+ return {hub,render,editor,put,templates,fromBatch,create,hasDrafts:()=>dirty}
 }

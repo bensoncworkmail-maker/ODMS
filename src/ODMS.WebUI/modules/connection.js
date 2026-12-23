@@ -281,7 +281,8 @@ if(desktopMode){
     const labels=['Parameters','Signature','Source','Dependencies','Usage'];
     let selected=null, signature='', usage='', statusTimer;
     const controls=labels.map((label,i)=>action(label,()=>detail(i)));
-    tabs.append(...controls,favorite);
+    tabs.append(...controls,favorite,action('複製簽名',()=>{if(selected&&!busy)copyText(signature)}),
+        action('複製呼叫範本',()=>{if(selected&&!busy)copyText(usage)}));
     function detail(i){
         if(busy&&i>0||!selected)return;
         controls.forEach((b,j)=>b.classList.toggle('active',i===j));
@@ -310,7 +311,7 @@ if(desktopMode){
             favorite.textContent=favoriteRoutines.has(key)?'★ 取消收藏':'☆ 收藏';
             const ret=rows.find(a=>a[0]==null&&Number(a[3])===0), params=rows.filter(a=>a[0]!=null);
             signature=(ret?'FUNCTION ':'PROCEDURE ')+nameOf(r)+'('+params.map(a=>a.slice(0,3).join(' ')).join(', ')+')'+(ret?' RETURN '+ret[2]:'');
-            usage='呼叫示意 · 不執行\n'+(ret?'result := ':'')+nameOf(r)+'('+params.map(a=>a[0]+' => :'+a[0]).join(', ')+');';
+            usage='-- 呼叫示意 · 不執行\n'+(ret?'result := ':'')+nameOf(r)+'('+params.map(a=>a[0]+' => :'+a[0]).join(', ')+');';
             detail(0);
             clearTimeout(statusTimer);
             statusTimer=setTimeout(()=>{if(!busy&&selected===r&&$('dbStatus').classList.contains('ok'))status('')},3500)

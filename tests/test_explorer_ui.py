@@ -1,0 +1,197 @@
+"""Routed desktop UI, isolated synthetic metadata only. No live Oracle requests."""
+import json
+import os
+import re
+from pathlib import Path
+import zipfile
+from playwright.sync_api import expect, sync_playwright
+from browser_test_support import launch_chromium
+from desktop_fixture import mock
+
+UI = Path(__file__).resolve().parents[1]/'src/ODMS.WebUI/dist/desktop'
+fixture = """()=>{
+ const items=['F_STAFF','F_ORGAN','F_COMPANY','F_DENIED','F_LARGE','S_COMMON'].map((n,i)=>
+    [n,i===5?'PACKAGE':'TABLE','VALID',String(i+1),null,null,'2026-12-23']);
+ window.aiFixture=m=>{
+    const p=m.payload,base={owner:p.owner,offset:p.offset,identity:responses.test.identity,hasMore:false,limitReached:false};
+    if(m.command==='catalog')return {...base,rows:items.filter(x=>!p.objectType||x[1]===p.objectType)};
+    if(m.command!=='structure')return responses[m.command];
+    const item=items[p.objectId-1], section=p.section,id=p.objectId;
+    const sections=id===6?['source','dependencies','ddl']:['columns','triggers','indexes','dependents','dependencies','ddl'];
+    const columns=['PERSON_ID','STAFF_NAME','EMAIL'].map((n,i)=>[n,'VARCHAR2','32','32','C',null,null,'N',String(1+i),'NO','NO','NO',null,i||id===2?null:'1',null]);
+    const rows={columns,triggers:id===2?[]:[['TRG_'+item[0],'BEFORE','UPDATE','DISABLED']],
+        ddl:id===4||id===5?[]:[['CREATE TABLE '+item[0]+' (PERSON_ID NUMBER)']],
+        source:[['1','PACKAGE S_COMMON AS'],['2','FUNCTION F_CHECK_STAFF(P_ID NUMBER) RETURN NUMBER;'],['3','END;']]};
+    return {...base,item,section,sections,headers:section==='columns'?['Column','Type','Bytes','Chars','Semantics','Precision','Scale','Nullable','Position','Hidden','Virtual','Identity','Default length','PK','Comment']:['Name','Type','Event','Status'],rows:rows[section]||[],
+        ddlStatus:id===4?'unavailable':id===5?'size_limit':'collected'}
+ };
+}"""
+
+
+def exercise():
+    with sync_playwright() as pw:
+        b=launch_chromium(pw)
+        p=b.new_page(viewport={'width':1440,'height':900})
+        errors=[]
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.on('dialog',lambda d:d.accept())
+        p.set_default_timeout(7000)
+        def route(r):
+            url=r.request.url
+            path=url.removeprefix('https://odms.local/')
+            if not url.startswith('https://odms.local/') or path not in {x.name for x in UI.iterdir()}:
+                errors.append('external request')
+                r.abort()
+                return
+            r.fulfill(path=UI/path,content_type={'html':'text/html','css':'text/css','js':'text/javascript'}[path.rsplit('.',1)[1]])
+        p.route('**/*',route)
+        p.add_init_script(mock)
+        p.goto('https://odms.local/index.html')
+        p.click('#signal')
+        p.select_option('#dbProfile','DEV_READ')
+        p.click('#dbTest')
+        expect(p.locator('#dbIdentity')).to_be_visible()
+        p.click('#dbClose')
+        p.evaluate(fixture)
+        p.click('#side [data-go=explore]')
+        db=p.locator('#databaseWorkspace')
+        def hit(text,within=None):
+            (within or db).get_by_text(text,exact=True).first.click()
+        pop=db.locator('.pop')
+        hit('所有物件')
+        nodes=db.locator('.node')
+        expect(nodes).to_have_count(6)
+        def pick(i,*mods):
+            nodes.nth(i).click(modifiers=list(mods))
+        def close():
+            pop.locator('button').first.click()
+        def shot(name):
+            if os.environ.get('ODMS_DE_SHOTS'):
+                p.screenshot(path=Path(os.environ['ODMS_DE_SHOTS'])/(name+'.png'))
+        pick(0)
+        expect(db.locator('#page')).to_contain_text('PERSON_ID')
+        shot('columns')
+        hit('Triggers')
+        pick(1)
+        expect(db.locator('#page')).to_contain_text('沒有可顯示')
+        pick(5)
+        expect(db.locator('#code')).to_contain_text('F_CHECK_STAFF')
+        db.locator('.symbol').last.click(button='right')
+        expect(pop).to_contain_text('參數及呼叫範本')
+        close()
+        pick(2)
+        expect(db.locator('#page')).to_contain_text('TRG_F_COMPANY')
+        expect(db.locator('.tab')).to_have_count(1)
+        nodes.first.dblclick()
+        expect(db.locator('#page')).to_contain_text('TRG_F_STAFF')
+        hit('固定',db.locator('#viewer'))
+        pick(1)
+        expect(db.locator('.tab')).to_have_count(2)
+        p.keyboard.press('Alt+ArrowLeft')
+        expect(db.locator('#page')).to_contain_text('TRG_F_STAFF')
+        print('PASS Explorer tab memory, blank triggers, package, pin and history')
+        pick(1)
+        n=p.evaluate('requests.length')
+        pick(2,'Shift')
+        pick(4,'Control')
+        expect(db.locator('.deMarked.node')).to_have_count(3)
+        nodes.nth(2).click(button='right')
+        expect(pop).to_contain_text('已選取 3')
+        shot('selection')
+        assert p.evaluate('requests.length')==n
+        close()
+        nodes.nth(1).press('Control+a')
+        expect(db.locator('.node.deMarked')).to_have_count(6)
+        p.keyboard.press('Escape')
+        expect(db.locator('.node.deMarked')).to_have_count(0)
+        db.locator('#localQuery').fill('F_*AN')
+        expect(db.locator('.node:visible')).to_have_count(1)
+        hit('重設篩選')
+        expect(nodes.first).to_have_attribute('title',re.compile('Last DDL'))
+        pick(0)
+        pick(1,'Control')
+        nodes.first.press('Shift+F10')
+        hit('比較物件',pop)
+        expect(pop.locator('table')).to_contain_text('PERSON_ID')
+        close()
+        hit('摘要')
+        expect(pop.locator('table')).to_contain_text('F_ORGAN')
+        shot('summary')
+        close()
+        print('PASS Explorer selection, filter, comparison and metadata summary')
+        pick(4,'Shift','Control')
+        hit('操作 ▴')
+        hit('匯出 DDL…',pop)
+        pop.locator('select').select_option(index=1)
+        hit('開始整理',pop)
+        expect(pop).to_contain_text('成功 3 / 5')
+        expect(pop).to_contain_text('超出大小限制')
+        shot('export')
+        with p.expect_download() as event:
+            pop.get_by_text('僅下載成功項目 ZIP').click()
+        with zipfile.ZipFile(event.value.path()) as z:
+            assert z.testzip() is None
+            records=json.loads(z.read('manifest.json'))['records']
+            assert len(records)==5 and sum('path' in r for r in records)==3
+            assert len(z.namelist())==5 and not any('DENIED' in v for v in z.namelist())
+        for size in (2,1):
+            pick(0)
+            if size==2:
+                pick(1,'Control')
+            hit('操作 ▴')
+            hit('匯出 DDL…',pop)
+            hit('開始整理',pop)
+            with p.expect_download() as event:
+                hit('下載 SQL',pop)
+            assert event.value.path().read_text().count('CREATE TABLE')==size
+        print('PASS Explorer DDL SQL, ZIP, blocked definitions and manifest')
+        hit('Columns')
+        db.locator('#page tbody tr').first.click()
+        db.locator('#page tbody tr').last.click(modifiers=['Shift'])
+        db.locator('#page tbody tr').first.click(button='right')
+        hit('SELECT',pop)
+        expect(pop.locator('pre')).to_contain_text('SELECT PERSON_ID, STAFF_NAME, EMAIL')
+        close()
+        # Delay the real host boundary without changing the application module.
+        p.evaluate("""()=>{
+            const host=window.chrome.webview, send=host.postMessage;
+            host.postMessage=m=>{
+                if(!window.deferRead||m.command!=='structure')return send(m);
+                window.deferRead=false;window.releaseRead=()=>send(m)
+            };
+            window.deferRead=true;
+        }""")
+        pick(3)
+        expect(db.locator('#viewStatus')).to_be_visible()
+        pick(4)
+        pick(2)
+        p.evaluate('window.releaseRead()')
+        expect(db.locator('#viewer h2')).to_have_text('F_COMPANY')
+        pick(0)
+        hit('操作 ▴')
+        hit('匯出 DDL…',pop)
+        p.evaluate('window.deferRead=true')
+        hit('開始整理',pop)
+        hit('取消整理',pop)
+        assert p.evaluate("requests.at(-1).command==='cancel'")
+        p.evaluate('window.releaseRead()')
+        expect(pop).to_have_count(0)
+        pick(0)
+        hit('Columns')
+        print('PASS Explorer last navigation wins and export cancellation ignores late messages')
+        hit('偏好設定',db.locator('header'))
+        pop.locator('input').nth(3).check()
+        hit('套用',pop)
+        assert 'F_STAFF' not in p.evaluate("localStorage.getItem('odms.explorer.v10')")
+        for width in (1440,1184,944,740,390):
+            p.set_viewport_size({'width':width,'height':720})
+            assert db.locator('#shell').evaluate('x=>x.scrollWidth<=x.clientWidth+1')
+        assert not errors,errors
+        assert not p.evaluate("requests.some(r=>r.command.startsWith('pilot/'))")
+        print('PASS Explorer columns, SQL preview, preferences, viewport and isolation')
+        b.close()
+
+
+if __name__=='__main__':
+    exercise()
+

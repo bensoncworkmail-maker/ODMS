@@ -49,9 +49,43 @@ header #quick{min-width:80px;flex:1;max-width:390px}
 #tabs .tab{max-width:270px;border-radius:8px;background:#f7fafb;margin:3px}
 #tabs .tab.active{background:white;border-top-color:transparent;box-shadow:inset 0 -3px #08766c;color:#075e58}
 #tabs .tab button:first-child{max-width:224px;text-overflow:ellipsis;overflow:hidden}
+#shell{--blue:#076f66}#shell aside{background:white}#shell .node{height:34px;border-radius:5px}
+.node.deMarked,#page tr.deMarked td{background:#e3f5ef;color:#055e57}
+#shell .node.on{box-shadow:inset 3px 0 #078778;color:#086c63}
+#shell .node:focus-visible,#page tr:focus-visible{outline:2px solid #3583c7;outline-offset:-2px}
+#shell .tab.active{box-shadow:inset 0 3px #0b8a7c}#tabs .tab{flex:none}
+#shell .row{padding:14px;gap:6px}#shell .row h2{font-size:21px}
+#shell .row button,.deFilters button,#deSelection button,.deTable button{border:1px solid var(--line);padding:6px 9px;border-radius:7px}
+#shell .tools button.on{border-color:#078778;color:#076f66}
+#shell .deFilters{display:flex;gap:5px;flex-wrap:wrap}#shell .deFilters input{width:100%}
+#shell .deFilters select{min-width:0;flex:1 1 26%;max-width:100%;padding:5px;font-size:12px}
+.deFilters .on,#shell .row button:hover{background:#e3f5ef;color:#076f66}
+#deSelection{flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0;font-size:12px}
+.deTable{padding:10px 14px;flex-wrap:wrap}.deTable input{width:min(180px,100%)}
+.pop{max-width:min(94%,960px);overflow-wrap:anywhere}.pop label{display:block;padding:6px}
+.pop progress{width:100%;accent-color:#076f66}.pop>button{padding:7px;border-radius:6px}
+.pop pre{white-space:pre-wrap}.pop select{max-width:100%}
+#page tr[tabindex]{cursor:pointer}#shell.dense .node{height:28px}#shell.dense td{padding:5px 10px}
+@media(max-width:760px){#shell .row h2{font-size:16px}#shell .row{padding:6px;max-height:140px}#shell aside{overflow:auto}#tree{min-height:110px}}
+#shell aside{padding:12px;gap:10px}#tree details{padding-left:8px}
+#shell .node svg{color:#48859b;flex:none}
+#shell .node span{flex:1;min-width:0}
+#shell .deTable{background:white;padding:10px 14px}
+#shell #page{margin:10px;border:1px solid var(--line);border-radius:10px;background:white}
+#shell .body{background:#f4f7f9}
+#shell #page:has(#code){margin:0;border:none;border-radius:0}
+#shell .row .grow{min-width:min(165px,100%)}
+#shell .tools{gap:7px}#shell th{background:#eef4f7}
+#shell .pop>button:hover{background:#e3f5ef;color:var(--blue)}
+#shell .pop{overscroll-behavior:contain}
+@media(max-height:590px){#shell aside{overflow:auto}#tree{min-height:96px}}
 </style><div id="shell">
-<header><button id="menu" title="切換物件樹" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="help" title="返回工作區">返回</button></header>
-<main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="篩選名稱後按 Enter…"><div id="tree"></div><div class="bar muted" id="treeInfo"></div></aside>
+<header><button id="menu" title="切換物件樹" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="dePrefs">偏好設定</button><button id="help" title="返回工作區">返回</button></header>
+<main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="查詢 DB 名稱後按 Enter…"><div class="deFilters">
+<input type="search" id="localQuery" maxlength="128" aria-label="篩選已載入物件" placeholder="篩選已載入物件 · F_*_LOG">
+<button id="allView">全部</button><button id="selectedView">已選取</button><button id="localReset">重設篩選</button>
+<div class="bar" style="width:100%;padding:0"><select id="localMode" aria-label="配對"><option>包含</option><option>開頭</option><option>結尾</option></select><select id="localType" aria-label="類型"><option value="">所有類型</option></select><select id="localStatus" aria-label="狀態"><option value="">全部狀態</option><option>VALID</option><option>INVALID</option></select></div></div>
+<div id="tree"></div><div id="deSelection" class="bar"><span class="grow" id="deSelCount" aria-live="polite"></span><button id="summaryAction">摘要</button><button class="primary" id="selActions">操作 ▴</button></div><div class="bar muted" id="treeInfo"></div></aside>
 <div class="grip" id="x" tabindex="0" role="separator" aria-label="物件樹寬度"></div>
 <section><div id="tabs"></div><div id="viewFrame"><div id="viewStatus" role="status" hidden></div><div id="viewer"></div></div><div id="y" tabindex="0" class="grip" role="separator" aria-label="搜尋面板高度"></div>
 <div id="bottom"><div class="bar" id="dock"><span data-i="search"></span><b>全域搜尋</b><span id="count" class="muted" aria-live="polite"></span><span class="grow"></span><button class="muted mini" id="more" hidden>下一批</button><button id="toggle" title="收合搜尋">收合</button></div>

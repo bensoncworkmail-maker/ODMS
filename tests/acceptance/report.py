@@ -35,7 +35,7 @@ def render(meta, screens, folder=None):
     phase=table('項目|原型 v9 操作|自動化證據',[
         (f'2E.{i}',h(t),badge('PASS' if f'2E.{i}' in meta.get('phase2e',[]) else 'NOT RUN'))
         for i,t in enumerate(topics,1)])
-    intro=f"""<header><div><span>ODMS　 /　 PHASE 2E　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 EXPLORER V10　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
@@ -52,6 +52,7 @@ def render(meta, screens, folder=None):
     <p>ENV DIFF 代表執行環境有差異，需在相同條件下重測。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
     <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 可包括畫面漂移及原生視窗尺寸差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
     <p>若有失敗，請查看同目錄的 failures.json，修正後重開 CMD 選 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
+    <details open><summary>Database Explorer · DE01–DE40</summary><p>Explorer 自動檢查組　{badge(next((x["status"] for x in tests if x["name"]=="Explorer"),"NOT RUN"))}</p><p>以合成 Metadata 驗證跨物件分頁、預覽、多選、欄位操作、摘要、比較及 SQL／ZIP 匯出。此狀態只代表測試組結果。實機權限與畫面仍需覆核。</p></details>
     <details open><summary>Phase 2E.1～2E.15 · 五個工作區</summary>
     <p>以下項目使用 Chromium、模擬主機及合成資料。獨立列出原有 15 個批次情境與 D01～D200。視覺偏差請另外查看畫面比較。</p>{phase}</details>
     <details><summary>Phase 2D.1～2D.10 · 設計與 PR 技術審查</summary>

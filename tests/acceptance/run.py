@@ -154,6 +154,7 @@ def main():
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
+    test('Explorer',[PY,'tests/test_explorer_ui.py'])
     ok,log=test('Desktop',[PY,'tests/test_desktop_ui.py'])
     if ok:
         evidence.update(line[5:].strip() for line in log.splitlines() if line.startswith('PASS '))
@@ -229,7 +230,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### Phase 2E · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### Database Explorer v10 + Phase 2E · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')
