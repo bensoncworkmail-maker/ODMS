@@ -549,7 +549,12 @@ def exercise(out):
         scroll.press('Home')
         scroll.hover()
         p.mouse.wheel(0,420)
-        p.wait_for_function("document.querySelector('.sheetScroll').scrollTop>0")
+        for _ in range(40):
+            if scroll.evaluate('e=>e.scrollTop>0'):
+                break
+            p.wait_for_timeout(50)
+        else:
+            raise AssertionError('Mouse wheel did not scroll the data grid')
         passed('2E.15')
         browser.close()
 

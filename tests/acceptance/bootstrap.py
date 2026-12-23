@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 import time
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,9 +36,13 @@ def prepare(root, check=probe):
     def record(event):
         events.append(event)
         print('Acceptance:', event, flush=True)
-        (folder / 'acceptance-bootstrap.json').write_text(json.dumps(events), encoding='utf-8')
+        with tempfile.NamedTemporaryFile(dir=folder,mode='w',delete=False,encoding='utf-8') as log:
+            json.dump(events,log)
+        os.replace(log.name,folder / 'acceptance-bootstrap.json')
     def usable():
-        if not check(exe, ['-c', 'import pathlib,sys;sys.exit(not (sys.version_info>=(3,10) and sys.prefix!=sys.base_prefix and pathlib.Path(sys.prefix).resolve()==pathlib.Path("artifacts/acceptance-venv").resolve()))']):
+        script=('import pathlib,sys;sys.exit(not (sys.version_info>=(3,10) and '
+                'sys.prefix!=sys.base_prefix and pathlib.Path(sys.prefix).resolve()==pathlib.Path(sys.argv[1]).resolve()))')
+        if not check(exe, ['-c', script, str(env)]):
             return False
         pip = ['-m', 'pip', '--version']
         if check(exe, pip):

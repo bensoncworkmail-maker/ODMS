@@ -1,5 +1,6 @@
 """Synthetic DOM measurements and privacy-preserving acceptance metadata."""
 from pathlib import Path
+import base64
 import hashlib
 import os
 
@@ -32,7 +33,7 @@ def measure(page,out):
             r=page.evaluate(MEASURE)
             out['metrics'].append(dict(width=w,viewport=h,density=density,**r))
             if not valid(r):
-                out['faultImage']=__import__('base64').b64encode(page.screenshot(type='jpeg')).decode()
+                out['faultImage']=base64.b64encode(page.screenshot(type='jpeg')).decode()
                 raise AssertionError(('Layout',w,h,density,r))
     page.select_option('#density',index=0,force=True)
     page.locator('#libraryBtn').focus()

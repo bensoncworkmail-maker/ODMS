@@ -13,6 +13,17 @@ class GateTests(unittest.TestCase):
     def status(self):
         return gate(self.checks,self.rows,self.views,self.sizes)
 
+    @unittest.skipUnless(__import__('os').name=='nt','Windows venv')
+    def test_windows_pip_recovery(self):
+        import tempfile, venv
+        from pathlib import Path
+        from bootstrap import prepare
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            venv.EnvBuilder(with_pip=False).create(str(root/'artifacts'/'acceptance-venv'))
+            self.assertEqual(prepare(root),['check','ensurepip','ready'])
+            self.assertEqual(prepare(root),['check','ready'])
+
     def test_repair(self):
         import tempfile
         from pathlib import Path

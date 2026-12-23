@@ -144,7 +144,11 @@ def render(meta, screens, folder=None, data=None):
     index="""<h2 id="index">05　D01–D200 需求追蹤</h2><p>依 v4–v8 原型、RC12 指南及 RC14 驗收文件整理。每列顯示實際通過的相關檢查點或待補證據。測試名稱可在 test_desktop_ui.py 或 acceptance/visual.py 定位。這些檢查不涵蓋所有資料組合。</p>
     <div class="tools"><input id="search" placeholder="搜尋編號、功能或測試"><select id="filter"><option value="">全部狀態</option><option>PASS</option><option>REVIEW</option><option>NOT RUN</option></select><button onclick="lookup('')">重設</button><span id="total"></span></div>
     <div id="matrix">"""+table('編號|需求|覆蓋|檢查點',[(x['id'],h(x['title']),badge(x['status']),h(x['test'])+(' · '+h(x['design']) if x.get('design') else '')+(' · '+h(x['extra']) if x.get('extra') else '')+(' · 補充契約' if x.get('supplement') else '')) for x in rows])+'</div></main>'
-    return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+STYLE+intro+checks+scenarios+visual+native+sizes+index+SCRIPT+'</html>'
+    report='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+STYLE+intro+checks+scenarios+visual+native+sizes+index+SCRIPT+'</html>'
+
+    payload=dict(meta,report=report,spec=json.loads(Path(__file__).with_name('phase2f.json').read_text(encoding='utf-8')))
+    template=Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
+    return template.replace('__RESULT__',json.dumps(payload,ensure_ascii=False).replace('<',r'\u003c'))
 
 
 STYLE="""<style>

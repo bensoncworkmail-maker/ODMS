@@ -20,7 +20,7 @@ REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','A
 
 def diagnostic(log, code):
     # Log only fixed signals, never stderr, arguments, user paths or matched values.
-    signals = ['PROFILE_ID','PROFILE_COUNT','PROFILE_ROUTINES','TimeoutExpired','FileNotFoundError',
+    signals = ['Mouse wheel did not scroll','EvalError','Previous layout migration','Unexpected WPF bounds','Saved width','Host policy','Windows clipboard round trip failed','PROFILE_ID','PROFILE_COUNT','PROFILE_ROUTINES','TimeoutExpired','FileNotFoundError',
                'PermissionError','CommandNotFoundException','Get-FileHash','FileNotFoundException',
                'ParameterBindingException','PSSecurityException','UnauthorizedAccessException',
                'Invalid manifest line','Required manifest entries missing','Manifest missing',
