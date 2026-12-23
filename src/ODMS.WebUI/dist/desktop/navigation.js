@@ -180,7 +180,18 @@ function applyBatchLayout(){
  body.classList.toggle('split',split);
  body.classList.toggle('emptyBatch',empty);
  body.classList.toggle('autoBatch',!layoutMode);
- document.querySelector('main').style.setProperty('--auto-width',[25,35,35,55][step]+'%');
+ const main=document.querySelector('main');
+ let width=[25,35,40,70][step];
+ try{
+    const saved=Number(localStorage.getItem('odms.batch.step.'+step));
+    if(saved>=22&&saved<=75)width=saved;
+    else if(layoutMode===2){
+        const prior=JSON.parse(localStorage.getItem('odms.desktop.layout.v1')||'null')?.width;
+        if(Number.isFinite(prior)&&prior!==38&&prior>=30&&prior<=55)width=prior
+    }
+ }catch{}
+ main.style.setProperty('--auto-width',width+'%');
+ body.dataset.step=String(step);
  if(layoutMode&&step!==3&&split===body.classList.contains('dock-collapsed'))hit('desktopDockOpen');
  if(get('batchToggle'))get('batchToggle').textContent=split?'單欄檢視':'並排結果';
  if(get('batchNext'))get('batchNext').disabled=step===0&&(empty||!S.selected.size||S.pending||S.importFailed)
@@ -214,7 +225,12 @@ preview.addEventListener('click',e=>editCell(e.target.closest('td')));
 preview.addEventListener('keydown',e=>{if(e.target.matches('td')&&e.key==='Enter'){e.preventDefault();editCell(e.target)}});
 installBatchPaste(()=>screen==='batch'&&step===0&&!document.querySelector('dialog[open]'));
 new MutationObserver(()=>{if(screen==='batch')applyBatchLayout()}).observe(get('selCount'),{childList:true});
-document.addEventListener('odms-resize-batch',()=>{if(screen==='batch'&&!layoutMode)chooseLayout(2)});
+document.addEventListener('odms-resize-batch',e=>{
+ if(screen!=='batch')return;
+ const key='odms.batch.step.'+step;
+ try{if(e.detail==null)localStorage.removeItem(key);else localStorage.setItem(key,String(e.detail))}catch{}
+ applyBatchLayout()
+});
 function batch(n){
  step=n;screen='batch';body.classList.remove('ai-page','object-page');body.classList.add('work');body.classList.toggle('result',n===3);
  document.querySelector('[data-page="'+(['data','procedure','policy'][Math.min(n,2)])+'"]').click();
@@ -278,7 +294,7 @@ function go(k){
  else if(k==='generator')dev.render();
  else if(k==='editor')dev.editor();
  else if(k==='templates'){
-    title('範本庫','重用常用 SQL、程序映射與文字片段。',btn('tplIn','匯入範本')+btn('tplOut','匯出範本'));
+    title('範本庫','重用常用 SQL、程序映射與文字片段。');
     dev.hub()
  }
  else if(k==='batch'||/^s\d$/.test(k))batch(k==='batch'?step:+k[1]);

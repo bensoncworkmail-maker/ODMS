@@ -25,6 +25,35 @@ window.batchStudio=(()=>{
  procedure.append(map,advanced);
  const formatRow=row(el('strong','SQL 格式'),format,gap(),btn('結果分析',results,'batchResults'));
  $('output').querySelector('.panel-head').after(formatRow);
+ const sql=$('sql'),query=input('findSql','搜尋 SQL'),counter=el('small'),pos=el('small');
+ const numbers=el('pre',undefined,'sqlNums'),holder=group('sqlView',numbers);
+ numbers.setAttribute('aria-hidden','true');
+ sql.before(holder);holder.append(sql);sql.wrap='off';
+ function syncLines(){
+    const state=panel.querySelector('.sqlValidity');
+    if(state)state.textContent=sql.value?'SQL 已產生':'尚未產生有效 SQL';
+    const total=sql.value?sql.value.split('\n').length:0;
+    numbers.textContent=Array.from({length:Math.min(total,50000)},(_,i)=>i+1).join('\n');
+    numbers.hidden=total>50000||sql.wrap!=='off';pos.textContent=total+' 行';counter.textContent='';
+    numbers.scrollTop=sql.scrollTop
+ }
+ sql.onscroll=()=>numbers.scrollTop=sql.scrollTop;
+ function findText(next){
+    const s=sql.value.toLowerCase(),q=query.value.toLowerCase();
+    if(!q||!s){counter.textContent='';return}
+    let i=s.indexOf(q,next?sql.selectionEnd:0);
+    if(i<0)i=s.indexOf(q);
+    if(i<0){counter.textContent='沒有符合文字';return}
+    const line=s.slice(0,i).split('\n').length;
+    counter.textContent='第 '+line+' 行';sql.focus();sql.setSelectionRange(i,i+q.length);
+    if(sql.wrap==='off')sql.scrollTop=(line-1)*parseFloat(getComputedStyle(sql).lineHeight)
+ }
+ query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findText(false)}};
+ const wrapLines=btn('換行',()=>{sql.wrap=sql.wrap==='off'?'soft':'off';wrapLines.setAttribute('aria-pressed',String(sql.wrap==='soft'));syncLines()});
+ holder.before(row(query,btn('搜尋',()=>findText(false)),btn('下一筆',()=>findText(true)),counter,gap(),pos,wrapLines));
+ new MutationObserver(syncLines).observe($('outputInfo'),{childList:true,subtree:true,characterData:true});
+ document.addEventListener('odms-mapping-changed',()=>queueMicrotask(syncLines));
+ $('approveGenerate').addEventListener('click',()=>queueMicrotask(syncLines));syncLines();
  const safe=ack('bsSafe','已確認此 Function 可在 SQL 呼叫、無副作用，且已核對實際簽名');
  const modeRow=row(el('strong','輸出方式'),output);
  const advancedPolicy=details('進階選項 · 日誌與重複輸入', $('keyCol').closest('.field'),$('allowDup').parentElement);
@@ -54,6 +83,20 @@ window.batchStudio=(()=>{
     suggested=p;p.column='0';p.columnName=S.headers[0];checked.firstChild.checked=false;
     renderMap();invalidate()
  }
+ const findParam=input('findParam','搜尋參數'),filterParam=pick('filterParam','參數篩選',
+    ['全部參數','未映射','映射錯誤','IN','IN OUT','OUT','RETURN'].map(v=>[v,v]));
+ const empty=el('small','沒有符合條件的參數');
+ function filterRows(){
+    const q=findParam.value.trim().toUpperCase(),f=filterParam.value;
+    let count=0;
+    for(const line of map.querySelectorAll('[data-mode]')){
+        line.hidden=!line.firstChild.textContent.toUpperCase().includes(q)||
+          !['全部參數',line.dataset.mode,line.dataset.issue].includes(f);
+        if(!line.hidden)count++
+    }
+    empty.hidden=count>0
+ }
+ findParam.oninput=filterParam.onchange=filterRows;
  function renderInputs(){
     document.dispatchEvent(new Event('odms-mapping-state'));
     if(!S.params.length&&!$('proc').value.trim()){
@@ -73,25 +116,45 @@ window.batchStudio=(()=>{
     if(!S.params.length){map.append(el('p','搜尋 DB 程序、貼上定義或在下方新增參數。','hint'));return}
     const ins=args(),chosen=rows()[cursor];
     const mapped=ins.filter(p=>p.source!=='column'||p.column!=='').length;
-    map.append(row(el('strong','輸入參數'),gap(),badge(mapped+' / '+ins.length+' 已配對'),btn('自動映射',()=>$('autoMap').click(),'bsAuto')));
+    const bar=row(findParam,filterParam,badge(mapped+' / '+ins.length+' 已配對'),btn('自動映射',()=>$('autoMap').click(),'bsAuto'));
+    bar.classList.add('paramTools');map.append(bar);
+    const matrix=el('div',undefined,'paramTable'),labels=row(...['參數名稱','模式 · 型別','來源欄位','資料預覽','狀態'].map(t=>el('b',t)));
+    labels.className='paramHeader';matrix.tabIndex=0;
+    matrix.append(labels);map.append(matrix,empty);
     if(single()&&ins[0].column==='')map.append(btn('建議配對 '+S.headers[0]+' → '+ins[0].name+' · 請核對含義',suggest,'bsSuggest'));
     for(const p of ins){
-        const line=row(el('b',p.name||'未命名','bsName'),badge(p.mode+' · '+p.type),gap());
+        const line=row(el('b',p.name||'未命名','bsName'),badge(p.mode+' · '+p.type));
+        line.dataset.mode=p.mode;
+        const value=raw(p,chosen);
+        let issue=p.source==='column'&&p.column===''?'未映射':'';
+        if(!issue&&chosen&&['column','constant'].includes(p.source)){
+            try{convert(value,p)}catch{issue='映射錯誤'}
+        }
+        line.dataset.issue=issue;
         if(p.source==='column'){
             const s=pick('bsCol'+S.params.indexOf(p),p.name+' 來源',columnChoices());s.value=p.column;
             s.onchange=()=>{p.column=s.value;p.columnName=s.value===''?'':S.headers[+s.value];renderMap();invalidate()};
             line.append(s)
         }else line.append(btn(({constant:'固定值',default:'DEFAULT',null:'NULL'})[p.source]||'進階設定',()=>{advanced.open=true;advanced.scrollIntoView({block:'nearest'})}));
-        map.append(line,el('small','來源預覽　'+(raw(p,chosen)??'—'),'bsValue'))
+        const edit=btn(issue||'設定',()=>{
+            advanced.open=true;
+            const tr=$('mapBody').rows[S.params.indexOf(p)];
+            tr?.scrollIntoView({block:'center'});tr?.querySelector('select')?.focus()
+        });
+        edit.title='進階設定 · '+p.name;
+        line.append(el('small',value??'—','bsValue'),edit);matrix.append(line)
     }
     if(ins.length)map.append(checked);
     if(!ins.includes(suggested))suggested=null;
-    if(outputs().length)map.append(el('strong','輸出結果'));
+
     for(const p of outputs()){
         const log=ack('bsLog'+S.params.indexOf(p),p.type==='SYS_REFCURSOR'?'游標預覽':'日誌');
         log.firstChild.checked=!!p.log;log.firstChild.onchange=()=>{p.log=log.firstChild.checked;renderMap();invalidate()};
-        map.append(row(el('b',name(p),'bsName'),badge(isRet(p)?'RETURN':p.mode),p.type,gap(),log))
+        const mode=isRet(p)?'RETURN':p.mode;
+        const line=row(el('b',name(p),'bsName'),badge(mode+' · '+p.type),el('span','輸出'),log,el('span','—'));
+        line.dataset.mode=mode;matrix.append(line)
     }
+    filterRows();
     if(complex)map.append(el('small','請核對 IN OUT 初始值及游標預覽限制。'))
  }
  function raw(p,r){
@@ -141,7 +204,7 @@ window.batchStudio=(()=>{
  function summary(){
     const records=rows();cursor=Math.max(0,Math.min(cursor,records.length-1));
     const current=records[cursor],caption=['資料摘要','映射預覽','策略摘要','審閱摘要'][stepNo];
-    panel.replaceChildren(row(el('h2',caption),gap(),badge(S.selected.size+' / '+S.rows.length+' 筆')));
+    panel.replaceChildren(row(el('h2',caption),gap(),badge('已選 '+S.selected.size+' / '+S.rows.length+' 筆')));
     if(stepNo===0){
         panel.append(el('p',S.headers.length+' 欄 · '+(S.source||'請匯入資料'),'hint'));
         if(current)panel.append(el('div',S.headers.slice(0,5).map((h,i)=>h+'　'+current.values[i]).join('\n'),'bsValue'))
@@ -149,6 +212,8 @@ window.batchStudio=(()=>{
         const back=btn('←',()=>{cursor--;refresh()}),next=btn('→',()=>{cursor++;refresh()});
         back.disabled=cursor===0;next.disabled=cursor+1>=records.length;
         panel.append(row('第 '+(current?cursor+1:0)+' / '+records.length+' 筆',gap(),back,next));
+        panel.append(row(badge('參數 '+args().filter(p=>p.source!=='column'||p.column!=='').length+' / '+args().length),
+            el('small',S.generated?'SQL 已產生':'尚未產生有效 SQL','sqlValidity')));
         const parts=args().filter(p=>p.source!=='default').map(p=>{
             let value='？';
             try{if(p.source==='null')value='NULL';else if(raw(p,current)!=null)value=convert(raw(p,current),p).literal}catch{value='〈請檢查資料〉'}
@@ -158,21 +223,29 @@ window.batchStudio=(()=>{
         for(const r of records.slice(cursor,cursor+4))panel.append(el('div','列 '+r.line+'　'+args().map(p=>raw(p,r)??'—').join(' · '),'bsValue'))
     }else{
         panel.append(el('strong',$('proc').value,'bsName'),el('p',[$('targetEnv').value||'環境待確認',output.value==='select'?'SELECT':$('tx').selectedOptions[0]?.textContent,$('ruleParam').value?'成功碼 '+$('ruleValue').value:$('noRuleAck').checked?'保留回傳值':'判定待確認'].join(' · ')));
-        if(stepNo===3)panel.append(btn('結果分析',results))
+        if(stepNo===3)panel.append(row(btn('修改執行策略',()=>route(2)),btn('結果分析',results)))
     }
  }
  function refresh(){
     if(previous!==S.params){
+        findParam.value='';filterParam.selectedIndex=0;
         previous=S.params;checked.firstChild.checked=false;cursor=0;advancedMode=S.params.some(p=>p.mode==='IN OUT'||p.type==='SYS_REFCURSOR');
         output.value='batch';$('bsSafe').checked=false;advanced.open=advancedMode;
         if(context!==previous){origin=overload=''}
     }
     if(!ret()||$('targetEnv').value==='PROD')output.value='batch';
     if($('ruleParam').value)$('noRuleAck').checked=false;
-    if(stepNo===1)renderInputs();policyView();if(stepNo>=0)summary()
+    if(stepNo===1){
+        const pos=map.querySelector('.paramTable')?.scrollTop||0;
+        renderInputs();
+        const table=map.querySelector('.paramTable');if(table)table.scrollTop=pos
+    }
+    policyView();if(stepNo>=0)summary()
  }
  function step(n){
-    stepNo=n;cursor=0;refresh();
+    stepNo=n;cursor=0;
+    if(n===3)policy.before(panel);else $('desktopDockContent').before(panel);
+    refresh();
     if(n<3)$('dockTab-output').click();
     if(n===3)advancedPolicy.open=true
     $('dockTab-output').textContent=['資料摘要','映射預覽','策略摘要','SQL 預覽'][n]

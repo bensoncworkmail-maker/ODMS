@@ -22,12 +22,19 @@ if(ODMS_EDITION==='desktop'){
   function setPage(id,focus=false){if(!pages.includes(id))return;document.body.classList.remove('object-page','ai-page');$('desktopAi')?.removeAttribute('aria-current');$('desktopObjects').removeAttribute('aria-current');page=id;for(const p of pages)$(p).hidden=p!==id;for(const b of document.querySelectorAll('[data-page]')){if(b.dataset.page===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}const copy={data:['資料工作區','匯入、選取資料，再設定參數映射。'],procedure:['參數映射','選擇程序並對應來源欄位。'],policy:['執行策略','設定離線 SQL 的交易與業務成功條件；不會直接執行。']};heading.textContent=copy[id][0];desc.textContent=copy[id][1];if(focus){heading.focus({preventScroll:true});window.scrollTo(0,0);}}
   function setTab(id,focus=false){if(!tabs.some(x=>x[0]===id))return;if(document.body.classList.contains('object-page')||document.body.classList.contains('ai-page'))setPage(page);tab=id;for(const [t] of tabs){$(t).hidden=t!==id;const b=$('dockTab-'+t);b.setAttribute('aria-selected',String(t===id));b.tabIndex=t===id?0:-1;}for(const b of document.querySelectorAll('[data-dock]'))b.classList.toggle('current-tool',b.dataset.dock===id);layout();persist();if(focus)$('dockTab-'+id).focus();}
   function toggleDock(){prefs.dock=!prefs.dock;layout();persist();}
-  function width(n){document.dispatchEvent(new Event('odms-resize-batch'));prefs.width=Math.round(Math.max(30,Math.min(55,n)));layout();}
+  function width(n){
+    const auto=document.body.classList.contains('autoBatch');
+    const value=Math.round(Math.max(auto?22:30,Math.min(auto?75:55,n)));
+    if(!auto)prefs.width=value;
+    document.dispatchEvent(new CustomEvent('odms-resize-batch',{detail:value}));layout();
+    splitter.setAttribute('aria-valuenow',String(value))
+  }
+  splitter.ondblclick=()=>{document.dispatchEvent(new CustomEvent('odms-resize-batch'));prefs.width=38;layout();persist()};
   let dragging=false;
   splitter.addEventListener('pointerdown',e=>{if(e.button!==0)return;dragging=true;splitter.setPointerCapture(e.pointerId);e.preventDefault();});
   splitter.addEventListener('pointermove',e=>{if(!dragging)return;const r=main.getBoundingClientRect();width((r.right-e.clientX)/r.width*100);});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])splitter.addEventListener(event,()=>{if(dragging){dragging=false;persist();}});
-  splitter.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();width(e.key==='Home'?30:e.key==='End'?55:prefs.width+(e.key==='ArrowLeft'?2:-2));persist();});
+  splitter.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();width(e.key==='Home'?30:e.key==='End'?55:(document.body.classList.contains('autoBatch')?parseFloat(main.style.getPropertyValue('--auto-width')):prefs.width)+(e.key==='ArrowLeft'?2:-2));persist();});
   dockTabs.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=tabs.findIndex(x=>x[0]===tab);setTab(tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0],true);});
   for(const b of document.querySelectorAll('.desktop-rail button[title]:not(#desktopRailToggle)'))b.setAttribute('aria-label',b.title);
   for(const b of document.querySelectorAll('[data-page]'))b.addEventListener('click',()=>setPage(b.dataset.page,true));

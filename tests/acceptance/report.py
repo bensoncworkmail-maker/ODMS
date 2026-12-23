@@ -34,11 +34,14 @@ def phase_panel(meta,data):
     result+='<p>請另行安排 Oracle 19c、多螢幕 DPI 及 Stable 驗收。R 只適用於同版本最近一次失敗的本機完整驗收。</p>'
     result+='<details><summary>歷史比較 · 同版最近八次本機驗收</summary>'+table('紀錄|通過|失敗|未執行',
         [[h(x) for x in row] for row in meta['history']]+[['本次',statuses['PASS'],statuses['FAIL'],statuses['NOT RUN']]])+'</details>'
-    result+='<details><summary>Phase 2F.1～2F.25 · 驗證途徑</summary>'+table('編號|項目|驗證方式|證據',
+    result+='<details><summary>Phase 2F.1～2F.100 · 驗證途徑</summary>'+table('編號|項目|驗證方式|證據',
         [(f'2F.{i}',h(title),h(desc),f'<a href="#{target}">查看</a>') for i,(title,desc,target) in enumerate(spec['tasks'],1)])+'</details>'
     result+='<details><summary>DE01～DE70 · 群組追蹤</summary><p>共用 Explorer 測試組，個別編號仍需對照操作。</p><input placeholder="搜尋 DE 編號或名稱" oninput="for(const r of this.nextElementSibling.querySelectorAll(\'tbody tr\'))r.hidden=!r.textContent.toUpperCase().includes(this.value.toUpperCase())">'+table('編號|需求|測試組',[(f'DE{i:02}',h(n),'Explorer' if i<=40 else 'Explorer / DesktopPolicyChecks' if i<=60 else 'Explorer / WPF') for i,n in enumerate(spec['de'],1)])+'</details></section>'
     result+='<section id="metrics"><h2>UI 量測　/　範本庫與更多</h2><p>中心線 ≤ 1 px，間距 6–8 px，按鈕等高。檢查分隔線、裁切、溢出與底部操作列。</p>'+table('視窗|模式|中心差|間距|高度|判定',
         [(f"{r['width']} × {r['viewport']}",['標準','緊湊','專注'][r['density']],r['delta'],r['gap'],r['height'],badge('PASS' if valid(r) else 'FAIL')) for r in meta['metrics']])
+    result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
+        [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
+    result+='<p>2F.26–100 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
     if data.get('faultImage'):
         result+='<img alt="量測失敗" src="data:image/jpeg;base64,'+data['faultImage']+'">'
     result+='</section><section id="workspaces"><h2>五個工作區　/　Chromium 實測</h2><p>使用隔離合成資料。點擊圖片放大，原生 WebView2 截圖另列。</p>'
@@ -69,7 +72,7 @@ def render(meta, screens, folder=None, data=None):
     phase=table('項目|原型 v9 操作|自動化證據',[
         (f'2E.{i}',h(t),badge('PASS' if f'2E.{i}' in meta.get('phase2e',[]) else 'NOT RUN'))
         for i,t in enumerate(topics,1)])
-    intro=f"""<header><div><span>ODMS　 /　 RC23 · PHASE 2F　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC24 · PHASE 2F　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>

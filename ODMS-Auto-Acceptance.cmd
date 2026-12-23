@@ -3,10 +3,11 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "ROOT=%~dp0"
 if not exist "%ROOT%tests\acceptance\run.py" set "ROOT=C:\Tools\ODMS-Preview\"
 if not exist "%ROOT%tests\acceptance\run.py" (
- echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.23 checkout.
+ echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.24 checkout.
  goto fail
 )
 pushd "%ROOT%" || goto fail
+findstr /L /C:"3.1.0-rc.24<" Version.props >nul || (echo Expected RC24. Update PR 3 preview first. & goto stop)
 echo Testing the CURRENT local checkout, without fetching or changing branches.
 echo %CD%
 git rev-parse --short=12 HEAD || goto stop

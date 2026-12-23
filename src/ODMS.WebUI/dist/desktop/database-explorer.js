@@ -1009,12 +1009,15 @@ function render(t,d){
     star.title='本次連線收藏';
     const pin=button(t.pin?'取消固定':'固定',()=>{t.pin=!t.pin;t.preview=false;pin.textContent=t.pin?'取消固定':'固定';select(t)});
     t.star=star;t.pinButton=pin;
-    heading.append(title);
+    heading.classList.add('objectHeading');heading.append(title);title.title=t.owner+'.'+t.name;
     if(d.sections.includes('ddl'))heading.append(button('複製目前 DDL',()=>collectDDL([t],true)));
     if(section==='ddl')heading.append(button('匯出 DDL',()=>exportOptions([t])));
     if(d.rows.length)heading.append(button('建立快照',()=>{if(reviewWorkspace.capture(t,d,ctx.label(),false))note('已建立工作階段快照')}),button('加入比較',()=>joinReview(t,d)));
     if(['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION'].includes(t.type))heading.append(button('程序參數',()=>{exit();ctx.routine(t.owner,t.name)}));
     heading.append(button('比較',()=>snapshot(t,d)),button('＋ AI',()=>ai(t)),button('⋯',()=>actions(t)),el('span',d.item[2],d.item[2]==='VALID'?'good':'bad'),star,pin);
+    const identity=el('div',undefined,'objectIdentity');
+    identity.append(title,star.previousElementSibling,star,pin);
+    heading.prepend(identity);
     const tools=el('div',undefined,'tools'),body=el('div',undefined,'body'),page=el('div');
     page.id='page';body.append(page);panel.append(heading,tools,body);
     for(const s of d.sections){

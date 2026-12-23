@@ -644,3 +644,89 @@ body.pinRail #ui #side button,body.pinRail #ui .brand{justify-content:flex-start
   scrollbar-width:thin;scrollbar-color:#718a93 #eff4f5
  }
 }
+
+/* RC24: own the scrollable regions, leave confirmation controls in normal flow. */
+.desktop .pasteReview[open]{display:flex;flex-direction:column;overflow:hidden;width:min(1220px,96vw);height:90dvh;max-height:96dvh;gap:10px;padding:12px}
+.desktop .pasteReview.wideReview{width:98vw;height:96dvh}
+.pasteReview>.devLine,.pastePair .devLine{position:static!important;flex-wrap:wrap;flex:none}
+.pastePair{display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);gap:12px;min-height:0;flex:1}
+.pastePair section{display:flex;flex-direction:column;border:1px solid var(--line);padding:10px;border-radius:10px;min-height:0;min-width:0}
+.pastePair .mapList{flex:1;min-height:0;overscroll-behavior:contain}
+.pastePair .mapList .devLine>*{min-width:0;overflow-wrap:anywhere}
+.pastePair .mapList select{max-width:100%}
+.pastePair [role=status]{margin:6px 0;color:#88551c}
+#ui .hubItems button:first-child{padding:8px 10px;text-align:left}
+.batchIO summary{cursor:pointer;color:#12655f;padding:6px}
+.desktop #dbDialog.routineMode{width:min(1420px,96vw);height:90dvh;max-height:96dvh;resize:both;min-width:min(680px,95vw);min-height:min(420px,90dvh)}
+.desktop #dbDialog.routineMode.routineMax{width:98vw!important;height:96dvh!important;resize:none}
+.routineMode .connectionBody,.routineMode #dbOnline:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1}
+.routineMode .connectionBody{padding:10px 14px}
+.routineMode #dbOnline>:not(#dbWork),.routineMode .connectionBody>:not(#dbOnline){flex:none}
+.desktop #dbDialog.routineMode #dbWork:not([hidden]){display:grid;grid-template-columns:minmax(0,var(--routineRatio,42%)) 12px minmax(0,1fr);gap:0;flex:1;min-height:300px;margin:0;grid-template-rows:minmax(0,1fr)}
+.routineGrip{cursor:col-resize;touch-action:none;background:linear-gradient(#97b9bd,#97b9bd) center/3px 42px no-repeat}
+.routineGrip:is(:hover,:focus){background-color:#e0f3f1}
+#dbWork>.dbcard{display:flex;flex-direction:column;overflow:auto;min-height:0;padding:10px;background:white;min-width:0}
+#dbWork>.dbcard>*{flex-shrink:0}
+.routineQuery,.routineLocal{display:flex;align-items:center;gap:6px;margin:3px 0}
+.routineQuery label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.routineQuery .field{flex:1;min-width:0;margin:0}
+.routineQuery .field:first-child{max-width:32%}
+.routineQuery .dbtools{margin:0}
+.routineQuery input,.routineQuery select,.routineLocal input{min-width:0;width:100%;margin:0}
+#dbWork .routineFilters{padding:3px 0;display:flex;gap:4px}
+#dbWork .routineFilters[hidden]{display:none}
+#dbWork .routineFilters select{flex:1;min-width:64px;width:auto;margin:0;padding:5px}
+#dbWork :is(#dbRoutines,#dbArguments,.routineText){overflow:auto;flex:1;min-height:100px;max-height:none;overscroll-behavior:contain}
+#dbWork #dbRoutines button{margin:0!important;padding:8px;border-radius:0;border-width:0 0 1px}
+#dbWork #dbRoutines button.picked{box-shadow:inset 3px 0 #08786c}
+#dbWork .routinePager{padding:5px 0 0;font-size:12px;gap:5px}
+#dbSearchCount{flex:1;margin:0;min-width:85px}
+#dbWork .routineTabs{gap:4px}
+#dbWork .routineTabs button{padding:6px 8px}
+#dbWork .routineDetail>button{align-self:flex-start}
+#dbWork #dbRoutineName{overflow-wrap:anywhere}
+#dbDialog .routineActions{flex:none;position:static}
+.desktop .bsModes button{padding:7px 10px}
+.desktop .bsModes small{display:none}
+.bsMap .paramTools{margin:3px 0;gap:6px}
+.paramTools #findParam,#findSql{flex:1;min-width:88px}
+.paramTable{overflow:auto;max-height:45dvh;min-width:0;border:1px solid var(--line);border-radius:9px}
+.paramTable .bsRow:not([hidden]),.paramHeader{display:grid;grid-template-columns:1.2fr 1fr 1.3fr 1fr 78px;align-items:center;gap:7px;padding:8px;min-width:590px;margin:0;border-bottom:1px solid var(--line)}
+.paramHeader{position:sticky;top:0;background:#eef4f6;z-index:1;font-size:13px}
+.paramTable .bsRow>*{min-width:0;overflow-wrap:anywhere}
+.paramTable .bsValue{padding:4px;background:transparent}
+.paramTable [data-issue]:not([data-issue=""]) button{background:#fff3dc;color:#8d5110}
+.desktop.work.result.split #policy{display:none}
+.desktop.work:not(.result) #output:has(#sql:placeholder-shown)>:not(#outputInfo):not(.bsRow){display:none}
+.desktop.work:not(.result) #output:has(#sql:placeholder-shown) .bsRow:has(#findSql){display:none}
+.desktop.work[data-step="1"].autoBatch #output:has(#sql:placeholder-shown){display:none}
+.desktop.work.result.split main>.left{min-width:0}
+#dbWork .routineEntry:focus-visible{outline:2px solid #267ebd;outline-offset:-2px}
+.desktop.work.result #batchSummary{min-width:0;overflow-wrap:anywhere}
+.sqlView{display:flex;min-width:0;background:#112f40;border-radius:8px;overflow:hidden}
+.desktop #output .sqlView :is(#sql,.sqlNums){box-sizing:border-box;line-height:22px;font:14px/22px Consolas,monospace;padding:12px 9px;margin:0;border:0;background:#112f40;color:#edf6fa;white-space:pre;min-height:0;height:clamp(200px,40dvh,720px);resize:none}
+.desktop #output .sqlView #sql{min-width:0;flex:1;overflow:auto}
+.desktop #output .sqlView #sql[wrap=soft]{white-space:pre-wrap}
+.desktop #output .sqlView .sqlNums{overflow:hidden;color:#92b3c1;text-align:right;user-select:none;background:#183b4b}
+body.desktop.work.split[data-step] main{--dock-width:var(--auto-width)!important}
+@media(max-width:760px){
+ .pastePair{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;overflow:auto}
+ .pastePair section{min-height:220px}
+ .desktop #dbDialog.routineMode #dbWork:not([hidden]){display:flex;flex-direction:column;min-height:0;overflow:auto;gap:10px}
+ #dbWork>.dbcard{min-height:340px;flex:none}
+ .routineGrip{display:none}
+}
+.routineMode>.panel-head>div:first-child{flex:1}
+.routineMode #dbStatus.ok{padding:5px 10px;margin-bottom:5px}
+.desktop.work:has(.paramTable) #procedure>.field>.hint{display:none}
+.desktop.work:has(.paramTable) #procedure>.panel-head .hint{display:none}
+.desktop.work:has(.paramTable) .bsModes{margin:3px 0}
+@media(min-width:920px) and (max-width:1120px){
+ body.desktop.work.split[data-step] main{grid-template-columns:minmax(0,1fr) 10px minmax(250px,var(--dock-width));gap:3px}
+ body.desktop.work.split[data-step] #desktopSplitter{display:block}
+ body.desktop.work.split main>.right,body.desktop.work.split main>.left{min-width:0}
+}
+@media(max-width:919px){
+ body.desktop.work.split[data-step] main{grid-template-columns:minmax(0,1fr)}
+ body.desktop.work.split #desktopSplitter{display:none}
+}

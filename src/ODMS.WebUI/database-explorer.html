@@ -83,6 +83,13 @@ header #quick{min-width:80px;flex:1;max-width:390px}
 #shell .ddlPreview{display:block;width:100%;height:32vh;white-space:pre;font-family:monospace}
 #shell .ddlNotice{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:8px;color:white;background:#07675e;z-index:999;pointer-events:none}
 @media(max-height:590px){#shell aside{overflow:auto}#tree{min-height:96px}}
+.objectHeading .objectIdentity{display:flex;align-items:center;flex:1 0 100%;gap:7px;min-width:0;max-width:100%}
+.objectIdentity .grow{min-width:0;overflow-wrap:anywhere}
+.objectIdentity h2{white-space:normal;overflow-wrap:anywhere}
+#shell .objectHeading{padding:8px 14px;gap:6px}
+#shell .objectHeading .objectIdentity{padding-bottom:6px;border-bottom:1px solid var(--line)}
+#shell .objectHeading .objectIdentity h2{font-size:18px;line-height:1.35}
+#shell .objectHeading .objectIdentity+button{color:#07635d;background:#e6f5f2;border-color:#b7dcd7}
 </style><div id="shell">
 <header><button id="menu" title="切換物件樹" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="dePrefs">偏好設定</button><button id="help" title="返回工作區">返回</button></header>
 <main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="查詢 DB 名稱後按 Enter…"><div class="deFilters">

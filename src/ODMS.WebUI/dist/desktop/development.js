@@ -14,6 +14,7 @@ function createDevelopment(stage, go, procedures=[]) {
  const modal=el('dialog',undefined,'devModal');document.body.append(modal);
  const close=()=>modal.close();
  function show(title,...items){
+    modal.classList.remove('pasteReview','wideReview');
     modal.replaceChildren(box(el('strong',title),gap(),btn('關閉 ×',close)),...items);
     if(!modal.open)modal.showModal()
  }
@@ -230,7 +231,18 @@ function statement(r,seen,warn){
     const back=modal.open?Array.from(modal.children):[];
     show('貼上資料映射 · '+g.target,box(el('strong',rows.length+' 列 · 來源 '+names.length+' 欄 → 目標 '+cols.length+' 欄'),gap(),btn('按名稱',()=>draw(byName())),btn('按位置',()=>draw(byPosition())),btn('清除',()=>draw(cols.map(()=>-1)))),
         list,box(el('strong','來源預覽 · 前三列'),gap(),check('只保留已映射欄位',false,v=>{discard=v;update()})),preview,info,
-        box(ack,gap(),btn('取消',()=>back.length&&back.some(x=>x.tagName==='TEXTAREA')?modal.replaceChildren(...back):close()),apply));
+        box(ack,gap(),btn('取消',()=>back.length&&back.some(x=>x.tagName==='TEXTAREA')?(modal.classList.remove('pasteReview','wideReview'),modal.replaceChildren(...back)):close()),apply));
+    const [head,targets,,sources,,,foot]=modal.children;
+    const pair=el('div',undefined,'pastePair'),left=el('section'),right=el('section');
+    head.lastChild.before(btn('最大化',e=>{
+        e.currentTarget.textContent=modal.classList.toggle('wideReview')?'還原':'最大化'
+    }));
+    for(const [node,label] of [[list,'目標欄位'],[preview,'來源預覽']]){
+        node.tabIndex=0;node.setAttribute('aria-label',label)
+    }
+    left.append(targets,list,info);right.append(sources,preview);
+    pair.append(left,right);modal.classList.add('pasteReview');
+    modal.replaceChildren(head,pair,foot);
     draw(map)
  }
  function paste(v=''){
@@ -628,6 +640,9 @@ function statement(r,seen,warn){
     const touch=t=>{const i=recent.indexOf(t);if(i>=0)recent.splice(i,1);recent.unshift(t);recent.length=Math.min(12,recent.length)};
     const controls=box(btn('參數映射範本',()=>go('batchTemplates')),btn('SQL 範本庫',templates),gap(),
         btn('匯入 JSON',()=>importLibrary(draw)),btn('匯出 JSON',()=>save('templates.json',JSON.stringify(library,null,2))),btn('新增範本',()=>edit(),'go'));
+    const batchIO=el('details',undefined,'batchIO');
+    batchIO.append(el('summary','映射檔案'),btn('匯入映射',()=>go('tplIn')),btn('匯出映射',()=>go('tplOut')));
+    controls.insertBefore(batchIO,controls.children[2]);
     controls.children[0].dataset.go='batchTemplates';controls.children[1].dataset.go='sqlTemplates';
     controls.children[0].onclick=controls.children[1].onclick=null;
     function draw(){
@@ -667,6 +682,7 @@ function statement(r,seen,warn){
     grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))split(100*(e.clientX-wrap.getBoundingClientRect().left)/wrap.clientWidth)};
     grip.onpointerup=store;
     grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();split(percent+(e.key==='ArrowLeft'?-2:2));store()}};
+    grip.ondblclick=()=>{split(40);store()};
     wrap.append(left,grip,preview);stage.append(controls,wrap);draw()
  }
  // Tab operations only mutate the in-memory lists. Never store a draft in preferences.

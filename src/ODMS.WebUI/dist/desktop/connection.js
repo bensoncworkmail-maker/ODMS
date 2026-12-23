@@ -111,10 +111,7 @@ function searchPage(offset){
     b.classList.add('routineEntry');
     b.replaceChildren(el('strong',b.dataset.member+(r.overload?' · #'+r.overload:'')),el('span',b.dataset.pkg),
         el('small',({FUNCTION:'Function',PROCEDURE:'Procedure'})[b.dataset.kind]||'Member',b.dataset.kind==='FUNCTION'?'functionTag':'procedureTag'));
-    b.onkeydown=e=>{
-        if(!['ArrowUp','ArrowDown'].includes(e.key))return;
-        e.preventDefault();const rows=[...wrap.children].filter(x=>!x.hidden);rows[rows.indexOf(b)+(e.key==='ArrowDown'?1:-1)]?.focus()
-    }
+
 }b.onclick=()=>{if(!busy){for(const node of wrap.children)node.classList.toggle('picked',node===b);loadArgs(r)}};wrap.append(b);}
 if(desktopMode){wrap.dataset.truncated=d.truncated?'yes':'no';wrap.dispatchEvent(new Event('loaded'))}});};
 function loadArgs(r){resetRoutine();request('arguments',{profileId:active.id,owner:r.owner,objectId:r.objectId,subprogramId:r.subprogramId},d=>{if(!d.item||nameOf(d.item)!==nameOf(r)||d.item.objectId!==r.objectId||d.item.subprogramId!==r.subprogramId||d.item.overload!==r.overload||!Array.isArray(d.rows))throw Error('METADATA_CHANGED');routine=d.item;routineInfo?.loaded(r,d.rows);$('dbRoutineName').textContent=nameOf(r)+(r.overload?' · Overload '+r.overload:'');resultTable($('dbArguments'),['參數','模式','型別','預設','長度','Precision / Scale'],d.rows.map(a=>[a[0]??'RETURN',a[1],a[2],a[5],a[13],[a[14],a[15]].map(x=>x??'—').join(' / ')]));if(!validProc(nameOf(r))||nameOf(r)!==nameOf(r).toUpperCase())throw Error('UNSUPPORTED_IDENTIFIER');try{const parsed=d.rows.length?parseArgumentsCSV(csv([fields,...d.rows])):{name:nameOf(r),list:[]};if(parsed.name!==nameOf(r))throw Error('METADATA_NAME_MISMATCH');result={name:parsed.name,list:parsed.list,overload:r.overload};if(!d.rows.length)$('dbArguments').append(el('p','沒有參數；請向 DBA 確認 Metadata 完整性。','hint'));}catch(e){result=null;$('dbArguments').append(el('p','無法自動套用：'+e.message,'hint'));}buttons();});}
@@ -239,7 +236,7 @@ if(desktopMode){
     $('dbRoutines').after(pages);
     const previous=action('上一頁',()=>searchPage(lookupOffset-200)),next=action('下一頁',()=>searchPage(lookupOffset+200));
     $('dbSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('dbFind').click()}};
-    const pageReset=()=>{pages.replaceChildren();lookupOffset=0};
+    const pageReset=()=>{pages.replaceChildren($('dbSearchCount'));lookupOffset=0};
     for(const id of ['dbOwner','dbSearch'])$(id).addEventListener(id==='dbOwner'?'change':'input',pageReset);
     const filterMembers=()=>{
         const buttons=[...$('dbRoutines').children];
@@ -249,7 +246,7 @@ if(desktopMode){
         const more=$('dbRoutines').dataset.truncated==='yes',count=buttons.filter(b=>!b.hidden).length;
         $('dbSearchCount').textContent=(count?'本頁符合 '+count+' / '+buttons.length+' 筆':'沒有相符項目')+(more?(lookupOffset<10000?' · 尚有下一頁':' · 請縮小搜尋'):'');
         previous.disabled=!lookupOffset;next.disabled=!more||lookupOffset>=10000;
-        pages.replaceChildren(previous,el('span','第 '+(lookupOffset/200+1)+' 頁'),next);
+        pages.replaceChildren($('dbSearchCount'),previous,el('span','第 '+(lookupOffset/200+1)+' 頁'),next);
         for(const b of buttons)b.classList.toggle('favorite',favoriteRoutines.has(b.dataset.key))
     };
     function refilter(){cancel();resetRoutine();filterMembers()}
@@ -278,6 +275,60 @@ if(desktopMode){
     });
     applyBar.append(stop,review,$('dbApply'));dialog.append(applyBar);
     name.after(tabs);args.after(extra);
+    // Keep the session and request lifecycle in the existing controller.
+    const [library,metadata]=routine.children;
+    const grip=el('div',undefined,'routineGrip'),query=el('div',undefined,'routineQuery');
+    const toggle=action('收合篩選',()=>{
+        filters.hidden=!filters.hidden;
+        toggle.textContent=filters.hidden?'展開篩選':'收合篩選';
+        toggle.setAttribute('aria-expanded',String(!filters.hidden))
+    });
+    const ownerField=$('dbOwner').closest('.field'),searchField=$('dbSearch').closest('.field');
+    ownerField.before(query);query.append(ownerField,searchField,$('dbFind').parentElement);
+    filters.prepend(packages);
+    const local=el('div',undefined,'routineLocal');member.before(local);local.append(member,toggle);
+    pages.prepend($('dbSearchCount'));
+    library.after(grip);grip.tabIndex=0;grip.setAttribute('role','separator');
+    grip.setAttribute('aria-orientation','vertical');grip.setAttribute('aria-label','調整程序清單寬度');
+    let ratio=42;
+    function setRatio(n,save=true){
+        ratio=Math.round(Math.max(30,Math.min(65,n)));
+        routine.style.setProperty('--routineRatio',ratio+'%');
+        grip.setAttribute('aria-valuenow',String(ratio));
+        if(save)try{localStorage.setItem('odms.routine.ratio.v1',String(ratio))}catch{}
+    }
+    try{setRatio(Number(localStorage.getItem('odms.routine.ratio.v1'))||42,false)}catch{}
+    grip.onpointerdown=e=>grip.setPointerCapture(e.pointerId);
+    grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))setRatio((e.clientX-routine.getBoundingClientRect().left)*100/routine.clientWidth,false)};
+    grip.onpointerup=()=>setRatio(ratio);
+    grip.ondblclick=()=>setRatio(42);
+    grip.onkeydown=e=>{
+        if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){
+            e.preventDefault();setRatio(e.key==='Home'?42:ratio+(e.key==='ArrowLeft'?-2:2))
+        }
+    };
+    const maximize=action('最大化',()=>{
+        maximize.textContent=dialog.classList.toggle('routineMax')?'還原':'最大化'
+    });
+    $('dbClose').before(maximize);
+    dialog.addEventListener('close',()=>{
+        if(dialog.classList.contains('routineMode')&&!dialog.classList.contains('routineMax')&&dialog.style.width){
+            try{sessionStorage.setItem('odms.routine.size.v1',JSON.stringify([parseFloat(dialog.style.width),parseFloat(dialog.style.height)]))}catch{}
+        }
+        dialog.style.width=dialog.style.height='';dialog.classList.remove('routineMax');maximize.textContent='最大化'
+    });
+    $('dbRoutines').addEventListener('keydown',e=>{
+        const visible=[...$('dbRoutines').querySelectorAll('button:not([hidden]):not(:disabled)')];
+        const i=visible.indexOf(e.target);
+        if(i<0||busy||!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+        e.preventDefault();
+        const n=e.key==='Home'?0:e.key==='End'?visible.length-1:i+(e.key==='ArrowDown'?1:-1);
+        const target=visible[Math.max(0,Math.min(visible.length-1,n))];
+        target.focus()
+    });
+    metadata.classList.add('routineDetail');
+    review.classList.add('reviewRoutine');
+
     const labels=['Parameters','Signature','Source','Dependencies','Usage'];
     let selected=null, signature='', usage='', statusTimer;
     const controls=labels.map((label,i)=>action(label,()=>detail(i)));
@@ -332,7 +383,14 @@ if(desktopMode){
     });
     function showRoutine(owner,name,symbol='',batch=false){
         if(!verified||busy)return;
-        $('dbApply').textContent='套用至參數映射';dialog.classList.add('routineMode');open();buttons();
+        $('dbApply').textContent='套用至參數映射';dialog.classList.add('routineMode');
+        try{
+            const [w,h]=JSON.parse(sessionStorage.getItem('odms.routine.size.v1')||'[]');
+            if(Number.isFinite(w)&&Number.isFinite(h)&&w>=600&&h>=360){
+                dialog.style.width=Math.min(innerWidth*.96,w)+'px';dialog.style.height=Math.min(innerHeight*.94,h)+'px'
+            }
+        }catch{}
+        open();buttons();
         if(owner){
             $('dbOwner').value=owner;$('dbOwner').onchange();
             $('dbSearch').value=name;$('dbSearch').oninput();requestedMember=symbol;requestedPackage=name;
@@ -343,6 +401,7 @@ if(desktopMode){
     function syncConnection(){
         const live=!!verified,selecting=!live||switching,inRoutine=dialog.classList.contains('routineMode')&&live;
         if(!live){dialog.classList.remove('routineMode');pageReset()}
+        maximize.hidden=!inRoutine;
         applyBar.hidden=!inRoutine;stop.hidden=!busy;review.disabled=busy||!result||!live;
         favorite.disabled=busy;for(const b of controls)b.disabled=busy;
         $('dbTitle').textContent=inRoutine?'程序與參數映射':live&&!switching?'目前連線':'資料庫連線';

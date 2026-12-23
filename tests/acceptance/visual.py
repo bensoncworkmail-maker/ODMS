@@ -186,6 +186,13 @@ def exercise(out):
         p.click('#approveGenerate')
         sql=p.input_value('#sql')
         assert 'Unexpected business result' not in sql and 'DEMO0053' in sql and 'ODMS_FUNCTION_RETURN=' in sql
+        p.click('#stage [data-go=s3]')
+        expect(p.locator('#batchSummary')).to_contain_text('審閱摘要')
+        p.fill('#findSql','DEMO0053')
+        p.press('#findSql','Enter')
+        assert p.eval_on_selector('#sql','e=>e.value.slice(e.selectionStart,e.selectionEnd)')=='DEMO0053'
+        expect(p.locator('.sqlNums')).to_be_visible()
+        p.click('#stage [data-go=s2]')
         passed('collect')
         visit('results')
         p.click('#bsDemo')
@@ -200,7 +207,13 @@ def exercise(out):
            $('proc').value='DEMO.PKG.P_MULTI';
            S.params=[['P_ID','IN','VARCHAR2'],['P_NUM','IN','NUMBER'],['O_RESULT','OUT','NUMBER'],['O_NOTE','OUT','VARCHAR2']].map(p=>buildImportedParam(...p,false));
            S.params.forEach(mapOne);renderMap();invalidate()}""")
-        assert p.locator('.bsMap select').count()==p.locator('.bsMap [id^=bsLog]').count()==2
+        assert p.locator('.bsMap select[id^=bsCol]').count()==p.locator('.bsMap [id^=bsLog]').count()==2
+        p.fill('#findParam','P_NUM')
+        expect(p.locator('.paramTable [data-mode]:visible')).to_have_count(1)
+        p.fill('#findParam','')
+        p.select_option('#filterParam','OUT')
+        expect(p.locator('.paramTable [data-mode]:visible')).to_have_count(2)
+        p.select_option('#filterParam',index=0)
         assert p.evaluate("""async()=>{const t=templateData();t.version=1;
           t.params.forEach(p=>{delete p.anchor;delete p.returnValue});
           return await loadTemplate(new Blob([JSON.stringify(t)]),true)&&!$('targetEnv').value&&!validate(1).errorCount}""")
@@ -455,6 +468,22 @@ def exercise(out):
         source=modal.locator('[aria-label="來源 APP_PARTY_ID"]')
         source.select_option(index=1)
         expect(modal).to_contain_text('來源欄位重複')
+        saved=p.viewport_size
+        out['pasteBounds']=[]
+        for width,height in [(944,636),(1184,636),(1440,900)]:
+            p.set_viewport_size(dict(width=width,height=height))
+            measurement=modal.evaluate("""d=>{
+                const [head,pair,foot]=d.children, rect=x=>x.getBoundingClientRect();
+                const list=pair.querySelectorAll('.mapList')[1], bottom=rect(foot).top;
+                list.scrollTop=list.scrollHeight;
+                return {width:innerWidth, overlap:Math.max(0,rect(list).bottom-bottom),
+                    displacement:Math.abs(rect(foot).top-bottom),inside:rect(foot).bottom<=innerHeight+1&&
+                    rect(head).bottom<=rect(pair).top+1&&rect(list.lastElementChild).bottom<=bottom+1,
+                    overflow:d.scrollWidth>d.clientWidth+1}
+            }""")
+            out['pasteBounds'].append(measurement)
+            assert measurement['inside'] and not measurement['overflow'] and measurement['overlap']<=1 and measurement['displacement']<=1,measurement
+        p.set_viewport_size(saved)
         sample('paste-conflict')
         source.select_option(index=2)
         apply=modal.get_by_text('套用至資料表',exact=True)
@@ -510,13 +539,23 @@ def exercise(out):
         p.click('#dbFind')
         entries=p.locator('#dbRoutines button:visible')
         expect(entries).to_have_count(200)
+        grip=p.locator('.routineGrip')
+        grip.press('Home')
+        grip.press('ArrowRight')
+        expect(grip).to_have_attribute('aria-valuenow','44')
+        grip.dblclick()
+        expect(grip).to_have_attribute('aria-valuenow','42')
+        p.locator('#dbDialog').get_by_text('最大化',exact=True).click()
+        p.locator('#dbDialog').get_by_text('還原',exact=True).click()
+        p.locator('#dbRoutines').evaluate('e=>e.scrollTop=e.scrollHeight')
+        expect(p.locator('.routinePager')).to_be_in_viewport()
         entries.first.press('ArrowDown')
         expect(entries.nth(1)).to_be_focused()
         p.select_option('[aria-label=程序類型]',label='Procedure')
         expect(entries).to_have_count(1)
         passed('2E.8')
         p.evaluate('responses.search.rows.length=1;responses.search.truncated=false')
-        p.locator('.routinePager').get_by_text('下一頁').click()
+        p.locator('.routinePager').get_by_role('button',name='下一頁',exact=True).click()
         assert p.evaluate("requests.filter(r=>r.command==='search').at(-1).payload.offset")==200
         expect(p.locator('.routinePager')).to_contain_text('第 2 頁')
         passed('2E.9')
