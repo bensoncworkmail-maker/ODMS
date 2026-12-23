@@ -18,6 +18,33 @@ def table(head, rows):
         '<tr>'+''.join('<td>'+str(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
 
 
+def native_panel(d):
+    if not d:
+        return ''
+    tips={'FOCUS':'保持桌面可互動，測試期間避免切換視窗。',
+          'SAFETY_CHECK':'停止操作並覆核主機安全政策。不要略過檢查。',
+          'CLIPBOARD':'確認前景視窗、剪貼簿狀態及合成 DDL 讀回。',
+          'RUNTIME_MISSING':'請確認 WebView2 Runtime 已安裝。',
+          'STARTUP':'核對 Runtime、啟動權限和桌面工作階段。',
+          'WINDOW_STATE':'核對視窗關閉與隔離偏好檔的還原。',
+          'TIMEOUT':'查看最後到達的階段及耗時。',
+          'CAPTURE_OR_VALIDATION':'核對視窗尺寸、來源與 PNG 證據完整性。',
+          'UI_CHECK':'核對當前畫面、縮放及介面狀態。'}
+    result='<section id="nativeDiag"><h2>Windows 原生診斷</h2>'
+    result+=table('結果|分類|到達階段|WebView2|剪貼簿|擷取輸出',[[badge(d['status']),h(d['category']),h(d['stage']),h(d['runtime']),h(d['clipboard']),str(len(d['captures']))+' / 8']])
+    if d['category'] in tips:
+        result+='<p>'+tips[d['category']]+' 分類標示失敗位置，原因仍須覆核。</p>'
+    if d.get('exception'):
+        result+=f"<p>{h(d['exception'])} · 0x{h(d['hresult'])} · 例外行號 {h(d['line'] or '無符號資訊')}</p>"
+    if d.get('image'):
+        result+='<p>'+('失敗時畫面' if d['image']=='failure.png' else '最後一次擷取，可能早於失敗')+' · '+h(d['image'])+'</p>'
+    result+='<p>本機報告目錄內的 NativeDiagnostics.zip 只包含診斷摘要及可用的失敗畫面。OCCUPIED 或 CHANGED 表示保留剪貼簿，略過讀回。</p>'
+    result+=table('場景|DPI|縮放|寬|高|側欄|密度|DPR',[[h(v) for v in row] for row in d['views']])
+    result+='<details><summary>階段紀錄 · 累計毫秒</summary>'+table('階段|毫秒',[[h(k),str(ms)] for k,ms in d['steps']])+'</details></section>'
+    return result
+
+
+
 def phase_panel(meta,data):
     import base64
     from phase2f import valid
@@ -42,7 +69,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC24.1 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC24.2 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -56,7 +83,7 @@ def phase_panel(meta,data):
         for label,img in zip(labels.split(),images):
             result+=f'<div>{label}<img loading="lazy" alt="{title} {label}" src="data:image/jpeg;base64,{img}"></div>'
         result+='</div></details>'
-    return result+'</section>'
+    return result+'</section>'+native_panel(meta.get('nativeDiagnostics'))
 
 
 def render(meta, screens, folder=None, data=None):
@@ -76,7 +103,7 @@ def render(meta, screens, folder=None, data=None):
     phase=table('項目|原型 v9 操作|自動化證據',[
         (f'2E.{i}',h(t),badge('PASS' if f'2E.{i}' in meta.get('phase2e',[]) else 'NOT RUN'))
         for i,t in enumerate(topics,1)])
-    intro=f"""<header><div><span>ODMS　 /　 RC24.1 · PHASE 2F　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC24.2 · PHASE 2F　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>

@@ -71,7 +71,11 @@ def execute(name, args, timeout=300, optional=False):
                               errors='replace',timeout=timeout,env=env)
         code=result.returncode
         log=result.stdout+'\n'+result.stderr
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        partial=exc.stdout or b''
+        log=(partial.decode('utf-8','replace') if isinstance(partial,bytes) else partial)+'\nTimeoutExpired'
+        code=1
+    except OSError as exc:
         code,log=1,type(exc).__name__
     status='PASS' if code==0 else 'NOT RUN' if optional and code==77 else 'FAIL'
     if status!='PASS':
@@ -181,26 +185,35 @@ def main():
             evidence.update(EXTRA)
     native={}
     alerts=[]
-    if built:
-        ok,log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
+    from native_diagnostics import save,parse
+    native_log=''
+    if built and (not selected or 'WPF / WebView2' in selected):
+        ok,native_log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
         if ok:
             from native import collect, inspect_frames
             try:
-                native=collect(log,out)
+                d=parse(native_log)
+                if d['stage']!='complete' or 'exception' in d or d['clipboard']=='NOT RUN':
+                    raise ValueError('Missing final marker')
+                native=collect(native_log,out)
                 if any(not v['environment'] for v in native.values()):
                     raise ValueError('Missing viewport')
                 alerts=inspect_frames(native)
-            except (ValueError,OSError,KeyError,TypeError):
-                checks[-1].update(status='FAIL',detail='Invalid WebView2 capture or baseline')
-        if ok and native:
-            checks[-1]['detail']=' · '.join(line for line in log.splitlines() if line.startswith(('WPF ','Runtime ')))
-            print(checks[-1]['detail'],flush=True)
-    else:
+            except (ValueError,OSError,KeyError,TypeError,IndexError,OverflowError):
+                native={}
+                checks[-1].update(status='FAIL',detail='Invalid WebView2 evidence or completion marker')
+            if native:
+                checks[-1]['detail']=f"Runtime {d['runtime']} · {len(native)} captures · complete"
+    elif not selected:
         record('WPF / WebView2','NOT RUN','需要成功建置的 Windows Desktop')
-    if 'WPF Clipboard PASS (5 synthetic definitions)' in (log if built and ok and native else ''):
+    native_check=next((c for c in checks if c['name']=='WPF / WebView2'),{'status':'NOT RUN'})
+    diag=save(out,native_log,native_check,revision,version,mode)
+    print('Native diagnostics:',out/'NativeDiagnostics.zip',diag['category'],diag['stage'],flush=True)
+    if native and diag['clipboard']=='PASS':
         record('Windows DDL Clipboard','PASS','WebView2 → Windows · 5 synthetic definitions')
-    else:
-        record('Windows DDL Clipboard','NOT RUN','需 Windows WebView2 及空白剪貼簿，請查看 WPF 結果')
+    elif not selected or 'WPF / WebView2' in selected:
+        reason={'OCCUPIED':'剪貼簿已有內容，保留並略過','CHANGED':'剪貼簿狀態改變，保留並略過'}
+        record('Windows DDL Clipboard','NOT RUN',reason.get(diag['clipboard'],'原生驗收未完成，請檢視診斷'))
     if opts.ci:
         for name,step in zip(ENGINES,('PS51','PS7')):
             if os.environ.get('GATE_'+step)!='success':
@@ -210,13 +223,13 @@ def main():
            'PASS' if before==after else 'FAIL','desktop-window.json · 僅比較變更狀態，不保存個人內容')
     errors=[c for c in checks if c['status']=='FAIL']
     if errors:
-        (out/'failures.json').write_text(json.dumps(dict(revision=revision,errors=errors),ensure_ascii=False,indent=2),encoding='utf-8')
+        (out/'failures.json').write_text(json.dumps(dict(revision=revision,errors=errors,nativeDiagnostics=diag),ensure_ascii=False,indent=2),encoding='utf-8')
     if selected:
         status='FAIL' if any(c['status']!='PASS' for c in checks) or not selected<={c['name'] for c in checks} else 'PASS'
-        (out/'retry.json').write_text(json.dumps(dict(revision=revision,status=status,checks=checks),indent=2),encoding='utf-8')
-        from report import table, h, STYLE
+        (out/'retry.json').write_text(json.dumps(dict(revision=revision,status=status,checks=checks,nativeDiagnostics=diag),indent=2),encoding='utf-8')
+        from report import table, h, STYLE, native_panel
         report=out/'Retry.html'
-        report.write_text('<!doctype html><meta charset="utf-8">'+STYLE+'<main><h1>重試 '+status+'</h1><p>Build '+revision[:12]+' · 只重試失敗項目及必要前置檢查。合併仍受阻，請重新執行完整驗收。</p>'+table('項目|狀態|依據',[(h(c['name']),h(c['status']),h(c['detail'])) for c in checks])+'</main>',encoding='utf-8')
+        report.write_text('<!doctype html><meta charset="utf-8">'+STYLE+'<main><h1>重試 '+status+'</h1><p>Build '+revision[:12]+' · 只重試失敗項目及必要前置檢查。合併仍受阻，請重新執行完整驗收。</p>'+table('項目|狀態|依據',[(h(c['name']),h(c['status']),h(c['detail'])) for c in checks])+native_panel(diag)+'</main>',encoding='utf-8')
         print(status,report,flush=True)
         os.startfile(report)
         return int(status=='FAIL')
@@ -233,7 +246,7 @@ def main():
             c['status']!='PASS' for c in checks if c['name'] in {'Policy','Desktop','Audit','Build','Visual'}):
         rows[-1]['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
-    meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
+    meta=dict(nativeDiagnostics=diag,native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,phase2e=[x for x in data['passed'] if x.startswith('2E.')],status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
     meta.update(workspaceMetrics=data.get('workspaceMetrics',[]),pasteBounds=data.get('pasteBounds',[]),metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
@@ -249,7 +262,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### RC24.1 · Phase 2F · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### RC24.2 · Phase 2F · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

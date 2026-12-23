@@ -7,11 +7,39 @@ using ODMS.Desktop;
 
 internal static class Program
 {
+    private static string stage = "runtime";
+    private static CoreWebView2? trustedView;
+    private static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+
+    static void Mark(string name)
+    {
+        stage = name;
+        Console.WriteLine($"STEP {name} {clock.ElapsedMilliseconds}");
+    }
+
+    // Only the isolated, policy-checked WebView. Never capture the desktop or another window.
+    static async Task FailureFrame()
+    {
+        try
+        {
+            var view = trustedView;
+            const string origin = "https://odms.local/index.html";
+            if (view is null || view.Source != origin || view.Settings.AreHostObjectsAllowed ||
+                view.Settings.AreDevToolsEnabled || view.Settings.IsPasswordAutosaveEnabled) return;
+            using var image = new MemoryStream();
+            await view.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image)
+                .WaitAsync(TimeSpan.FromSeconds(2));
+            if (view.Source == origin && image.Length is >= 1000 and <= 8000000)
+                Console.WriteLine($"FAULT_FRAME {Convert.ToBase64String(image.ToArray())}");
+        }
+        catch (Exception) { Console.WriteLine("FAULT_FRAME_UNAVAILABLE"); }
+    }
+
     [STAThread]
     static int Main()
     {
         try { Console.WriteLine("Runtime " + CoreWebView2Environment.GetAvailableBrowserVersionString()); }
-        catch (WebView2RuntimeNotFoundException) { return 77; }
+        catch (WebView2RuntimeNotFoundException) { Console.WriteLine("RUNTIME_MISSING"); return 77; }
         var folder = Directory.CreateTempSubdirectory("odms-native-");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Startup += async (_, _) =>
@@ -19,11 +47,15 @@ internal static class Program
             try
             {
                 await Exercise(folder.FullName).WaitAsync(TimeSpan.FromSeconds(85));
+                Mark("complete");
                 app.Shutdown(0);
             }
             catch (Exception e)
             {
-                Console.Error.WriteLine($"Native test failed: {e.GetType().Name} {e.Message}");
+                // Do not print exception messages, paths, JavaScript or user data.
+                var frame = new System.Diagnostics.StackTrace(e,true).GetFrame(0);
+                Console.WriteLine($"FAULT {stage} {e.GetType().Name} {e.HResult:X8} {frame?.GetFileLineNumber() ?? 0}");
+                if (e is not TimeoutException) await FailureFrame();
                 Environment.Exit(1);
             }
         };
@@ -92,10 +124,14 @@ internal static class Program
     // Synthetic data only. Never snapshot an existing clipboard or expose its contents in logs.
     static async Task ClipboardProbe(MainWindow window, CoreWebView2 core)
     {
+        Mark("clipboard-policy");
         await ClipboardPolicy();
+        Mark("foreground");
         window.Activate();
         window.Browser.Focus();
-        await Task.Delay(200);
+        for (int i=0; i<40 && !window.IsActive; i++) await Task.Delay(50);
+        if (!window.IsActive) throw new InvalidOperationException("Window inactive");
+        Mark("handoff");
         // Use a separate native window to exercise WPF Deactivated without touching the clipboard.
         var before=await core.ExecuteScriptAsync("ddlFocusEpoch");
         var other=new Window {Owner=window,Title="ODMS acceptance",Width=240,Height=100,ShowInTaskbar=false};
@@ -105,13 +141,22 @@ internal static class Program
             if(window.IsActive||await core.ExecuteScriptAsync("ddlFocusEpoch")==before)
                 throw new InvalidOperationException("Foreground handoff not detected");
         }finally{other.Close();window.Activate();window.Browser.Focus();}
-        await Task.Delay(200);
+        Mark("restore-focus");
+        for (int i=0; i<40; i++)
+        {
+            if (window.IsActive && await core.ExecuteScriptAsync("document.hasFocus()")=="true") break;
+            await Task.Delay(50);
+        }
+        if (!window.IsActive || await core.ExecuteScriptAsync("document.hasFocus()")!="true")
+            throw new InvalidOperationException("Focus not restored");
         Console.WriteLine("WPF DDL window switch PASS");
+        Mark("clipboard-guard");
         if (CountClipboardFormats()!=0 || Clipboard.GetDataObject()?.GetFormats(false).Length>0)
         {
             Console.WriteLine("WPF Clipboard NOT RUN (occupied)");
             return;
         }
+        Mark("clipboard-roundtrip");
         var stamp=Guid.NewGuid().ToString("N");
         string expected=string.Join("\n\n",Enumerable.Range(1,5).Select(i=>$"-- {stamp} {i}\nCREATE TABLE TEST_{i} (ID NUMBER)"));
         var literal=JsonSerializer.Serialize(expected.Split("\n\n").Select(part=>Stage(window.Ddl,part)).ToArray());
@@ -145,6 +190,7 @@ internal static class Program
 
     static async Task Exercise(string folder)
     {
+        Mark("legacy");
         var preferences = Path.Combine(folder,"desktop-window.json");
         // Previous layout schema with the old monitor disconnected.
         var legacy = new Window { MinWidth=900, MinHeight=620 };
@@ -159,6 +205,7 @@ internal static class Program
         File.WriteAllText(preferences, "{invalid");
         for (int attempt=0; attempt<2; attempt++)
         {
+            Mark(attempt==0 ? "first-window" : "restore-settings");
             var window = new MainWindow(folder);
             if (attempt==1 && window.WindowStartupLocation!=WindowStartupLocation.Manual)
                 throw new InvalidOperationException("Preferences not restored");
@@ -166,23 +213,27 @@ internal static class Program
                 throw new InvalidOperationException("Saved width");
             window.Width=1200;
             window.Height=720;
+            Mark("startup");
             window.Show();
             while (window.StartupMessage.IsVisible || window.Browser.CoreWebView2 is null)
             {
                 if (window.HostStatus.Text=="DESKTOP_STARTUP_FAILED") throw new InvalidOperationException("Startup");
                 await Task.Delay(100);
             }
+            Mark("host-policy");
             var core = window.Browser.CoreWebView2;
             if (core.Source!="https://odms.local/index.html" || core.Settings.AreHostObjectsAllowed ||
                 core.Settings.AreDevToolsEnabled || core.Settings.IsPasswordAutosaveEnabled ||
                 !window.HostStatus.Text.Contains("Direct Execution 禁用"))
                 throw new InvalidOperationException("Host policy");
+            trustedView = core;
             async Task Check(string script)
             {
-                if (await core.ExecuteScriptAsync(script)!="true") throw new InvalidOperationException(script);
+                if (await core.ExecuteScriptAsync(script)!="true") throw new InvalidOperationException("DOM assertion");
             }
             async Task Fit(int width)
             {
+                Mark("resize");
                 // Size the client area, accounting for window chrome and the status strip.
                 for (int i=0; i<3; i++)
                 {
@@ -196,6 +247,7 @@ internal static class Program
             }
             async Task Capture(string scene)
             {
+                Mark("view-"+scene);
                 await Task.Delay(500);
                 var dpi = VisualTreeHelper.GetDpi(window);
                 if (dpi.DpiScaleX<=0 || dpi.DpiScaleY<=0 ||
@@ -205,14 +257,17 @@ internal static class Program
                 if (core.Source!="https://odms.local/index.html") throw new InvalidOperationException("Unexpected origin");
                 var view = await core.ExecuteScriptAsync("[innerWidth,innerHeight,document.querySelector('#side').offsetWidth,document.querySelector('#density').selectedIndex,devicePixelRatio]");
                 Console.WriteLine(FormattableString.Invariant($"VIEW {scene} {dpi.PixelsPerInchX} {window.Browser.ZoomFactor} {view}"));
+                Mark("capture-"+scene);
                 using var image = new MemoryStream();
                 await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                 if (image.Length<1000 || image.Length>8000000) throw new InvalidOperationException("Capture size");
                 Console.WriteLine($"CAPTURE {scene} {Convert.ToBase64String(image.ToArray())}");
             }
+            Mark("draft-guard");
             await Check("!window.odmsHasDrafts() && document.querySelector('#versionWarning').hidden");
             await Fit(1184);
             if (attempt==0) await Capture("home");
+            Mark("batch");
             await Check("document.querySelector('#side [data-go=batch]').click(),!!document.querySelector('#data').offsetWidth");
             await Check("document.querySelector('#stage [data-go=s1]').click(),!!document.querySelector('#procedure').offsetWidth");
             if (attempt==0)
@@ -220,6 +275,7 @@ internal static class Program
                 await Capture("mapping");
                 foreach (double zoom in new[] {1.25,1.5,1.0})
                 {
+                    Mark("zoom-"+(int)(zoom*100));
                     window.Browser.ZoomFactor=zoom;
                     await Task.Delay(400);
                     if (Math.Abs(window.Browser.ZoomFactor-zoom)>0.02)
@@ -238,12 +294,20 @@ internal static class Program
             {
                 await ClipboardProbe(window,core);
                 await Fit(1184);
+                Mark("open-templates");
                 await Check("document.querySelector('#side [data-go=templates]').click(),!!document.querySelector('.v9Pair')");
                 await Capture("templates");
+                Mark("open-explorer");
                 await Check("document.querySelector('#side [data-go=explore]').click(),true");
-                await Task.Delay(500);
+                Mark("explorer-dialog");
+                for(int i=0;i<40;i++)
+                {
+                    if(await core.ExecuteScriptAsync("document.getElementById('dbDialog').open")=="true") break;
+                    await Task.Delay(50);
+                }
                 await Check("document.getElementById('dbDialog').open");
                 await Capture("explorer");
+                Mark("open-generator");
                 await Check("document.getElementById('dbClose').click(),!document.getElementById('dbDialog').open");
                 await Check("""
                     document.dispatchEvent(new CustomEvent('odms-generate',{detail:{
@@ -251,6 +315,7 @@ internal static class Program
                       !!document.querySelector('.devDoc')
                     """);
                 await Capture("generator");
+                Mark("open-paste");
                 await Check("""
                     [...document.querySelectorAll('.devDoc button')].find(b=>b.textContent.trim()==='貼上資料').click(),
                     !!document.querySelector('.devModal[open] textarea')
@@ -261,12 +326,16 @@ internal static class Program
                     document.querySelector('.devModal').textContent.includes('未映射 7 欄')
                     """);
                 await Capture("paste");
+                Mark("close-paste");
                 await Check("document.querySelector('.devModal').close(),!window.odmsHasDrafts()");
             }
+            Mark("close-window");
+            trustedView=null;
             var closed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed+=(_,_)=>closed.SetResult(true);
             window.Close();
             await closed.Task;
+            Mark("verify-settings");
             if (!File.Exists(preferences)) throw new InvalidOperationException("No window settings");
         }
     }

@@ -3,11 +3,11 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "ROOT=%~dp0"
 if not exist "%ROOT%tests\acceptance\run.py" set "ROOT=C:\Tools\ODMS-Preview\"
 if not exist "%ROOT%tests\acceptance\run.py" (
- echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.24.1 checkout.
+ echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.24.2 checkout.
  goto fail
 )
 pushd "%ROOT%" || goto fail
-findstr /L /C:"3.1.0-rc.24.1<" Version.props >nul || (echo Expected RC24.1. Update PR 3 preview first. & goto stop)
+findstr /L /C:"3.1.0-rc.24.2<" Version.props >nul || (echo Expected RC24.2. Update PR 3 preview first. & goto stop)
 echo Testing the CURRENT local checkout, without fetching or changing branches.
 echo %CD%
 git rev-parse --short=12 HEAD || goto stop
@@ -32,6 +32,8 @@ set "PATH=%CD%\%ENV_DIR%\Scripts;%PATH%"
 if errorlevel 1 echo Resolve missing prerequisites above. Continuing to collect diagnostics.
 "%PY%" -I -m pip install playwright openpyxl Pillow || goto stop
 "%PY%" -I -m playwright install chromium || goto stop
+echo Each run writes NativeDiagnostics.zip under artifacts\acceptance\RUN-ID.
+echo Keep this desktop interactive. Existing clipboard contents are preserved.
 set "FLAGS="
 choice /C FR /T 8 /D F /M "F full acceptance (default), R retry failed checks"
 if errorlevel 3 goto stop

@@ -249,5 +249,63 @@ class GateTests(unittest.TestCase):
             self.assertEqual(decide(meta,Path('missing'))['readiness'],'BLOCKED')
 
 
+class NativeDiagnosticTests(unittest.TestCase):
+    def test_occupied_is_not_a_pass(self):
+        from native_diagnostics import parse
+        for why in ['occupied','changed']:
+            d=parse(f'WPF Clipboard NOT RUN ({why})\nVIEW paste 96 1 [1184,636,212,0,1]')
+            self.assertEqual(d['clipboard'],why.upper())
+            self.assertEqual(len(d['views']),1)
+            self.assertFalse(d['captures'])
+            self.assertNotEqual(d['stage'],'complete')
+
+    def test_timeout_partial_and_categories(self):
+        from native_diagnostics import parse,classify
+        for stage,code in [('foreground','FOCUS'),('handoff','FOCUS'),('host-policy','SAFETY_CHECK'),
+                           ('verify-settings','WINDOW_STATE'),('capture-paste','CAPTURE_OR_VALIDATION')]:
+            d=parse('STEP '+stage+' 350')
+            self.assertEqual(classify(d,'FAIL'),code)
+        d=parse('STEP open-generator 436\nTimeoutExpired')
+        self.assertEqual(classify(d,'FAIL'),'TIMEOUT')
+        self.assertEqual(d['stage'],'open-generator')
+        self.assertEqual(classify(parse('RUNTIME_MISSING'),'NOT RUN'),'RUNTIME_MISSING')
+
+    def test_diagnostic_bundle(self):
+        import io,base64,tempfile,zipfile,json
+        from pathlib import Path
+        from PIL.PngImagePlugin import PngInfo
+        from native_diagnostics import save
+        from report import native_panel
+        meta=PngInfo()
+        meta.add_text('comment','PRIVATE_MARKER')
+        buf=io.BytesIO()
+        Image.new('RGB',(600,330)).save(buf,format='PNG',pnginfo=meta)
+        encoded=base64.b64encode(buf.getvalue()).decode()
+        for kind,name in [('FAULT_FRAME ','failure.png'),('CAPTURE mapping ','last-mapping.png')]:
+            with tempfile.TemporaryDirectory() as folder:
+                log='Runtime 159.0.4402.72\nSTEP handoff 356\nWPF PRIVATE_MARKER\nSTEP PRIVATE_MARKER 3\n'
+                log+='FAULT handoff InvalidOperationException 80131509 132\n'+kind+encoded
+                check={'status':'FAIL','detail':'exit=1'}
+                result=save(Path(folder),log,check,'a'*40,'test','retry')
+                self.assertIn('FOCUS',check['detail'])
+                self.assertIn('80131509',native_panel(result))
+                with zipfile.ZipFile(Path(folder)/'NativeDiagnostics.zip') as z:
+                    self.assertEqual(set(z.namelist()),{'native-diagnostics.json',name})
+                    self.assertEqual(json.loads(z.read('native-diagnostics.json')),result)
+                    for key in z.namelist():
+                        self.assertNotIn(b'PRIVATE_MARKER',z.read(key))
+
+    def test_malformed_frames_and_private_data(self):
+        from native_diagnostics import frame,parse
+        self.assertEqual(frame('FAULT_FRAME !'),(None,None))
+        self.assertEqual(frame('CAPTURE ../../unsafe AAA'),(None,None))
+        self.assertNotIn('private',str(parse('Runtime private\nVIEW home private\nFAULT private InvalidOperationException 80000000 5')))
+
+    def test_real_clipboard_marker(self):
+        from native_diagnostics import parse
+        d=parse('WPF Clipboard PASS (5 synthetic definitions)\nSTEP complete 12000')
+        self.assertEqual((d['clipboard'],d['stage']),('PASS','complete'))
+
+
 if __name__=="__main__":
     unittest.main()
