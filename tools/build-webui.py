@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parents[1]; ui=root/'src/ODMS.WebUI'
 parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');args=parser.parse_args()
 modules=['state','data-parser','sql-generator','workspace','native-bridge','object-explorer','ai-context','connection','desktop-workspace','version-history']
 version=ET.parse(root/'Version.props').findtext('./PropertyGroup/Version','')
-if not re.fullmatch(r'\d+\.\d+\.\d+-rc\.\d+',version):
+if not re.fullmatch(r'\d+\.\d+\.\d+-rc\.\d+(?:\.\d+)?',version):
     raise SystemExit('Expected an RC version in Version.props')
 history=[]
 for section in re.split(r'^## ',(root/'CHANGELOG.md').read_text(encoding='utf-8'),flags=re.M)[1:]:

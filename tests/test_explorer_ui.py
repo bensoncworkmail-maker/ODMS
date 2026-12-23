@@ -10,7 +10,7 @@ from desktop_fixture import mock
 
 UI = Path(__file__).resolve().parents[1]/'src/ODMS.WebUI/dist/desktop'
 fixture = """()=>{
- const items=['F_STAFF','F_ORGAN','F_COMPANY','F_DENIED','F_LARGE','S_COMMON'].map((n,i)=>
+ const items=['F_STAFF','F_ORGAN','F_COMPANY','F_DENIED','F_denied','S_COMMON'].map((n,i)=>
     [n,i===5?'PACKAGE':'TABLE','VALID',String(i+1),null,null,'2026-12-23']);
  window.aiFixture=m=>{
     const p=m.payload,base={owner:p.owner,offset:p.offset,identity:responses.test.identity,hasMore:false,limitReached:false};
@@ -134,6 +134,73 @@ def exercise():
             records=json.loads(z.read('manifest.json'))['records']
             assert len(records)==5 and sum('path' in r for r in records)==3
             assert len(z.namelist())==5 and not any('DENIED' in v for v in z.namelist())
+            assert records[0]['path']=='HR_SCHEMA/TABLE/F_STAFF.sql'
+            assert b'CREATE TABLE F_STAFF' in z.read(records[0]['path'])
+        # Simulate five authorized tables.
+        p.evaluate("""()=>{
+          window.originalFixture=window.aiFixture;
+          window.aiFixture=m=>{
+            const d=originalFixture(m);
+            if(m.payload?.section==='ddl'){
+              d.ddlStatus='collected';d.rows=[['CREATE TABLE '+d.item[0]+' (PERSON_ID NUMBER)']];
+            }
+            return d
+          };
+          window.writes=[];
+          Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+              writeText:async s=>{if(window.rejectWrite)throw Error('denied');writes.push(s)}
+          }});
+          window.oldCommand=document.execCommand;
+          document.execCommand=()=>false
+        }""")
+        def right_copy():
+            nodes.first.click(button='right')
+            hit('複製所選 DDL（5）',pop)
+        right_copy()
+        expect(db.locator('.ddlNotice')).to_contain_text('已複製 5 個物件')
+        expected='\n\n'.join('CREATE TABLE '+name+' (PERSON_ID NUMBER)' for name in
+            ['F_STAFF','F_ORGAN','F_COMPANY','F_DENIED','F_denied'])
+        assert p.evaluate('writes')==[expected]
+        p.evaluate('window.rejectWrite=true')
+        right_copy()
+        expect(pop.locator('textarea')).to_have_value(expected)
+        hit('全選',pop)
+        assert pop.locator('textarea').evaluate('t=>t.selectionEnd-t.selectionStart')==len(expected)
+        with p.expect_download() as saved:
+            hit('儲存 SQL',pop)
+        assert saved.value.path().read_text(encoding='utf-8-sig')==expected
+        p.evaluate('window.rejectWrite=false')
+        hit('重新複製',pop)
+        expect(pop).to_have_count(0)
+        assert p.evaluate('writes')==[expected,expected]
+        for numbered in (False,True):
+            nodes.first.click(button='right')
+            hit('匯出 DDL…',pop)
+            pop.locator('select').select_option(index=1)
+            toggle=pop.get_by_label('ZIP 檔名加上序號')
+            expect(toggle).not_to_be_checked()
+            if numbered:
+                toggle.check()
+            hit('開始整理',pop)
+            with p.expect_download() as event:
+                hit('下載 ZIP',pop)
+            with zipfile.ZipFile(event.value.path()) as z:
+                records=json.loads(z.read('manifest.json'))['records']
+                assert len(records)==5 and len(z.namelist())==7 and z.testzip() is None
+                for i,r in enumerate(records,1):
+                    prefix=f'{i:03}_' if numbered else ''
+                    suffix='_2' if not numbered and i==5 else ''
+                    assert r['path']==f"HR_SCHEMA/TABLE/{prefix}{r['name']}{suffix}.sql"
+                    assert 'CREATE TABLE '+r['name'] in z.read(r['path']).decode()
+        p.evaluate('window.aiFixture=originalFixture;true')
+        right_copy()
+        expect(pop).to_contain_text('資料不完整')
+        assert len(p.evaluate('writes'))==2
+        hit('僅複製成功項目（3）',pop)
+        expect(pop).to_have_count(0)
+        assert p.evaluate('writes[2]')=='\n\n'.join(expected.split('\n\n')[:3])
+        p.evaluate('delete navigator.clipboard;document.execCommand=oldCommand;true')
+        print('PASS DE41–50 synthetic ZIP, five-table copy, refusal, recovery and partial consent')
         for size in (2,1):
             pick(0)
             if size==2:

@@ -190,6 +190,10 @@ def main():
             print(checks[-1]['detail'],flush=True)
     else:
         record('WPF / WebView2','NOT RUN','需要成功建置的 Windows Desktop')
+    if 'WPF Clipboard PASS (5 synthetic definitions)' in (log if built and ok and native else ''):
+        record('Windows DDL Clipboard','PASS','WebView2 → Windows · 5 synthetic definitions')
+    else:
+        record('Windows DDL Clipboard','NOT RUN','需 Windows WebView2 及空白剪貼簿，請查看 WPF 結果')
     if opts.ci:
         for name,step in zip(ENGINES,('PS51','PS7')):
             if os.environ.get('GATE_'+step)!='success':

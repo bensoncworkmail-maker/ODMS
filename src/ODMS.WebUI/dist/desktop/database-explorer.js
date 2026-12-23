@@ -1,3 +1,29 @@
+// Called after asynchronous metadata requests. No clipboard reads or host permission changes.
+async function writeExplorerDDL(text,container){
+    if(!text||!container.isConnected)return false;
+    try{
+        await navigator.clipboard.writeText(text);
+        return true
+    }catch{
+        if(!container.isConnected||!document.hasFocus())return false
+    }
+    // WebView2 can reject an async write after user activation expires.
+    // Focus a real selection inside the active dialog and supply plain text explicitly.
+    const field=document.createElement('textarea'),prior=container.getRootNode().activeElement;
+    field.readOnly=true;field.value=text;field.style.position='fixed';field.style.left='-9999px';
+    let supplied=false;
+    function provide(event){
+        if(!event.clipboardData)return;
+        event.clipboardData.setData('text/plain',text);
+        event.preventDefault();supplied=true
+    }
+    try{
+        container.append(field);field.focus();field.select();
+        field.addEventListener('copy',provide);
+        return document.execCommand('copy')&&supplied
+    }catch{return false}
+    finally{field.remove();prior?.focus()}
+}
 function createDatabaseExplorer(ctx){
 const dialog=document.createElement('dialog');
 dialog.id='databaseWorkspace';
@@ -303,7 +329,7 @@ function sharedActions(a){
             }
             popup('複製到剪貼簿',...choices)
         }),
-        button('複製 DDL',()=>collectDDL(a,true)),button('匯出 DDL…',()=>exportOptions(a)),
+        button(a.length>1?'複製所選 DDL（'+a.length+'）':'複製 DDL',()=>collectDDL(a,true)),button('匯出 DDL…',()=>exportOptions(a)),
         button('匯出物件清單 CSV',()=>{if(confirm('確認允許將物件清單另存至本機？'))downloadText('objects.csv','\ufeff'+sheet(listing),'text/csv')}),
         button(remove?'移除收藏':'加入收藏',()=>{
             for(const x of a)if(remove)favorites.delete(x.key);else favorites.set(x.key,item(x.owner,x.row));
@@ -350,17 +376,60 @@ async function copySource(t){
     if(!rows?.length||rows.some((r,i)=>Number(r[0])!==i+1))return note('Source 不完整或超出限制，未複製');
     copyValue(rows.map(r=>String(r[1]??'').replace(/[\r\n]+$/,'')).join('\n'))
 }
+function archivePath(t,ext,paths,index){
+    const clean=value=>{
+        const part=safePart(value);
+        return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(part)?'_'+part:part
+    };
+    const prefix=index?String(index).padStart(3,'0')+'_':'';
+    const base=[clean(t.owner),clean(t.type),prefix+clean(t.name)].join('/');
+    let path=base+'.'+ext,serial=2;
+    while(paths.has(path.toUpperCase()))path=base+'_'+(serial++)+'.'+ext;
+    paths.add(path.toUpperCase());
+    return path
+}
+async function copyDefinitions(text,count){
+    const summary=count+' 個物件的 DDL，共 '+text.length.toLocaleString()+' 個字元';
+    const panel=overlay;
+    if(!panel?.isConnected||panel.dataset.writing)return;
+    panel.dataset.writing='true';
+    const ok=await writeExplorerDDL(text,panel);
+    if(panel!==overlay||!dialog.open||!panel.isConnected)return;
+    delete panel.dataset.writing;
+    if(ok){
+        clearTools();
+        const message='已複製 '+summary;
+        note(message);
+        const toast=el('div',message,'ddlNotice');
+        toast.setAttribute('role','status');
+        $('shell').querySelector('.ddlNotice')?.remove();
+        $('shell').append(toast);
+        setTimeout(()=>toast.remove(),4500);
+        return
+    }
+    const preview=el('textarea',undefined,'ddlPreview');
+    preview.readOnly=true;preview.value=text;preview.setAttribute('aria-label','DDL 預覽');
+    popup('無法寫入剪貼簿',el('p','已取得 '+summary+'。請切回 ODMS 重試或全選後按 Ctrl+C。'),
+        button('重新複製',()=>copyDefinitions(text,count),'primary'),
+        button('全選',()=>{preview.focus();preview.select()}),
+        button('儲存 SQL',()=>{
+            if(confirm('確認已獲授權將 '+count+' 份 DDL 另存至本機？'))
+                downloadText('ODMS_DDL.sql',text,'text/plain')
+        }),preview)
+}
 function exportOptions(a){
     const format=el('select');format.append(new Option(a.length===1?'單一 SQL 檔案':'合併 SQL 檔案'),new Option('ZIP · 按 Schema 及物件類型分檔'));
+    const numbered=checkLabel('ZIP 檔名加上序號');
+    format.onchange=()=>{numbered.hidden=format.selectedIndex!==1};format.onchange();
     const comments=checkLabel('包含物件註解',true),indexes=checkLabel('相關 Indexes'),triggers=checkLabel('相關 Triggers');
-    const nodes=[el('p','只匯出經授權的完整 Oracle DDL。保留原始 Schema 與儲存定義。UTF-8，未按相依性排序，請勿直接部署。'),format,comments];
+    const nodes=[el('p','只匯出經授權的完整 Oracle DDL。保留原始 Schema 與儲存定義。UTF-8，未按相依性排序，請勿直接部署。'),format,comments,numbered];
     if(a.some(isTable))nodes.push(indexes,triggers,el('small','僅同 Schema 可見物件，索引可能已由主鍵建立。'));
-    popup('匯出 DDL · '+a.length+' 個物件',...nodes,button('開始整理',()=>collectDDL(a,false,format.selectedIndex,comments.firstChild.checked,indexes.firstChild.checked,triggers.firstChild.checked),'primary'))
+    popup('匯出 DDL · '+a.length+' 個物件',...nodes,button('開始整理',()=>collectDDL(a,false,format.selectedIndex,comments.firstChild.checked,indexes.firstChild.checked,triggers.firstChild.checked,numbered.firstChild.checked),'primary'))
 }
-async function collectDDL(a,copy,zip,comments,indexes,triggers){
+async function collectDDL(a,copy,zip,comments,indexes,triggers,numbered){
     if(a.length>100)return popup('超過上限',el('p','每批最多 100 個物件，請縮小範圍。'));
     const id=startTask(copy?'複製 DDL':'整理 DDL',a.length);if(!id)return;
-    const queue=[...a],seen=new Set(a.map(x=>x.key)),files={},records=[];
+    const queue=[...a],seen=new Set(a.map(x=>x.key)),files={},records=[],paths=new Set();
     let size=0;
     for(let i=0;i<queue.length;i++){
         const t=queue[i];
@@ -376,7 +445,7 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers){
         if(size+sql.length>8*1024*1024){rec.status='超出批量大小上限';continue}
         size+=sql.length;
         const ext=t.type==='PACKAGE'?'pks':t.type==='PACKAGE BODY'?'pkb':'sql';
-        rec.path=[safePart(t.owner),safePart(t.type),String(i+1).padStart(3,'0')+'_'+safePart(t.name)+'.'+ext].join('/');
+        rec.path=archivePath(t,ext,paths,numbered?i+1:0);
         rec.status='成功';
         files[rec.path]=(comments?'-- '+safePart(t.type)+' '+safePart(t.owner)+'.'+safePart(t.name)+'\n':'')+sql;
         if(!isTable(t))continue;
@@ -399,9 +468,11 @@ async function collectDDL(a,copy,zip,comments,indexes,triggers){
     if(task!==id)return;
     task=null;
     const n=Object.keys(files).length,partial=n!==records.length;
-    if(copy&&!partial)return copyValue(Object.values(files).join('\n\n'));
+    const copyReady=()=>copyDefinitions(Object.values(files).join('\n\n'),n);
+    if(copy&&!partial)return copyReady();
     const table=reportTable(['Owner','名稱','類型','結果'],records.map(r=>[r.owner,r.name,r.type,r.status]));
     const nodes=[el('p',copy?'資料不完整，未複製任何 DDL。':'請確認本機儲存權限。僅供審閱，非部署腳本。'),table];
+    if(copy&&n)nodes.push(button('僅複製成功項目（'+n+'）',copyReady,'primary'));
     if(!copy&&n)nodes.push(button((partial?'僅下載成功項目 ':'下載 ')+(zip?'ZIP':'SQL'),()=>{
         if(!confirm('確認已獲授權將 '+n+' 份 DDL 另存至本機？'))return;
         if(zip){
@@ -860,7 +931,7 @@ function render(t,d){
     const pin=button(t.pin?'取消固定':'固定',()=>{t.pin=!t.pin;t.preview=false;pin.textContent=t.pin?'取消固定':'固定';select(t)});
     t.star=star;t.pinButton=pin;
     heading.append(title);
-    if(d.sections.includes('ddl'))heading.append(button('複製 DDL',()=>collectDDL([t],true)));
+    if(d.sections.includes('ddl'))heading.append(button('複製目前 DDL',()=>collectDDL([t],true)));
     if(section==='ddl')heading.append(button('匯出 DDL',()=>exportOptions([t])));
     if(d.rows.length)heading.append(button('建立快照',()=>{if(reviewWorkspace.capture(t,d,ctx.label(),false))note('已建立工作階段快照')}),button('加入比較',()=>joinReview(t,d)));
     if(['PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION'].includes(t.type))heading.append(button('程序參數',()=>{exit();ctx.routine(t.owner,t.name)}));

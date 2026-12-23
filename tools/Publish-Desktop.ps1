@@ -6,7 +6,7 @@ $root=Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
     $version=([xml](Get-Content -LiteralPath (Join-Path $root 'Version.props') -Raw)).Project.PropertyGroup.Version
-    if ($version -cnotmatch '^\d+\.\d+\.\d+-rc\.\d+$') { throw 'Invalid RC version.' }
+    if ($version -cnotmatch '^\d+\.\d+\.\d+-rc\.\d+(?:\.\d+)?$') { throw 'Invalid RC version.' }
     $name="ODMS_Desktop_${version}_win-x64"
     $artifacts=Join-Path $root 'artifacts'
     $out=Join-Path $artifacts $name

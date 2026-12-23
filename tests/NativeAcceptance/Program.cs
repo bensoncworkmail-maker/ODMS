@@ -38,6 +38,57 @@ internal static class Program
         }
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int CountClipboardFormats();
+
+    // Synthetic data only. Never snapshot an existing clipboard or expose its contents in logs.
+    static async Task ClipboardProbe(MainWindow window, CoreWebView2 core)
+    {
+        window.Activate();
+        window.Browser.Focus();
+        await Task.Delay(200);
+        if (CountClipboardFormats()!=0 || Clipboard.GetDataObject()?.GetFormats(false).Length>0)
+        {
+            Console.WriteLine("WPF Clipboard NOT RUN (occupied)");
+            return;
+        }
+        var stamp=Guid.NewGuid().ToString("N");
+        string expected=string.Join("\n\n",Enumerable.Range(1,5).Select(i=>$"-- {stamp} {i}\nCREATE TABLE TEST_{i} (ID NUMBER)"));
+        var literal=System.Text.Json.JsonSerializer.Serialize(expected);
+        if (CountClipboardFormats()!=0)
+        {
+            Console.WriteLine("WPF Clipboard NOT RUN (changed)");
+            return;
+        }
+        await core.ExecuteScriptAsync($$"""
+            (()=>{
+                const dialog=document.createElement('dialog');
+                document.body.append(dialog);dialog.showModal();
+                const panel=document.createElement('div');
+                dialog.append(panel);
+                const root=panel.attachShadow({mode:'open'});
+                const box=document.createElement('div');root.append(box);
+                window.probeDDL='pending';
+                writeExplorerDDL({{literal}},box).then(ok=>window.probeDDL=ok?'ok':'denied')
+                    .finally(()=>dialog.remove());
+            })()
+            """);
+        for (int i=0;i<50;i++)
+        {
+            await Task.Delay(100);
+            var result=await core.ExecuteScriptAsync("window.probeDDL");
+            if (result=="\"pending\"") continue;
+            if (result!="\"ok\"") break;
+            if (Clipboard.GetText().ReplaceLineEndings("\n")==expected)
+            {
+                Console.WriteLine("WPF Clipboard PASS (5 synthetic definitions)");
+                return;
+            }
+            break;
+        }
+        throw new InvalidOperationException("Windows clipboard round trip failed");
+    }
+
     static async Task Exercise(string folder)
     {
         var preferences = Path.Combine(folder,"desktop-window.json");
@@ -114,6 +165,7 @@ internal static class Program
             if (attempt==0) await Capture("narrow");
             else await Capture("reopen");
             Console.WriteLine($"WPF {attempt+1} DPI {VisualTreeHelper.GetDpi(window).PixelsPerInchX} · {window.HostStatus.Text}");
+            if (attempt==1) await ClipboardProbe(window,core);
             var closed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed+=(_,_)=>closed.SetResult(true);
             window.Close();

@@ -79,6 +79,9 @@ header #quick{min-width:80px;flex:1;max-width:390px}
 #shell .tools{gap:7px}#shell th{background:#eef4f7}
 #shell .pop>button:hover{background:#e3f5ef;color:var(--blue)}
 #shell .pop{overscroll-behavior:contain}
+#shell .pop label[hidden]{display:none}
+#shell .ddlPreview{display:block;width:100%;height:32vh;white-space:pre;font-family:monospace}
+#shell .ddlNotice{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:8px;color:white;background:#07675e;z-index:999;pointer-events:none}
 @media(max-height:590px){#shell aside{overflow:auto}#tree{min-height:96px}}
 </style><div id="shell">
 <header><button id="menu" title="切換物件樹" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="dePrefs">偏好設定</button><button id="help" title="返回工作區">返回</button></header>
