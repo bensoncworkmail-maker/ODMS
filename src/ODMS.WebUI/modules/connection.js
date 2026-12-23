@@ -51,12 +51,37 @@ function badge(){ $('dbBadgeText').textContent=verified?'唯讀 · '+active.envi
 function resetRead(){ $('dbReadResults').replaceChildren();setNotice('dbReadInfo','');$('dbReadAck').checked=false;buttons(); }
 function resetRoutine(){routineInfo?.reset();routine=null;result=null;$('dbRoutineName').textContent='請先選擇程序';$('dbArguments').replaceChildren();buttons();}
 function resetObjects(){if(objectExplorer){objectExplorer.reset();return;} $('dbObjects').replaceChildren();$('dbColumns').replaceChildren();$('dbObjectCount').textContent='';$('dbColumnTitle').textContent='欄位 Metadata'; }
+let sessionStart=0,lastActivity=0;
+const diagnostics=[];
+function diagnosticEvent(label){
+    diagnostics.unshift(new Date().toLocaleString()+' · '+label);
+    if(diagnostics.length>50)diagnostics.pop()
+}
+function sessionFailure(code){
+    diagnosticEvent(/PROFILE|IDENTITY|NNE|PROTOCOL/.test(code)?'政策或身分不符':/AUTH|PASSWORD|01017/.test(code)?'認證失敗':/TIMEOUT|NETWORK|CONNECT/.test(code)?'網絡或逾時':'其他請求失敗')
+}
+function sessionActivity(path){
+    lastActivity=Date.now();
+    if(path==='test'){sessionStart=lastActivity;diagnosticEvent('唯讀認證成功')}
+    sessionTick()
+}
+function sessionTick(){
+    const timer=$('wfClock');if(!timer)return;
+    timer.hidden=!verified||!sessionStart;
+    if(timer.hidden){$('signal').title='唯讀連線';return}
+    const sec=Math.max(0,Math.ceil((Math.min(lastActivity+900000,sessionStart+7200000)-Date.now())/1000));
+    timer.textContent=(sec<=60?'⚠ ':'')+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+    timer.classList.toggle('wfWarn',sec<=60);
+    timer.title=$('signal').title=active.environment+' / '+active.id+' / '+($('dbOwner').value||verified.sessionUser)+' · 預估剩餘 '+sec+' 秒，閒置 15 分鐘、最長 2 小時，以原生主機為準。按此重新認證。'
+}
 function clearWork(){
+    if(desktopMode&&verified){diagnosticEvent('連線已中斷 · 舊映射失效');sessionStart=0;sessionTick()}
     favoriteRoutines.clear();recentRoutines.length=0;lookupOffset=0;
     requestedMember=requestedPackage='';
     if($('routinePackages')){$('routinePackages').replaceChildren();$('routineMember').value=''}
     if(desktopMode&&verified){
         window.batchStudio?.clearSession();
+        workflow.reset();document.dispatchEvent(new Event('odms-session-ended'));
         reviewWorkspace.reset();
         // Invalidate the preview on session boundaries, keeping batch inputs and reconciliation evidence.
         resetReview();S.generated='';S.lastValidation=null;
@@ -67,7 +92,7 @@ function clearWork(){
     databaseExplorer?.reset();aiContext?.reset();$('dbDiagnosticPanel').hidden=true;$('dbDiagnosticSummary').textContent='';$('dbDiagnosticSteps').replaceChildren();verified=null;clearPilot();$('pilotCard').hidden=true;resetObjects();$('dbObjectCard').hidden=true;resetRoutine();$('dbRoutines').replaceChildren();$('dbSearchCount').textContent='';$('dbKeys').value='';resetRead();$('dbIdentity').hidden=true;$('dbWork').hidden=true;$('dbReadCard').hidden=true;badge();buttons();}
 function cancel(){if(pilotRunning)return;const wasBusy=busy;epoch++;controller?.abort();controller=null;busy=false;buttons();if(desktopMode&&wasBusy)status('已取消目前請求。');}
 function selectProfile(){cancel();if(desktopMode)odmsNativeDisconnect();active=profiles.find(p=>p.id===$('dbProfile').value)||null;clearWork();status(active?'請測試連線，確認實際資料庫身分。':'請選擇已批准的 Profile。');}
-async function request(path,payload,after){if(!token||busy)return;busy=true;const e=++epoch;controller=new AbortController();buttons();status(path.startsWith('pilot/')?'處理 DEV 受控執行請求…':'處理唯讀請求…');try{const r=desktopMode?await odmsNativeRequest(path,payload,controller.signal):await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ODMS-Token':token,...(enterpriseToken?{'Authorization':'Bearer '+enterpriseToken}:{})},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});if(e!==epoch)return;let data=null;try{data=await r.json()}catch{}if(e!==epoch)return;if(!desktopMode&&(r.status===401||String(data?.error||'').startsWith('ENTERPRISE_TOKEN'))){$('dbEnterprise').open=true;}if(!r.ok)throw Error(typeof data?.error==='string'&&/^[A-Z0-9_-]{1,80}$/.test(data.error)?data.error:'HTTP '+r.status);if(path!=='profiles'&&path!=='diagnostics'){if(!validIdentity(data.identity))throw Error('INVALID_IDENTITY');if(path!=='test'&&(!verified||identityOf(data.identity)!==identityOf(verified)))throw Error('DB_IDENTITY_MISMATCH');}after(data);if(e===epoch&&path!=='diagnostics')status(desktopMode?({profiles:`已載入 ${profiles.length} 個可用 Profile。`,test:'連線成功；工作階段已建立。',catalog:'物件清單已更新。',structure:'物件結構已更新。',search:'程序搜尋完成。',arguments:'參數已取得。',read:'唯讀查詢完成。'}[path]||'已完成請求。'):'完成。','ok');return e===epoch;}catch(err){if(e!==epoch)return;if(path==='test')retry=true;if(desktopMode&&err.message==='BUSY'){if(path==='catalog'||path==='structure')resetObjects();status('上一個請求仍在處理或取消中；請稍後再試。');return;}if(desktopMode)odmsNativeDisconnect();clearWork();if(path==='profiles'&&profileCount)profileCount.textContent='無法取得 Profile；請核對設定後重試。';status('請求失敗：'+String(err.message).slice(0,120)+'。已清除驗證及查詢結果；請重新測試連線。'+(path==='pilot/run'?' 批次結果未確認，請核對 execution-journal，禁止直接重跑。':''),'error');}finally{if(e===epoch){busy=false;controller=null;buttons();}}}
+async function request(path,payload,after){if(!token||busy)return;busy=true;const e=++epoch;controller=new AbortController();buttons();status(path.startsWith('pilot/')?'處理 DEV 受控執行請求…':'處理唯讀請求…');try{const r=desktopMode?await odmsNativeRequest(path,payload,controller.signal):await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ODMS-Token':token,...(enterpriseToken?{'Authorization':'Bearer '+enterpriseToken}:{})},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});if(e!==epoch)return;let data=null;try{data=await r.json()}catch{}if(e!==epoch)return;if(!desktopMode&&(r.status===401||String(data?.error||'').startsWith('ENTERPRISE_TOKEN'))){$('dbEnterprise').open=true;}if(!r.ok)throw Error(typeof data?.error==='string'&&/^[A-Z0-9_-]{1,80}$/.test(data.error)?data.error:'HTTP '+r.status);if(path!=='profiles'&&path!=='diagnostics'){if(!validIdentity(data.identity))throw Error('INVALID_IDENTITY');if(path!=='test'&&(!verified||identityOf(data.identity)!==identityOf(verified)))throw Error('DB_IDENTITY_MISMATCH');}after(data);if(desktopMode&&verified&&path!=='profiles')sessionActivity(path);if(e===epoch&&path!=='diagnostics')status(desktopMode?({profiles:`已載入 ${profiles.length} 個可用 Profile。`,test:'連線成功；工作階段已建立。',catalog:'物件清單已更新。',structure:'物件結構已更新。',search:'程序搜尋完成。',arguments:'參數已取得。',read:'唯讀查詢完成。'}[path]||'已完成請求。'):'完成。','ok');return e===epoch;}catch(err){if(e!==epoch)return;if(desktopMode)sessionFailure(err.message);if(path==='test')retry=true;if(desktopMode&&err.message==='BUSY'){if(path==='catalog'||path==='structure')resetObjects();status('上一個請求仍在處理或取消中；請稍後再試。');return;}if(desktopMode)odmsNativeDisconnect();clearWork();if(path==='profiles'&&profileCount)profileCount.textContent='無法取得 Profile；請核對設定後重試。';status('請求失敗：'+String(err.message).slice(0,120)+'。已清除驗證及查詢結果；請重新測試連線。'+(path==='pilot/run'?' 批次結果未確認，請核對 execution-journal，禁止直接重跑。':''),'error');}finally{if(e===epoch){busy=false;controller=null;buttons();}}}
 function refresh(){cancel();if(desktopMode)odmsNativeDisconnect();active=null;clearWork();profiles=[];if(profileFilter)profileFilter.value='';options($('dbProfile'),[['','請選擇']],'');if(profileCount)profileCount.textContent='正在取得 Profile…';request('profiles',{},data=>{if(!Array.isArray(data))throw Error('INVALID_PROFILES');profiles=data;renderProfiles();$('dbProfile').value='';
 if(desktopMode){
     active=profiles.length===1?profiles[0]:profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||null;
@@ -448,8 +473,10 @@ if(desktopMode){
     $('signal').after(menu);$('signal').setAttribute('aria-controls',menu.id);
     function hideMenu(){menu.hidden=true;$('signal').setAttribute('aria-expanded','false')}
     function choice(label,fn){return action(label,()=>{hideMenu();fn()})}
+    const timer=action('',()=>{if(!busy){open();change.click()}});timer.id='wfClock';timer.hidden=true;
+    $('signal').before(timer);setInterval(sessionTick,1000);
     menu.append(choice('目前連線',open),choice('切換連線',()=>{open();change.click()}),
-        choice('連線診斷',()=>{open();$('dbDiagnostics').click()}),choice('中斷連線',()=>$('dbDisconnect').click()),choice('管理 Profile',()=>manage.click()));
+        choice('連線診斷',()=>{open();$('dbDiagnostics').click()}),choice('中斷連線',()=>$('dbDisconnect').click()),choice('管理 Profile',()=>manage.click()),choice('工作階段紀錄',()=>alert([$('signal').title,...diagnostics].join('\n'))));
     document.addEventListener('odms-connection-menu',()=>{
         if(!verified){open();return}
         if(!menu.hidden)return hideMenu();

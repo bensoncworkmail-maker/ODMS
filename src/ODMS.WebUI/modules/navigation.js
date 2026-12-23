@@ -9,9 +9,9 @@ const paths={
  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',ai:'M10 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM19 2v6M16 5h6',
  gear:'M3 6h5m4 0h9M3 18h9m4 0h5M8 3h4v6H8zM12 15h4v6h-4z',info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v1',next:'M9 5l7 7-7 7',plus:'M12 4v16M4 12h16',link:'M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8',folder:'M2 5h8l2 3h10v12H2z',copy:'M8 8h13v13H8zM4 16H2V2h14v2',upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
-const sections=[['start','工作首頁','house'],'資料庫開發',['explore','Database Explorer','db'],['generator','SQL Generator','code'],['browse','比較與快照','grid'],['editor','SQL 編輯器','file'],['ai','AI Context','ai'],'資料維護',['batch','批次處理','grid'],['results','結果分析','grid'],['audit','核對與日誌','check'],['view','核准 View 查詢','search'],'資源管理',['templates','範本庫','folder'],['connection','連線管理','link'],'系統管理',['dev','開發指南','info'],['settings','設定與工具','gear']];
+const sections=[['start','工作首頁','house'],'資料庫開發',['explore','Database Explorer','db'],['generator','SQL Generator','code'],['browse','比較與快照','grid'],['editor','SQL 編輯器','file'],['ai','AI Context','ai'],'資料維護',['batch','批次處理','grid'],['results','結果分析','grid'],['audit','核對與日誌','check'],['view','核准 View 查詢','search'],'資源管理',['templates','範本庫','folder'],['connection','連線管理','link'],'驗收與診斷',['visual','視覺基準','grid'],['evidence','驗收中心','check'],['lab','測試實驗室','gear'],'系統管理',['dev','開發指南','info'],['settings','設定與工具','gear']];
 const dev=createDevelopment(stage,go,library);
-window.odmsHasDrafts=()=>!!(reviewWorkspace.dirty||dev.hasDrafts()||S.rows.length||get('paste').value||get('objectSqlText')?.value);
+window.odmsHasDrafts=()=>!!(acceptanceDesk.dirty||reviewWorkspace.dirty||dev.hasDrafts()||S.rows.length||get('paste').value||get('objectSqlText')?.value);
 const density=get('density');
 function applyDensity(){
  body.classList.toggle('largeType',density.selectedIndex===3);
@@ -106,6 +106,7 @@ syncNav();
 get('about2').onclick=()=>hit('aboutOpen');
 get('signal').onclick=()=>document.dispatchEvent(new Event('odms-connection-menu'));
 const commands=[
+ ['visual','視覺基準'],['evidence','驗收中心'],['lab','測試實驗室'],
  ['generator','SQL Generator 快速範本與資料庫輔助'],['editor','SQL 編輯器與草稿'],['view','核准 View 查詢'],['sqlTemplates','SQL 範本庫'],
  ['start','工作首頁'],['s0','匯入與選取 Excel / CSV'],['file','快速匯入檔案'],['s1','參數映射'],['s2','執行策略'],['s3','SQL 預覽'],['results','結果分析'],
  ['validate','資料驗證'],['templates','範本庫'],['dev','資料庫開發'],['connection','連線管理、程序與 View 查詢'],
@@ -293,6 +294,10 @@ function go(k){
  if(k==='start')welcome();
  else if(k==='generator')dev.render();
  else if(k==='editor')dev.editor();
+ else if(['visual','evidence','lab'].includes(k)){
+    title(sections.find(x=>x[0]===k)[1],'本機工作階段 · 不變更正式驗收結果');
+    acceptanceDesk.mount(stage,k)
+ }
  else if(k==='templates'){
     title('範本庫','重用常用 SQL、程序映射與文字片段。');
     dev.hub()

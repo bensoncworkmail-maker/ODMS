@@ -43,6 +43,11 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
         scripts.insert(modules.index('connection'),('review.js',(ui/'modules/review.js').read_text(encoding='utf-8')))
         text=text.replace('</body>',(ui/'database-explorer.html').read_text(encoding='utf-8')+'</body>')
         scripts.append(('clipboard.js',(ui/'modules/clipboard.js').read_text(encoding='utf-8')))
+        for feature in ('workflow','acceptance'):
+            body=(ui/'modules'/(feature+'.js')).read_text(encoding='utf-8')
+            if feature=='acceptance':
+                body="const phase2g="+(ui/'phase2g.json').read_text(encoding='utf-8')+";\n"+body
+            scripts.append((feature+'.js',body))
         scripts.append(('development.js',(ui/'modules/development.js').read_text(encoding='utf-8')))
         scripts.append(('batch-studio.js',(ui/'modules/batch-studio.js').read_text(encoding='utf-8')))
         scripts.append(('navigation.js',(ui/'modules/navigation.js').read_text(encoding='utf-8')))

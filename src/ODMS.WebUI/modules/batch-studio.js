@@ -23,13 +23,18 @@ window.batchStudio=(()=>{
  const editTools=$('addParam').closest('.between');
  advanced.append(editTools,editor,editor.nextElementSibling||el('span'));
  procedure.append(map,advanced);
- const formatRow=row(el('strong','SQL 格式'),format,gap(),btn('結果分析',results,'batchResults'));
+ const sendDraft=btn('開啟編輯器',()=>{
+    if(!S.generated||S.generated!==$('sql').value)return alert('先核對並產生有效 SQL。');
+    document.dispatchEvent(new CustomEvent('odms-editor-draft',{detail:S.generated}))
+ },'batchToEditor');
+ const formatRow=row(sendDraft,el('strong','SQL 格式'),format,gap(),btn('結果分析',results,'batchResults'));
  $('output').querySelector('.panel-head').after(formatRow);
  const sql=$('sql'),query=input('findSql','搜尋 SQL'),counter=el('small'),pos=el('small');
  const numbers=el('pre',undefined,'sqlNums'),holder=group('sqlView',numbers);
  numbers.setAttribute('aria-hidden','true');
  sql.before(holder);holder.append(sql);sql.wrap='off';
  function syncLines(){
+    sendDraft.disabled=!S.generated||S.generated!==sql.value;
     const state=panel.querySelector('.sqlValidity');
     if(state)state.textContent=sql.value?'SQL 已產生':'尚未產生有效 SQL';
     const total=sql.value?sql.value.split('\n').length:0;
@@ -164,7 +169,7 @@ window.batchStudio=(()=>{
  }
  function policyView(){
     const query=output.value==='select';
-    source.textContent=origin?'Metadata 來源 · '+origin+'（執行環境仍未驗證）':'預定環境需手動確認';
+    source.textContent=staleParams===S.params?'舊 Metadata 及映射已失效，請重新載入。':origin?'Metadata 來源 · '+origin+'（執行環境仍未驗證）':'預定環境需手動確認';
     same.hidden=!origin;modeRow.hidden=!ret()||advancedMode;safe.hidden=!query;
     for(const id of ['tx','failMode'])$(id).closest('.field').hidden=query;
     keep.hidden=!ret()||query;compare.hidden=query;
@@ -174,7 +179,9 @@ window.batchStudio=(()=>{
     $('ruleWrap').hidden=query||!$('ruleParam').value;
     if($('allowDup').checked)advancedPolicy.open=true
  }
+ let staleParams=null;
  function validatePolicy(v,err,warn){
+    if(staleParams===S.params)err('工作階段已變更，請重新取得程序 Metadata 或重新匯入參數後核對映射。');
     if(output.value!=='select'){
         if(ret()&&!v.rule&&!ret().log)warn('未勾選 RETURN 日誌，無法從輸出分析回傳值。');
         return
@@ -298,37 +305,71 @@ window.batchStudio=(()=>{
     const demoFailure=pick('demoFailure','範例錯誤處理',[['collect','逐列收集'],['stop','遇錯即停']]);
     const labels=['0','1','NULL'].map(s=>input('bsLabel'+s,s+' 的說明'));
     const cols=['來源列','輸入識別','結果','狀態','說明'];
-    let records=[],example=false;
+    let records=[],example=false,linked=null,errors=new Map(),codes=[];
+    const failed=r=>['例外','業務失敗'].includes(r[3]);
+    const only=ack('wfFailed','僅失敗');
+    const filter=pick('wfCode','錯誤類別',[['','全部錯誤類別'],...['ORA','PLS','SP2'].map(k=>[k,k])]);
+    const resetLink=()=>{linked=null;errors.clear();codes=[];filter.value='';only.firstChild.checked=false};
+    function correction(){
+        if(!linked||linked!==S.lastRun||!parseEvidence(rawText.value,linked).valid||!S.generated)return alert('無法核對目前批次。');
+        const ids=new Set(filtered().filter(failed).map(r=>r[0]));
+        const selected=S.rows.flatMap((r,i)=>ids.has(r.line)?[i]:[]);
+        if(!ids.size||ids.size!==selected.length||!confirm('批次 '+linked.id+' · 僅選取 '+ids.size+' 筆失敗列，保留原資料並清除目前 SQL 與核對狀態。請先保存日誌，核對實際交易後再重新驗證。'))return;
+        dismiss();S.selected=new Set(selected);S.page=0;$('onlySelected').checked=true;renderData();invalidate();route(0)
+    }
+    function journal(){
+        if(linked!==S.lastRun||!linked)return;
+        if($('logText').value&&$('logText').value!==rawText.value&&!confirm('取代核對視窗中的日誌？'))return;
+        dismiss();$('logOpen').click();$('logText').value=rawText.value;$('logRun').click()
+    }
     rawText.placeholder='貼上目前批次的完整 DBMS_OUTPUT，或含 ROW_NO、RESULT 標題的 SELECT 結果（TSV / CSV）';
     rawText.rows=4;rawText.setAttribute('aria-label','結果文字');
-    const filtered=()=>records.filter(a=>(status.value==='全部'||status.value===a[3])&&a.join(' ').toLowerCase().includes(search.value.toLowerCase())).map(a=>{
+    const filtered=()=>records.filter(a=>(!only.firstChild.checked||failed(a))&&(!filter.value||errors.get(a[0])?.includes(filter.value+'-'))&&(status.value==='全部'||status.value===a[3])&&a.join(' ').toLowerCase().includes(search.value.toLowerCase())).map(a=>{
         const label=labels[['0','1','NULL'].indexOf(a[2])]?.value;
         return [...a,label||'']
     });
     const render=()=>{
         view.replaceChildren();const visible=filtered();
         view.append(el('p',(example?'合成範例 · ':'手動匯入 · ')+visible.length+' / '+records.length+' 筆 · 僅供分析，不能證明已提交','hint'));
+        const failures=records.filter(failed),summary=row(badge('正常 '+records.filter(r=>r[3]==='正常'||r[3]==='符合').length),badge('失敗 '+failures.length),badge('未處理 '+records.filter(r=>r[3]==='未處理').length));
+        if(linked){
+            const draft=btn('建立修正草稿',correction,'wfFix');draft.disabled=!visible.some(failed)||linked!==S.lastRun||!S.generated;
+            summary.append(el('small','Batch ID · '+linked.id),btn('核對與日誌',journal),draft)
+        }
+        view.append(summary);
+        if(codes.length)view.append(details('錯誤代碼 · '+codes.length,...[...new Set(codes)].slice(0,100).map(c=>el('p',c+' × '+codes.filter(x=>x===c).length))));
         const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
         for(const c of cols)head.append(el('th',c));
         for(const rec of visible){
             const tr=body.insertRow();for(const v of rec)tr.insertCell().textContent=v;
             tr.className=rec[3]==='例外'||rec[3]==='業務失敗'?'err':'';
-            const details=el('details');details.append(el('summary',String(rec[0])),el('small','來源識別 '+rec[1]+' · '+rec[3]));tr.cells[0].replaceChildren(details)
+            const details=el('details');details.append(el('summary',String(rec[0])),el('small','來源識別 '+rec[1]+' · '+rec[3]));tr.cells[0].replaceChildren(details);
+            if(linked&&linked===S.lastRun){
+                const src=S.rows.find(r=>r.line===rec[0]);
+                if(src)details.append(el('pre',JSON.stringify(src)));
+                if(errors.has(rec[0])){
+                    const message=errors.get(rec[0]);details.append(el('p',message),btn('複製錯誤詳情',()=>{
+                        if(confirm('確認有權複製批次及錯誤資訊？'))copyText(linked.id+' · '+message)
+                    }))
+                }
+            }
         }
         view.append(group('tablewrap bsScroll',table))
     };
     function analyze(){
-        records=[];example=false;notice.replaceChildren();
+        records=[];example=false;resetLink();notice.replaceChildren();
         try{
             const text=rawText.value;
             if(text.length>5*1024*1024||!text.trim())throw Error('請貼上不超過 5 MB 的結果');
+            codes=(text.match(/\b(?:ORA|PLS|SP2)-\d{4,5}\b/gi)||[]).slice(0,5000).map(c=>c.toUpperCase());
             if(/^\s*ODMS\|/m.test(text)){
                 const parsed=parseEvidence(text,S.lastRun);
                 if(!parsed.valid)throw Error('批次識別、列或交易標記不完整，請至核對與日誌檢查');
-                const values=new Map(),business=new Set(),keys=new Map();
+                linked=S.lastRun;const values=new Map(),business=new Set(),keys=new Map();
                 for(const line of text.split(/\r?\n/)){
                     const verdict=/^ROW=(\d+)(?: KEY=(.*?))? (?:CALL_OK|FAILED: (.*))$/.exec(line);
                     if(verdict){
+                        if(verdict[3]&&parsed.seen.get(+verdict[1])==='FAILED')errors.set(+verdict[1],line.slice(0,4000));
                         if(verdict[2])keys.set(+verdict[1],verdict[2]);
                         if(verdict[3]?.startsWith('ORA-20001: Unexpected business result: '))business.add(+verdict[1])
                     }
@@ -363,7 +404,7 @@ window.batchStudio=(()=>{
         if(csv)downloadText(example?'ODMS-demo.csv':'ODMS-results.csv','\ufeff'+text,'text/csv');else copyText(text)
     };
     const demo=()=>{
-        example=true;
+        resetLink();example=true;
         let stopped=false;
         records=Array.from({length:53},(_,i)=>{
             const value=stopped||i%11===5?'—':i%8===3?'NULL':String(i%2);
@@ -374,12 +415,12 @@ window.batchStudio=(()=>{
         notice.textContent='合成示例 · 未呼叫任何 Function，範例策略不會改動批次。';render()
     };
     demoRule.onchange=demoFailure.onchange=()=>{if(example)demo()};
-    for(const x of [search,status,...labels])x.oninput=render;
-    rawText.oninput=()=>{records=[];example=false;notice.replaceChildren();render()};
+    for(const x of [search,status,filter,only.firstChild,...labels])x.oninput=render;
+    rawText.oninput=()=>{resetLink();records=[];example=false;notice.replaceChildren();render()};
     dialog.replaceChildren(row(el('h2','結果分析'),gap(),btn('關閉',dismiss)),rawText,
         row(btn('分析結果',analyze,'bsAnalyze'),gap(),btn('複製表格',()=>exportRows(false)),btn('匯出 CSV',()=>exportRows(true),'bsExport')),
         row(btn('載入 53 筆模擬結果',demo,'bsDemo'),demoRule,demoFailure),
-        details('自訂回傳值說明',row(...labels)),row(search,status),notice,view);
+        details('自訂回傳值說明',row(...labels)),row(search,status,only,filter),notice,view);
     dialog.showModal()
  }
  dialog.onclose=()=>dialog.replaceChildren();
@@ -405,7 +446,7 @@ window.batchStudio=(()=>{
     if(single()&&args()[0]===suggested&&suggested.column!==''&&!checked.firstChild.checked)err('請核對並確認建議映射')
  }
  return {step,issue,check,validateMapping,validatePolicy,querySQL,results,
-    metadata(env,id){origin=env;context=S.params;overload=id||''},
-    clearSession(){origin=overload='';$('bsSafe').checked=false;dismiss();refresh()}
+    metadata(env,id){staleParams=null;origin=env;context=S.params;overload=id||''},
+    clearSession(){if(origin&&context===S.params)staleParams=context;origin=overload='';$('bsSafe').checked=false;dismiss();refresh()}
  }
 })();

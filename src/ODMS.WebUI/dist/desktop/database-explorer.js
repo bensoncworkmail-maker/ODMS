@@ -703,7 +703,10 @@ function memberActions(t,x,entries,rows){
 
 
 function actions(t){
-    const items=[button('開啟物件',()=>{clearTools();openItem(t)}),button('複製完整名稱',()=>copyText(t.owner+'.'+t.name)),
+    const items=[button('複製 Owner',()=>copyValue(t.owner)),button('複製物件名稱',()=>copyValue(t.name)),
+        button('定位目前物件',()=>{clearTools();locate(t.owner,t.name,t.type)}),
+        button('插入編輯器草稿',()=>{exit();document.dispatchEvent(new CustomEvent('odms-editor-draft',{detail:t.owner+'.'+t.name}))}),
+        button('開啟物件',()=>{clearTools();openItem(t)}),button('複製完整名稱',()=>copyText(t.owner+'.'+t.name)),
         button('依賴樹',()=>dependencies(t)),button('影響分析',()=>impact(t)),button('尋找引用',()=>references(t.name,t.owner)),button('加入 AI Context',()=>ai(t))];
     items.push(button('加入比較',async()=>{
         clearTools();
@@ -985,6 +988,7 @@ function focusLine(n){
 }
 function render(t,d){
     const {section,offset,panel}=t;
+    if(section==='columns')workflow.reference(t.owner+'.'+t.name,d.rows);
     const heading=el('div',undefined,'row'),title=el('div',undefined,'grow');
     title.append(el('small',t.owner+' / '+t.type,'muted'),el('h2',t.name));
     if(section==='source'&&d.hasMore){

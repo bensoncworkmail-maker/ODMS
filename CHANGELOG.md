@@ -1,5 +1,12 @@
 # Change history
 
+## 3.1.0-rc.25 — Developer Workflow & Acceptance Completion (2026-12-23)
+
+- Phase 2G · 開發工作區新增 SQL 高亮、行號、搜尋取代、分頁復原、物件與範本插入、原稿並排比較。
+- 快照支援命名、時間、同步捲動與差異定位。從結果追蹤批次、錯誤來源及待修正資料。
+- 唯讀連線增加時限提示、診斷分類及失效管理，保留本機草稿。禁止直接執行及提交。
+- 驗收中心分開呈現匯入的自動證據、100 項人工走查及視覺審查副本。正式基準與 Stable 不會由介面放行。
+
 ## 3.1.0-rc.24.2 — Native Acceptance Reliability & Diagnostics (2026-12-23)
 
 - Windows 原生驗收分開記錄測試階段、視窗與畫面擷取完成狀態，保留 Runtime、DPI、縮放及實際尺寸。

@@ -797,3 +797,48 @@ body.desktop.work.split[data-step] main{--dock-width:var(--auto-width)!important
  .desktop #dbWork .routineDetail>h3{margin:0}
  .desktop #dbWork .routineDetail #dbRoutineName{margin:4px 0}
 }
+/* Phase 2G · desktop workspaces */
+.wfEditor,.wfPair,.wfReview,.wfImages{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(240px,26%);min-width:0;width:100%}
+.wfEditor{flex:1;min-height:0;padding-bottom:10px}
+.wfRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.wfRow[hidden],#wfClock[hidden]{display:none!important}
+.wfRow .spacer{flex:1}
+.wfRow button,.wfSide button{padding:6px 10px;font-size:13px}
+.wfRow input,.wfRow select,.wfDesk select{width:auto;max-width:100%;min-width:0}
+.wfCheck{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.wfEditor .devPane>.wfRow{padding:9px 13px;border-bottom:1px solid var(--line)}
+.wfEditor .devPane>.devLine:last-child{border-top:1px solid var(--line)}
+.wfSide,.wfCard,.wfDesk{display:flex;flex-direction:column;gap:12px;min-width:0}
+.wfSide,.wfCard{padding:15px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;overflow-wrap:anywhere}
+.wfList{flex:1;overflow:auto;min-height:112px}
+.wfList button,.wfReview>.wfCard:first-child button{display:block;text-align:left;border:0;width:100%;white-space:normal;overflow-wrap:anywhere;padding:10px}
+.wfSide summary,.wfDesk summary,.wfModal summary{cursor:pointer;padding:6px}
+.wfSurface{display:flex;min-height:230px;flex:1;overflow:hidden}
+.wfPaper{position:relative;flex:1;min-width:0;overflow:hidden}
+#ui #devEditor,.wfPaper .wfInk,.wfNums,.wfDiff{font:14px/24px Consolas,monospace;tab-size:2;letter-spacing:0}
+#ui #devEditor,.wfPaper pre.wfInk{position:absolute;inset:0;width:100%;height:100%;border:0;box-sizing:border-box;padding:15px;margin:0;resize:none;white-space:pre;border-radius:0;background:transparent;color:#163247;overflow:auto;word-break:normal;overflow-wrap:normal;max-height:none}
+#ui .wfWrap #devEditor,.wfWrap .wfPaper pre.wfInk{white-space:pre-wrap;overflow-wrap:anywhere}
+.wfPaper pre.wfInk{overflow:hidden;pointer-events:none}
+#ui .wfSurface:not(.wfPlain) #devEditor{color:transparent;caret-color:#103349;-webkit-text-fill-color:transparent}
+#devEditor::selection{background:#4ea3f84d}
+.wfNums{padding:15px 12px;width:64px;color:#637d8b;background:#f5f9fa;cursor:pointer;text-align:right;overflow:hidden;position:relative}
+.wfPlain .wfNums,.wfPlain .wfInk{display:none}
+.wfkw{color:#6940b8}.wfstr{color:#ac451b}.wfcm{color:#17715f}.wfnum{color:#1269b7}
+.wfDirty:before{content:'● ';color:#a45a19}
+.wfModal{width:min(96vw,1640px);max-width:96vw;max-height:94dvh;padding:18px;overflow:auto}
+.wfModal>.wfRow{margin-bottom:12px}.wfPair,.wfImages{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wfPart{min-width:0;overflow-wrap:anywhere}
+.wfDiff{height:53vh;position:relative;border:1px solid #d8e3e5;overflow:auto;background:white;color:#19354a}
+.wfDiff div{white-space:pre;min-width:100%;width:max-content;height:25px;padding-right:15px}
+.wfDiff span{display:inline-block;width:78px;text-align:center;color:#536a76;border-right:1px solid #ccdce4;margin-right:8px}
+.wfplus{background:#dcf7e9}.wfminus{background:#ffe7e6}.wfchange{background:#fff2d1}.wfFocus{outline:2px solid #118378;outline-offset:-2px}
+.wfReview{grid-template-columns:240px minmax(0,1fr);align-items:start}
+.wfDesk img{width:100%;display:block;max-height:65vh;object-fit:contain}
+.wfOverlay{position:relative}.wfOverlay img{max-height:none;object-fit:fill}
+.wfOverlay img+img,.wfOverlay canvas{position:absolute;inset:0;width:100%;height:100%}
+.wfScroll{overflow:auto;max-height:58vh}.wfScroll table{width:100%;white-space:normal}.wfScroll td{vertical-align:top;white-space:normal;overflow-wrap:anywhere;min-width:82px}.wfScroll input{min-width:148px}
+.wfTag{background:#dff6ef;color:#00675e;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.wfWarn,#ui .wfWarn{background:#fff2db;color:#835100}
+.wfDesk .active,.wfSide button:hover{background:#e2f5f0;color:#00675e}
+@media(max-width:1060px){.wfEditor,.wfReview{grid-template-columns:minmax(0,1fr)}.wfEditor{grid-template-rows:minmax(450px,1fr) auto;overflow:auto}.wfSide{max-height:340px}.wfReview>.wfCard:first-child{display:grid;grid-template-columns:1fr 1fr}.wfReview h3{grid-column:1/-1}}
+@media(max-width:740px){.wfPair,.wfImages{grid-template-columns:minmax(0,1fr)}.wfDiff{height:30vh}#wfClock{display:none}}

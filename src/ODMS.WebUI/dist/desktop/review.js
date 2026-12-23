@@ -20,7 +20,7 @@ const reviewWorkspace=(()=>{
  function add(s){
     if(items.length>=20){alert('本次工作階段最多 20 份快照，請先移除不再需要的項目。');return false}
     if(s.text.length>2000000||s.text.split('\n').length>10000){alert('單份快照最多 200 萬字及 10,000 行。');return false}
-    s.id=++serial;items.push(s);return true
+    s.created=new Date().toISOString();s.id=++serial;items.push(s);return true
  }
  function capture(t,d,label,open=true){
     const source=t.section==='source',columns=t.section==='columns';
@@ -134,6 +134,7 @@ const reviewWorkspace=(()=>{
     if(mode===1){
         root.append(el('p','快照僅保留至切換環境或中斷連線。跨環境請先審閱並下載，再於另一環境匯入。'));
         for(const x of items)root.append(div('rvPanel',row(el('b','#'+x.id+' '+x.title),space(),
+            el('small',x.created),btn('重新命名',()=>{const title=prompt('快照名稱',x.title)?.trim();if(title&&title.length<=150){x.title=title;render()}}),
             btn('設為 A',()=>{left=x;tab(0)}),btn('設為 B',()=>{right=x;tab(0)}),
             btn('另存快照',()=>review('ODMS-snapshot.json',JSON.stringify({format:'ODMS-snapshot-v1',...x},null,2))),
             btn('移除',()=>{if(!confirm('移除此快照與相關紀錄？'))return;items=items.filter(s=>s!==x);records=records.filter(r=>r.a!==x&&r.b!==x);if(left===x)left=null;if(right===x)right=null;render()}))));
@@ -154,6 +155,7 @@ const reviewWorkspace=(()=>{
     if(run.disabled){root.append(div('rvPanel',el('p',left&&right?(left===right?'請選擇兩份不同快照。':'兩側類型不同，請選擇相同類型。'):'在 Database Explorer 開啟物件，選擇欄位或原始碼，按「加入比較」。也可匯入兩份快照。')));return}
     if(left.partial||right.partial)root.append(el('p','部分內容或未核實範圍，只比較已載入部分。','rvWarning'));
     if(left.kind!=='columns')root.append(el('small','文字依行對齊，向前搜尋最多 24 行。大量插入或重複行請人工覆核。'));
+    root.append(row(btn('並排比較',()=>workflow.compare(right.text,left.text,left.title+' / '+right.title))));
     if(compared)root.append(results(diff(left,right)))
  }
  return {reset,capture,mount(stage){stage.append(root);render()},get dirty(){return !!items.length}}

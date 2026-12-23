@@ -1,4 +1,4 @@
-"""Phase 2F. A fresh report per run, no authority to publish or contact Oracle."""
+"""Phase 2G. A fresh report per run, no authority to publish or contact Oracle."""
 import argparse
 import datetime
 import json
@@ -80,7 +80,7 @@ def execute(name, args, timeout=300, optional=False):
     status='PASS' if code==0 else 'NOT RUN' if optional and code==77 else 'FAIL'
     if status!='PASS':
         print(diagnostic(log,code),flush=True)
-    display=args[:-1] if name=='Visual' else args
+    display=args[:-1] if name in ('Visual','Phase 2G') else args
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
@@ -165,6 +165,7 @@ def main():
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
+    test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Explorer',[PY,'tests/test_explorer_ui.py'])
     ok,log=test('Desktop',[PY,'tests/test_desktop_ui.py'])
     if ok:
@@ -262,7 +263,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### RC24.2 · Phase 2F · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### RC25 · Phase 2G · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

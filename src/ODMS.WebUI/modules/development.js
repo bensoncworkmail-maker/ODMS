@@ -430,6 +430,7 @@ function statement(r,seen,warn){
     for(const b of links.children)b.classList.toggle('active',b===links.children[ranges.indexOf(p)])
  }
  function generate(all){
+    if(g.stale){feedback.textContent='連線已變更，請由 Explorer 重新載入資料表，核對映射後再產生 SQL。';return}
     g.validate=all;g.sql='';g.parts=[];const seen=new Set(),warn=new Set(),out=[],errors=[];let size=0,checked=0;
     feedback.replaceChildren();feedback.classList.remove('devError');preview([]);
     grid.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
@@ -728,7 +729,7 @@ function statement(r,seen,warn){
     }
     list.forEach((d,i)=>{
         const group=box(),button=btn((d.pin?'◆ ':'')+(i+1)+'　'+d.name,()=>{if(d!==active)select(d)},d===active?'active':'');
-        button.title=d.name;button.ondblclick=()=>rename(d);button.oncontextmenu=e=>{e.preventDefault();optionsFor(d)};
+        if(list===drafts&&d.text!==(d.base||''))button.classList.add('wfDirty');button.title=d.name;button.ondblclick=()=>rename(d);button.oncontextmenu=e=>{e.preventDefault();optionsFor(d)};
         button.onauxclick=e=>{if(e.button===1)remove(d)};
         button.setAttribute('aria-selected',String(d===active));
         const x=btn('×',()=>remove(d));x.setAttribute('aria-label','關閉 '+d.name);x.disabled=!!d.pin;
@@ -747,8 +748,8 @@ function statement(r,seen,warn){
  function editor(){
     const a=field(current.text,v=>{current.text=v;dirty=true},'本機 SQL 草稿 · 不執行',true);a.id='devEditor';
     const tabs=bar(drafts,current,d=>{current=d;editor()},()=>put('','草稿 '+(drafts.length+1)));
-    stage.replaceChildren(panel(tabs,box(el('strong','SQL 草稿 · 本次工作階段'),gap(),btn('上一份',()=>{if(history.length){current.text=history.pop();editor()}else if(drafts.length>1){current=drafts[(drafts.indexOf(current)+drafts.length-1)%drafts.length];editor()}}),
-        btn('複製',()=>copyText(current.text)),btn('下載',()=>save('draft.sql',current.text)),btn('另存範本',()=>edit(null,{name:current.name,sql:current.text})),btn('清空',()=>put(''))),a))
+    workflow.editor(stage,current,tabs,box(btn('上一份',()=>{if(history.length){current.text=history.pop();editor()}else if(drafts.length>1){current=drafts[(drafts.indexOf(current)+drafts.length-1)%drafts.length];editor()}}),
+        btn('複製',()=>copyText(current.text)),btn('下載',()=>save('draft.sql',current.text)),btn('另存範本',()=>edit(null,{name:current.name,sql:current.text})),btn('清空',()=>{if(!current.text||confirm('清空目前 SQL 草稿？'))put('')})),a,library,()=>{dirty=true})
  }
  function act(i){
     if(!g.sql)return alert('請先產生完整輸出');
@@ -854,5 +855,13 @@ function statement(r,seen,warn){
     else if(g.validate||g.auto)generate(!!g.validate);
     else{preview([]);stats('待驗證')}
  }
+ window.odmsDocumentStats=()=>({drafts:drafts.length,sheets:sheets.length,characters:drafts.reduce((n,d)=>n+d.text.length,0),unsaved:drafts.filter(d=>d.text!==(d.base||'')).length});
+ document.addEventListener('odms-session-ended',()=>{
+    for(const sheet of sheets)if(sheet.meta){
+        sheet.stale=true;sheet.sql='';sheet.parts=[];sheet.undo=[];sheet.redo=[];
+        sheet.notice='原有 Metadata 已失效，保留資料供核對。'
+    }
+    if(g?.stale&&stage.querySelector('.devDoc')){revision++;preview([]);feedback.textContent=g.notice}
+ });
  return {hub,render,editor,put,templates,fromBatch,create,hasDrafts:()=>dirty}
 }
