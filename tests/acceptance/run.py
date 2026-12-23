@@ -170,7 +170,7 @@ def main():
         ok,_=test('Visual',[PY,'tests/acceptance/visual.py',str(result)])
         if result.exists():
             data=json.loads(result.read_text(encoding='utf-8'))
-        if ok and (set(data['passed'])!=EXTRA or len(data.get('metrics',[]))!=15 or len(data.get('workspaces',{}))!=15):
+        if ok and (set(data['passed'])!=EXTRA or len(data.get('metrics',[]))!=15 or len(data.get('workspaces',{}))!=15 or len(data.get('workspaceMetrics',[]))!=3):
             checks[-1].update(status='FAIL',detail='Visual evidence incomplete')
         if ok and set(data['passed'])==EXTRA:
             evidence.update(EXTRA)
@@ -231,7 +231,7 @@ def main():
     meta=dict(native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,phase2e=[x for x in data['passed'] if x.startswith('2E.')],status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
-    meta.update(metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
+    meta.update(workspaceMetrics=data.get('workspaceMetrics',[]),pasteBounds=data.get('pasteBounds',[]),metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
     if alerts and status=='PASS':
         meta['status']=status='REVIEW'
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
@@ -244,7 +244,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### RC24 · Phase 2F · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### RC24.1 · Phase 2F · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

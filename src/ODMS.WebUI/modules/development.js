@@ -217,7 +217,18 @@ function statement(r,seen,warn){
     }
     function update(){
         confirmed=ack.firstChild.checked=false;validate();preview.replaceChildren();
-        names.forEach((name,i)=>preview.append(box(el('strong',name),el('small',map.includes(i)?'已配對':'未映射'),el('span',rows.slice(0,3).map(r=>String(r[i]??'').slice(0,80)).join(' · ')))))
+        const head=box(...['來源欄位','映射狀態','資料預覽'].map(t=>el('b',t)));
+        head.classList.add('sourceHeader');preview.append(head);
+        const counts=new Map();
+        for(const i of map)if(i>=0)counts.set(i,(counts.get(i)||0)+1);
+        names.forEach((name,i)=>{
+            const count=counts.get(i)||0;
+            const status=el('small',count>1?'重複':count?'已配對':'未映射',count>1?'conflict':count?'paired':'unpaired');
+            const values=rows.slice(0,3).map(r=>String(r[i]??'').slice(0,80)||'（空白）');
+            const sample=el('span',values.join('　·　'));
+            sample.title=values.join('\n');
+            preview.append(box(el('strong',name),status,sample))
+        })
     }
     function draw(next){
         map=next;list.replaceChildren();
@@ -316,8 +327,9 @@ function statement(r,seen,warn){
  function rememberWidths(){
     try{if(g.pref)localStorage.setItem(g.pref,JSON.stringify(g.widths))}catch{}
  }
+ const defaultSizes=[[30,40,30],[25,43,32],[15,49,36]];
  function modeLayout(){
-    const defaults=[[30,40,30],[25,45,30],[15,55,30]];
+    const defaults=defaultSizes;
     sizes=defaults[g.method].slice();layout=0;
     try{
         const p=JSON.parse(localStorage.getItem('odms.dev.layout.v2.'+g.method)||localStorage.getItem('odms.dev.layout.v1'));
@@ -640,8 +652,10 @@ function statement(r,seen,warn){
     const touch=t=>{const i=recent.indexOf(t);if(i>=0)recent.splice(i,1);recent.unshift(t);recent.length=Math.min(12,recent.length)};
     const controls=box(btn('參數映射範本',()=>go('batchTemplates')),btn('SQL 範本庫',templates),gap(),
         btn('匯入 JSON',()=>importLibrary(draw)),btn('匯出 JSON',()=>save('templates.json',JSON.stringify(library,null,2))),btn('新增範本',()=>edit(),'go'));
-    const batchIO=el('details',undefined,'batchIO');
-    batchIO.append(el('summary','映射檔案'),btn('匯入映射',()=>go('tplIn')),btn('匯出映射',()=>go('tplOut')));
+    const batchIO=btn('映射檔案 ▾',()=>show('參數映射檔案',
+        btn('匯入映射',()=>{close();go('tplIn')}),btn('匯出映射',()=>{close();go('tplOut')})),'batchIO');
+    controls.classList.add('hubActions');filters.classList.add('hubFilters');
+    batchIO.setAttribute('aria-haspopup','dialog');
     controls.insertBefore(batchIO,controls.children[2]);
     controls.children[0].dataset.go='batchTemplates';controls.children[1].dataset.go='sqlTemplates';
     controls.children[0].onclick=controls.children[1].onclick=null;
@@ -653,15 +667,22 @@ function statement(r,seen,warn){
             [t.name,t.cat,t.category,t.sql,t.template?.procedure].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
         if(!arr.includes(chosen))chosen=arr[0];
         filters.replaceChildren(...['全部','★ 收藏','最近使用','SQL','程序','文字'].map((x,i)=>btn(x,()=>{filter=i;draw()},filter===i?'active':'')));
+        [...filters.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===filter)));
         items.replaceChildren(el('small',arr.length+' 個範本 · 本次工作階段'));
         preview.replaceChildren(el('h2','範本預覽'));
         for(const t of arr){
             const row=box(btn(t.name,()=>{chosen=t;touch(t);draw()},chosen===t?'active':''),el('small',proc(t)?'程序':t.cat),btn(t[fav(t)]?'★':'☆',()=>{t[fav(t)]=!t[fav(t)];draw()}));
+            row.firstChild.title=t.name;
+            row.firstChild.setAttribute('aria-pressed',String(chosen===t));
+            row.lastChild.setAttribute('aria-pressed',String(!!t[fav(t)]));
             row.lastChild.setAttribute('aria-label',(t[fav(t)]?'取消收藏 ':'收藏 ')+t.name);
             items.append(row)
         }
         const t=chosen;
-        if(!t){preview.append(el('p','沒有符合的範本，請調整篩選或新增。'));return}
+        if(!t){
+            preview.append(el('p','沒有符合的範本，請調整篩選或新增。'),
+                btn('清除篩選',()=>{search.value='';filter=0;draw();search.focus()}));return
+        }
         const content=proc(t)?t.template.procedure:t.sql;
         preview.append(el('h3',t.name),el('small',(t.category||t.cat||'一般')+' · '+(proc(t)?'程序':t.plain?'文字':'SQL')),el('pre',content));
         if(proc(t)){
@@ -760,7 +781,11 @@ function statement(r,seen,warn){
         if(g.meta&&i!==2){if(create()){g.method=i;restoreWidths(g);zoom=-1;redraw()}return}
         g.method=i;restoreWidths(g);zoom=-1;redraw()
     },g.method===i?'active':'')),gap(),check('首列預覽',g.auto,v=>{g.auto=v;invalidate()}),btn('欄位設定',mapping),btn(g.plain&&!g.method?'產生文字':'產生 SQL',()=>generate(true),'go')));
-    const expand=i=>btn(zoom===i?'還原':'⛶',()=>{zoom=zoom===i?-1:i;render()});
+    const expand=i=>{
+        const b=btn(zoom===i?'還原':'⛶',()=>{zoom=zoom===i?-1:i;render()});
+        b.title=(zoom===i?'還原':'放大')+['目標','資料','輸出'][i];
+        b.setAttribute('aria-label',b.title);return b
+    };
     let top;
     if(!g.method){
         const a=field(g.template,v=>{g.template=v;invalidate()},'使用 {0}、{A} 或欄名',true);a.id='devTpl';
@@ -786,8 +811,10 @@ function statement(r,seen,warn){
     summary=el('small');links=box();links.classList.add('devLinks');
     const mid=panel(box(el('b','02　資料'),btn('搜尋欄位',columns),check('只看已映射',g.only,v=>{g.only=v;render()}),btn('自動欄寬',()=>{g.order.forEach(fit);resize();rememberWidths()}),gap(),btn('貼上資料',()=>paste(),'active'),btn('Excel / CSV',()=>choose('.xlsx,.csv,.tsv,.txt',file)),
         btn('＋ 列',()=>{if(g.values.length<500){checkpoint();g.page=Math.floor(g.values.length/pageSize);g.values.push(g.head.map(()=>''));g.sel.push(true);redraw();scroll.scrollTop=scroll.scrollHeight}}),
-        btn('＋ 欄',()=>{const h=prompt('輸入欄名')?.toUpperCase();if(!h)return;if(!ident(h)||g.head.includes(h)||g.head.length>=100)return alert('請核對欄名和數量');checkpoint();g.head.push(h);resetColumns();g.values.forEach(r=>r.push(''));if(!g.meta)g.cols.push({...metadata([h])[0],idx:g.head.length-1});redraw()}),
-        btn('選取範圍',selectRange),btn('清空',()=>{if(confirm('清空分頁資料？')){checkpoint();g.values=[];g.sel=[];redraw()}}),expand(1)),gridView());
+        btn('更多 ▾',()=>show('資料操作',btn('＋ 欄',()=>{close();const h=prompt('輸入欄名')?.toUpperCase();if(!h)return;if(!ident(h)||g.head.includes(h)||g.head.length>=100)return alert('請核對欄名和數量');checkpoint();g.head.push(h);resetColumns();g.values.forEach(r=>r.push(''));if(!g.meta)g.cols.push({...metadata([h])[0],idx:g.head.length-1});redraw()}),
+        btn('選取範圍',()=>{close();selectRange()}),btn('清空',()=>{close();if(confirm('清空分頁資料？')){checkpoint();g.values=[];g.sel=[];redraw()}})),'dataMore'),expand(1)),gridView());
+    mid.firstChild.classList.add('dataTools');
+    mid.firstChild.querySelector('.dataMore').setAttribute('aria-haspopup','dialog');
     const convert=btn('日期轉換',reviewDates);
     convert.hidden=!g.cols.some(temporal);
     mid.append(box(summary,gap(),pager,convert,btn('復原',()=>restore(true)),btn('重做',()=>restore(false)),btn('填入',fill)));
@@ -797,6 +824,7 @@ function statement(r,seen,warn){
         const p=ranges.find(r=>output.selectionStart>=r.start&&output.selectionStart<=r.end);
         if(p)jump(p.i,visible()[0]??0)
     };
+    layoutBox.classList.toggle('classicView',!layout&&zoom<0);
     const panes=[top,mid,end];
     panes.forEach((p,i)=>{
         if(zoom>=0&&zoom!==i)return;
@@ -812,6 +840,9 @@ function statement(r,seen,warn){
             if(i===1&&top.classList.contains('compactTarget'))a[0]=sizes[0]*(a[1]+a[2])/(sizes[1]+sizes[2]);
             a[i]+=d;a[i+1]-=d;sizes=a;panes.forEach((x,j)=>x.style.flex=a[j]+' 1 0')
         };
+        handle.setAttribute('aria-label',i?'調整資料及輸出高度':'調整目標及資料高度');
+        handle.title='拖曳或按上下鍵，雙擊還原預設比例';
+        handle.ondblclick=()=>{sizes=defaultSizes[g.method].slice();remember();render()};
         handle.onpointerdown=e=>handle.setPointerCapture(e.pointerId);
         handle.onpointermove=e=>{if(handle.hasPointerCapture(e.pointerId))shift(e.movementY)};
         handle.onpointerup=remember;handle.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();shift(e.key==='ArrowUp'?-12:12);remember()}};

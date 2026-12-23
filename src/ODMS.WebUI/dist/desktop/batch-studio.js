@@ -112,6 +112,7 @@ window.batchStudio=(()=>{
     });
     const title=row(badge(f?'FUNCTION':'PROCEDURE'),el('strong',$('proc').value||'請選擇程序','bsName'));
     if(overload)title.append(badge('Overload '+overload));
+    title.classList.add('routineIdentity');
     map.replaceChildren(title,modes);
     if(!S.params.length){map.append(el('p','搜尋 DB 程序、貼上定義或在下方新增參數。','hint'));return}
     const ins=args(),chosen=rows()[cursor];
@@ -214,6 +215,11 @@ window.batchStudio=(()=>{
         panel.append(row('第 '+(current?cursor+1:0)+' / '+records.length+' 筆',gap(),back,next));
         panel.append(row(badge('參數 '+args().filter(p=>p.source!=='column'||p.column!=='').length+' / '+args().length),
             el('small',S.generated?'SQL 已產生':'尚未產生有效 SQL','sqlValidity')));
+        const unmapped=args().filter(p=>p.source==='column'&&p.column==='').length;
+        if(unmapped)panel.append(btn('只看未映射（'+unmapped+'）',()=>{
+            findParam.value='';filterParam.value='未映射';filterRows();
+            map.querySelector('[data-mode]:not([hidden]) select')?.focus()
+        },'showUnmapped'));
         const parts=args().filter(p=>p.source!=='default').map(p=>{
             let value='？';
             try{if(p.source==='null')value='NULL';else if(raw(p,current)!=null)value=convert(raw(p,current),p).literal}catch{value='〈請檢查資料〉'}

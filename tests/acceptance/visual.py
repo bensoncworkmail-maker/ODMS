@@ -286,7 +286,8 @@ def exercise(out):
         dialog.value.set_files(dict(name='demo.csv',mimeType='text/csv',
             buffer=b"ORGAN_ID,KEY_TYPE,ITEM_KEY,ITEM_VALUE\n0001,K,A,Skip\n0002,K,B,O'Brien\n0003,K,C,Keep"))
         expect(doc.locator('[data-cell="2-0"]')).to_have_value('0003')
-        action('選取範圍')
+        action('更多 ▾')
+        p.locator('.devModal').get_by_text('選取範圍',exact=True).click()
         expect(doc).to_contain_text('已選 2')
         action('產生 SQL')
         action('格式化')
@@ -418,6 +419,25 @@ def exercise(out):
         p.select_option('#density',index=1)
         expect(p.locator('body')).to_have_class(__import__('re').compile('dense'))
         p.select_option('#density',index=0)
+        out['workspaceMetrics']=[]
+        for width,height in [(944,636),(1184,636),(1440,900)]:
+            p.set_viewport_size(dict(width=width,height=height))
+            info=p.evaluate('''()=>{
+                const rect=e=>e.getBoundingClientRect();
+                const levels=q=>Array.from(document.querySelectorAll(q),e=>rect(e).top+rect(e).height/2);
+                const diff=v=>Math.max(...v)-Math.min(...v);
+                const b=document.querySelector('.hubItems button');
+                return {width:innerWidth,toolbar:diff(levels('.hubActions button')),
+                    filters:diff(levels('.hubFilters button')),align:getComputedStyle(b).justifyContent}
+            }''')
+            assert info['toolbar']<=1 and info['filters']<=1 and info['align']=='flex-start',info
+            out['workspaceMetrics'].append(info)
+        p.locator('.batchIO').click()
+        expect(p.locator('.devModal')).to_contain_text('匯入映射')
+        p.keyboard.press('Escape')
+        p.fill('.v9Pair input','no-result-v13')
+        p.locator('.v9Pair').get_by_text('清除篩選').click()
+        expect(p.locator('.hubItems')).to_contain_text('Insert HRSCTL')
         sample('templates-list')
         passed('2E.1')
         p.fill('.v9Pair input','HRSCTL')
@@ -452,6 +472,18 @@ def exercise(out):
           name:'HR_SCHEMA.DEMO',rows:['PARTY_ID','APP_PARTY_ID'].map(n=>[n,'VARCHAR2',80,80,'B',null,null,'N'])}}))""")
         p.select_option('.devDoc [aria-label=布局]',label='Classic')
         expect(p.locator('.compactTarget')).to_be_visible()
+        for row in out['workspaceMetrics']:
+            p.set_viewport_size(dict(width=row['width'],height=636 if row['width']<1400 else 900))
+            row.update(p.evaluate('''()=>{
+                const output=document.getElementById('devOutput'),tools=document.querySelector('.dataTools');
+                const bounds=output.getBoundingClientRect();
+                return {output:Math.round(Math.min(bounds.bottom,innerHeight)-bounds.top),
+                    overflow:Math.max(0,tools.scrollWidth-tools.clientWidth)}
+            }'''))
+            assert row['output']>=50 and row['overflow']<=1,row
+        p.locator('.devResize').last.press('ArrowUp')
+        p.locator('.devResize').last.dblclick()
+        expect(p.locator('.compactTarget')).to_be_visible()
         expect(p.locator('.devResize')).to_have_count(1)
         p.click('.devDoc details summary')
         expect(p.locator('.devResize')).to_have_count(2)
@@ -484,10 +516,18 @@ def exercise(out):
             out['pasteBounds'].append(measurement)
             assert measurement['inside'] and not measurement['overflow'] and measurement['overlap']<=1 and measurement['displacement']<=1,measurement
         p.set_viewport_size(saved)
+        expect(modal.locator('.sourceHeader')).to_contain_text('資料預覽')
+        expect(modal.locator('.conflict')).to_have_count(1)
         sample('paste-conflict')
         source.select_option(index=2)
         apply=modal.get_by_text('套用至資料表',exact=True)
         expect(apply).to_be_disabled()
+        modal.locator('input[type=checkbox]').last.check()
+        expect(modal.locator('.paired')).to_have_count(2)
+        expect(modal.locator('.unpaired')).to_have_count(7)
+        modal.locator('input[type=checkbox]').first.check()
+        expect(apply).to_be_disabled()
+        modal.locator('input[type=checkbox]').first.uncheck()
         modal.locator('input[type=checkbox]').last.check()
         sample('paste-confirm')
         apply.click()
@@ -549,6 +589,9 @@ def exercise(out):
         p.locator('#dbDialog').get_by_text('還原',exact=True).click()
         p.locator('#dbRoutines').evaluate('e=>e.scrollTop=e.scrollHeight')
         expect(p.locator('.routinePager')).to_be_in_viewport()
+        p.locator('.routineLocal button').click()
+        expect(p.locator('.routineFilters')).to_be_hidden()
+        p.locator('.routineLocal button').click()
         entries.first.press('ArrowDown')
         expect(entries.nth(1)).to_be_focused()
         p.select_option('[aria-label=程序類型]',label='Procedure')
@@ -561,6 +604,7 @@ def exercise(out):
         passed('2E.9')
         entries.first.click()
         expect(p.locator('#dbArguments')).to_contain_text('P_ID')
+        expect(p.locator('.routineTools')).to_be_visible()
         p.locator('.routineTabs').get_by_text('Signature').click()
         expect(p.locator('.routineText')).to_contain_text('P_ID IN NUMBER')
         p.locator('.routineTabs').get_by_text('Parameters').click()

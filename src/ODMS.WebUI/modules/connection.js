@@ -245,6 +245,7 @@ if(desktopMode){
             (group.value==='recent'&&!recentRoutines.includes(b.dataset.key))||(packages.value&&b.dataset.pkg!==packages.value)||!b.dataset.member.toUpperCase().includes(member.value.toUpperCase()));
         const more=$('dbRoutines').dataset.truncated==='yes',count=buttons.filter(b=>!b.hidden).length;
         $('dbSearchCount').textContent=(count?'本頁符合 '+count+' / '+buttons.length+' 筆':'沒有相符項目')+(more?(lookupOffset<10000?' · 尚有下一頁':' · 請縮小搜尋'):'');
+        $('dbSearchCount').setAttribute('aria-live','polite');
         previous.disabled=!lookupOffset;next.disabled=!more||lookupOffset>=10000;
         pages.replaceChildren($('dbSearchCount'),previous,el('span','第 '+(lookupOffset/200+1)+' 頁'),next);
         for(const b of buttons)b.classList.toggle('favorite',favoriteRoutines.has(b.dataset.key))
@@ -285,7 +286,7 @@ if(desktopMode){
     });
     const ownerField=$('dbOwner').closest('.field'),searchField=$('dbSearch').closest('.field');
     ownerField.before(query);query.append(ownerField,searchField,$('dbFind').parentElement);
-    filters.prepend(packages);
+    toggle.setAttribute('aria-expanded','true');filters.prepend(packages);
     const local=el('div',undefined,'routineLocal');member.before(local);local.append(member,toggle);
     pages.prepend($('dbSearchCount'));
     library.after(grip);grip.tabIndex=0;grip.setAttribute('role','separator');
@@ -332,11 +333,15 @@ if(desktopMode){
     const labels=['Parameters','Signature','Source','Dependencies','Usage'];
     let selected=null, signature='', usage='', statusTimer;
     const controls=labels.map((label,i)=>action(label,()=>detail(i)));
-    tabs.append(...controls,favorite,action('複製簽名',()=>{if(selected&&!busy)copyText(signature)}),
+    const routineTools=el('div',undefined,'routineTools');tabs.after(routineTools);
+    tabs.append(...controls);routineTools.append(favorite,action('複製簽名',()=>{if(selected&&!busy)copyText(signature)}),
         action('複製呼叫範本',()=>{if(selected&&!busy)copyText(usage)}));
     function detail(i){
         if(busy&&i>0||!selected)return;
-        controls.forEach((b,j)=>b.classList.toggle('active',i===j));
+        controls.forEach((b,j)=>{
+            b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j))
+        });
+        controls[i].scrollIntoView({block:'nearest',inline:'nearest'});
         args.hidden=detailsToggle.hidden=i!==0;extra.hidden=i===0;
         extra.textContent=i===1?signature:i===4?usage:'';
         if(i!==2&&i!==3)return;
@@ -351,12 +356,12 @@ if(desktopMode){
     }
     routineInfo={
         reset(){
-            selected=null;signature=usage=extra.textContent='';tabs.hidden=extra.hidden=true;
+            selected=null;signature=usage=extra.textContent='';routineTools.hidden=tabs.hidden=extra.hidden=true;
             detailsToggle.hidden=args.hidden=false;
             clearTimeout(statusTimer)
         },
         loaded(r,rows){
-            selected=r;tabs.hidden=false;
+            selected=r;routineTools.hidden=tabs.hidden=false;
             const key=$('dbRoutines').querySelector('.picked')?.dataset.key;
             if(key){const index=recentRoutines.indexOf(key);if(index>=0)recentRoutines.splice(index,1);recentRoutines.unshift(key);recentRoutines.length=Math.min(30,recentRoutines.length)}
             favorite.textContent=favoriteRoutines.has(key)?'★ 取消收藏':'☆ 收藏';
