@@ -108,6 +108,13 @@ def exercise():
         page.locator('#raw18').fill('too\tmany\tcolumns\tto\taccept')
         expect(page.get_by_role('button',name='確認套用')).to_have_count(0)
         hit('關閉 ×')
+        hit('預覽 SQL →')
+        hit('送至 SQL 編輯器')
+        assert "D''Angelo" in page.locator('#code18').input_value()
+        # Trigger queued select/scroll callbacks after the owning textarea leaves.
+        ev("""()=>{for(let i=36;i<=56;i++)window.odmsWorkbench.walk(i)}""")
+        ev("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
+        assert not errors,errors
         page.set_viewport_size({'width':944,'height':636})
         jump(10)
         assert ev('document.documentElement.scrollWidth<=innerWidth+1')

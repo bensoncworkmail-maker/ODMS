@@ -2292,7 +2292,7 @@ window.startWorkbench((dev, routeBase, screen) => {
       go('generator');
       if ($('sheet18')) paste();else document.querySelector('.devDoc button.active')?.click();
     }
-    function go(k, n = 0) {
+    function go(k, n = 0, importDraft = true) {
       if(demo && !['start','editor','explore','generator','batch','results','visual','evidence'].includes(k)){
         if(!confirm('此操作會離開演練並開啟原有工作區。繼續？'))return;
         shut();setMode(live,k);return
@@ -2324,7 +2324,7 @@ window.startWorkbench((dev, routeBase, screen) => {
         }
         if (k === 'editor') {
           const d = dev.activeDraft();
-          if (d?.text && (lastDraft?.d !== d || lastDraft.text !== d.text)) {
+          if (importDraft && d?.text && (lastDraft?.d !== d || lastDraft.text !== d.text)) {
             lastDraft = {
               d,
               text: d.text
@@ -2520,7 +2520,7 @@ window.startWorkbench((dev, routeBase, screen) => {
       if (!demo) dirty = true;
       docs.push(doc(t, s));
       di = docs.length - 1;
-      go('editor');
+      go('editor', 0, false);
     }
     function closeTab(d) {
       if (d.text !== d.base && !confirm('草稿未儲存，確定關閉？')) return;
@@ -2546,6 +2546,8 @@ window.startWorkbench((dev, routeBase, screen) => {
         track();
       }
       function track() {
+        // Selection events may arrive after a tab or the whole editor is replaced.
+        if (a !== $('code18')) return;
         if (!demo && d.text !== a.value) dirty = true;
         d.text = a.value;
         d.at = a.selectionStart;
@@ -2683,7 +2685,9 @@ window.startWorkbench((dev, routeBase, screen) => {
       a.focus();
       a.setSelectionRange(d.at, d.end);
       a.oninput = a.onclick = a.onkeyup = a.onselect = track;
-      a.onscroll = () => $('nums18').scrollTop = a.scrollTop;
+      a.onscroll = () => {
+        if (a === $('code18')) $('nums18').scrollTop = a.scrollTop;
+      };
       track();
       a.onkeydown = e => {
         if (e.ctrlKey && ['Space', 'KeyF', 'KeyS'].includes(e.code)) {
@@ -2750,7 +2754,12 @@ window.startWorkbench((dev, routeBase, screen) => {
         }), b('下一頁', () => {
           if (p + 20 < sql.length) p += 20;
           draw();
-        }), sp, b('套用至資料表', () => {
+        }), sp, b('送至 SQL 編輯器', () => {
+          const current = sheet.check(rows);
+          if (current.errors.length || current.sql.length !== sql.length ||
+              current.sql.some((part, i) => part !== sql[i])) return toast('來源已變更，請重新核對');
+          if (confirm('另開已驗證的草稿，保留來源資料不變？')) newDoc(target, current.sql.join('\n'));
+        }), b('套用至資料表', () => {
           if (!confirm('以目前副本取代本分頁資料，並清除先前輸出？')) return;
           if (!sheet.apply(rows)) return toast('來源已失效或資料有誤');
           sheet = null;
@@ -2835,6 +2844,10 @@ window.startWorkbench((dev, routeBase, screen) => {
         example = x.map(j => fields[j]).join('\t') + '\n' + x.map(j => rows[from[0]][j]).join('\t').replace('Ada', 'Alicia').replace('18000', '23000');
       pop('貼上資料 · 第 ' + (from[0] + 1) + ' 列起', sub('貼上 Tab 分隔資料。首列與目前顯示欄名一致時自動略過。') + '<textarea class="code" id="raw18">' + E(demo ? example : "") + '</textarea><div id="change18"></div>');
       let preview = () => {
+        if (!$('raw18').value) {
+          $('change18').textContent = '請貼上資料以預覽變更';
+          return;
+        }
         let a = $('raw18').value.replace(/(?:\r?\n)+$/, '').split(/\r?\n/).map(l => l.split('\t'));
         if (a[0].join('\t') === x.map(j => fields[j]).join('\t')) {
           a.shift();
