@@ -782,6 +782,7 @@ function statement(r,seen,warn){
     modeLayout();
     const doc=el('div',undefined,'devDoc'),layoutBox=el('div',undefined,'devZones'+(layout?' devSplit':''));
     const tabs=bar(sheets,g,s=>{g=s;zoom=-1;render()},()=>create());
+    if(g.values.length)tabs.append(btn('範圍編輯',()=>window.odmsWorkbench?.openGrid()));
     tabs.append(gap(),btn('範本庫',templates),pick(['Classic','Split'],layout,i=>{layout=i;remember();render()},'布局'));
     doc.append(tabs);
     doc.append(box(...['快速範本','SQL Builder','資料庫輔助'].map((s,i)=>btn(s,()=>{
@@ -907,5 +908,41 @@ function statement(r,seen,warn){
     reviewPaste([values],names,true,n)
  }
 
- return {walkthrough,hub,render,editor,put,templates,fromBatch,create,hasDrafts:()=>dirty}
+ // Plan C works on a private copy until the user explicitly applies changes.
+ function rangeView(){
+    if(!g||!g.values.length||g.stale)return null;
+    const sheet=g, stamp=revision;
+    function check(values){
+        const errors=[],sql=[],warn=new Set(),seen=new Set();
+        if(g!==sheet||revision!==stamp||sheet.stale)return {errors:[[0,0,'來源已變更，請重新載入']],sql:[],warn:[]};
+        if(!values.length||values.length>500||values.some(r=>r.length!==g.head.length))
+            return {errors:[[0,0,'限 500 列，欄數須一致']],sql:[],warn:[]};
+        let size=0;
+        for(const [i,r] of values.entries()){
+            const j=r.findIndex(x=>typeof x!=='string'||x.length>LIMIT.text);
+            if(j>=0){errors.push([i,j,'欄位過長']);continue}
+            if(g.sel[i]===false)continue;
+            try{
+                const text=statement(r,seen,warn);
+                if(text.includes('&'))warn.add('請核對 SQL*Plus 替代變數');
+                size+=text.length;
+                if(size>5000000){errors.push([i,0,'輸出超過 500 萬字元']);break}
+                sql.push(text)
+            }catch(e){
+                const c=g.cols.find(c=>e.message.startsWith(c.name+' '))||(e.message.includes('重複')&&g.cols.find(c=>c.key));
+                errors.push([i,Math.max(0,c?.idx??0),e.message])
+            }
+        }
+        if(!sql.length&&!errors.length)errors.push([0,0,'尚未選取資料列']);
+        return {errors,sql,warn:[...warn]}
+    }
+    return {current:()=>g===sheet&&revision===stamp&&!sheet.stale,head:g.head.slice(),target:g.method?g.target:g.name,op:g.method?g.op:'範本',
+        types:g.head.map((_,i)=>binding(i)?.type||'未映射'),values:g.values.map(r=>r.slice()),selected:g.sel.slice(),check,
+        apply(values){
+            if(check(values).errors.length)return false;
+            checkpoint();g.values=values.map(r=>r.slice());g.sel=values.map((_,i)=>g.sel[i]!==false);
+            g.sql='';g.notice='';g.parts=[];g.validate=false;revision++;dirty=true;return true
+        }}
+ }
+ return {rangeView,activeDraft:()=>current,walkthrough,hub,render,editor,put,templates,fromBatch,create,hasDrafts:()=>dirty}
 }

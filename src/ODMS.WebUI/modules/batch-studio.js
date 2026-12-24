@@ -351,7 +351,7 @@ window.batchStudio=(()=>{
             summary.append(el('small','Batch ID · '+linked.id),btn('核對與日誌',journal),draft)
         }
         view.prepend(summary);
-        if(codes.length)view.append(details('錯誤代碼 · '+codes.length,...[...new Set(codes)].slice(0,100).map(c=>el('p',c+' × '+codes.filter(x=>x===c).length))));
+        if(codes.length)view.append(details('錯誤代碼 · '+codes.length,...[...new Set(codes)].slice(0,100).map(c=>btn(c+' × '+codes.filter(x=>x===c).length,()=>{search.value=search.value===c?'':c;render()}))));
         const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
         for(const c of cols)head.append(el('th',c));
         const panel=group('wfCard wfDetail');

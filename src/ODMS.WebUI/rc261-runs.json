@@ -1,0 +1,1655 @@
+[
+ {
+  "version": "3.1.0-rc.26.1",
+  "mode": "local",
+  "revision": "6856c7aac9ee98652b0090621538a3120f527f7c",
+  "dirty": false,
+  "checks": [
+   [
+    "Preflight",
+    "PASS"
+   ],
+   [
+    "Integrity",
+    "PASS"
+   ],
+   [
+    "Baseline",
+    "PASS"
+   ],
+   [
+    "Assets",
+    "PASS"
+   ],
+   [
+    "Build",
+    "PASS"
+   ],
+   [
+    "Audit",
+    "PASS"
+   ],
+   [
+    "DesktopPolicyChecks",
+    "PASS"
+   ],
+   [
+    "GovernanceChecks",
+    "PASS"
+   ],
+   [
+    "EnterpriseChecks",
+    "PASS"
+   ],
+   [
+    "profile_validation",
+    "PASS"
+   ],
+   [
+    "pilot_policy",
+    "PASS"
+   ],
+   [
+    "commit_policy",
+    "PASS"
+   ],
+   [
+    "phase6a_policy",
+    "PASS"
+   ],
+   [
+    "offline",
+    "PASS"
+   ],
+   [
+    "excel",
+    "PASS"
+   ],
+   [
+    "connected_ui",
+    "PASS"
+   ],
+   [
+    "diagnostics_ui",
+    "PASS"
+   ],
+   [
+    "pilot_ui",
+    "PASS"
+   ],
+   [
+    "commit_ui",
+    "PASS"
+   ],
+   [
+    "enterprise_ui",
+    "PASS"
+   ],
+   [
+    "journal_viewer",
+    "PASS"
+   ],
+   [
+    "sign_approval",
+    "PASS"
+   ],
+   [
+    "Portable PS7",
+    "PASS"
+   ],
+   [
+    "Portable PS5.1",
+    "PASS"
+   ],
+   [
+    "Connector PS5.1",
+    "PASS"
+   ],
+   [
+    "Connector PS7",
+    "PASS"
+   ],
+   [
+    "Gate tests",
+    "PASS"
+   ],
+   [
+    "Supplement",
+    "PASS"
+   ],
+   [
+    "Phase 2G",
+    "PASS"
+   ],
+   [
+    "Phase 2H",
+    "PASS"
+   ],
+   [
+    "Explorer",
+    "PASS"
+   ],
+   [
+    "Desktop",
+    "PASS"
+   ],
+   [
+    "Policy",
+    "PASS"
+   ],
+   [
+    "Visual",
+    "PASS"
+   ],
+   [
+    "WPF / WebView2",
+    "PASS"
+   ],
+   [
+    "Windows DDL Clipboard",
+    "NOT RUN"
+   ],
+   [
+    "Settings isolation",
+    "PASS"
+   ],
+   [
+    "Oracle 19c",
+    "NOT RUN"
+   ],
+   [
+    "Windows DPI",
+    "NOT RUN"
+   ],
+   [
+    "Stable",
+    "NOT RUN"
+   ]
+  ],
+  "visual": {
+   "home": 2.5,
+   "compare": 0.94,
+   "generator": 2.46,
+   "map": 9.96,
+   "strategy": 3.44,
+   "results": 37.07
+  },
+  "native": {
+   "home": {
+    "size": [
+     1184,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     1184,
+     636,
+     212,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "mapping": {
+    "size": [
+     1184,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     1184,
+     636,
+     212,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "narrow": {
+    "size": [
+     944,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     944,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "reopen": {
+    "size": [
+     944,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     944,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null,
+    "repeat": 0.0
+   },
+   "templates": {
+    "size": [
+     1184,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     1184,
+     636,
+     212,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "explorer": {
+    "size": [
+     1184,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     1184,
+     636,
+     212,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "generator": {
+    "size": [
+     1184,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     1184,
+     636,
+     212,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "paste": {
+    "size": [
+     1184,
+     636
+    ],
+    "environment": [
+     "159.0.4402.78",
+     96.0,
+     1.0,
+     1184,
+     636,
+     212,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   }
+  },
+  "sizes": [
+   [
+    1280,
+    720,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s1",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s2",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s0",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "generator",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s1",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s2",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s0",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "generator",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s1",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s2",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s0",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "generator",
+    []
+   ]
+  ],
+  "status": "REVIEW",
+  "utc": "2026-12-24T04:01:17+00:00"
+ },
+ {
+  "version": "3.1.0-rc.26.1",
+  "mode": "ci",
+  "revision": "6856c7aac9ee98652b0090621538a3120f527f7c",
+  "dirty": false,
+  "checks": [
+   [
+    "Preflight",
+    "PASS"
+   ],
+   [
+    "Integrity",
+    "PASS"
+   ],
+   [
+    "Baseline",
+    "PASS"
+   ],
+   [
+    "Assets",
+    "PASS"
+   ],
+   [
+    "Build",
+    "PASS"
+   ],
+   [
+    "Policy",
+    "PASS"
+   ],
+   [
+    "Audit",
+    "PASS"
+   ],
+   [
+    "DesktopPolicyChecks",
+    "PASS"
+   ],
+   [
+    "GovernanceChecks",
+    "PASS"
+   ],
+   [
+    "EnterpriseChecks",
+    "PASS"
+   ],
+   [
+    "profile_validation",
+    "PASS"
+   ],
+   [
+    "pilot_policy",
+    "PASS"
+   ],
+   [
+    "commit_policy",
+    "PASS"
+   ],
+   [
+    "phase6a_policy",
+    "PASS"
+   ],
+   [
+    "offline",
+    "PASS"
+   ],
+   [
+    "excel",
+    "PASS"
+   ],
+   [
+    "connected_ui",
+    "PASS"
+   ],
+   [
+    "diagnostics_ui",
+    "PASS"
+   ],
+   [
+    "pilot_ui",
+    "PASS"
+   ],
+   [
+    "commit_ui",
+    "PASS"
+   ],
+   [
+    "enterprise_ui",
+    "PASS"
+   ],
+   [
+    "journal_viewer",
+    "PASS"
+   ],
+   [
+    "sign_approval",
+    "PASS"
+   ],
+   [
+    "Portable PS7",
+    "PASS"
+   ],
+   [
+    "Portable PS5.1",
+    "PASS"
+   ],
+   [
+    "Connector PS5.1",
+    "PASS"
+   ],
+   [
+    "Connector PS7",
+    "PASS"
+   ],
+   [
+    "Gate tests",
+    "PASS"
+   ],
+   [
+    "Supplement",
+    "PASS"
+   ],
+   [
+    "Phase 2G",
+    "PASS"
+   ],
+   [
+    "Phase 2H",
+    "PASS"
+   ],
+   [
+    "Explorer",
+    "PASS"
+   ],
+   [
+    "Desktop",
+    "PASS"
+   ],
+   [
+    "Visual",
+    "PASS"
+   ],
+   [
+    "WPF / WebView2",
+    "PASS"
+   ],
+   [
+    "Windows DDL Clipboard",
+    "PASS"
+   ],
+   [
+    "Settings isolation",
+    "PASS"
+   ],
+   [
+    "Oracle 19c",
+    "NOT RUN"
+   ],
+   [
+    "Windows DPI",
+    "NOT RUN"
+   ],
+   [
+    "Stable",
+    "NOT RUN"
+   ]
+  ],
+  "visual": {
+   "home": 2.5,
+   "compare": 0.94,
+   "generator": 2.46,
+   "map": 9.96,
+   "strategy": 3.44,
+   "results": 37.07
+  },
+  "native": {
+   "home": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "mapping": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "narrow": {
+    "size": [
+     944,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     944,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "reopen": {
+    "size": [
+     944,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     944,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null,
+    "repeat": 0.0
+   },
+   "templates": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "explorer": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "generator": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "paste": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   }
+  },
+  "sizes": [
+   [
+    1280,
+    720,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s1",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s2",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s0",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "generator",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s1",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s2",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s0",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "generator",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s1",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s2",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s0",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "generator",
+    []
+   ]
+  ],
+  "status": "REVIEW",
+  "utc": "2026-12-24T03:55:02+00:00"
+ },
+ {
+  "version": "3.1.0-rc.26.1",
+  "mode": "ci",
+  "revision": "72a125f0d4baeb0e57ceb517510eb2253d8e1830",
+  "dirty": false,
+  "checks": [
+   [
+    "Preflight",
+    "PASS"
+   ],
+   [
+    "Integrity",
+    "PASS"
+   ],
+   [
+    "Baseline",
+    "PASS"
+   ],
+   [
+    "Assets",
+    "PASS"
+   ],
+   [
+    "Build",
+    "PASS"
+   ],
+   [
+    "Policy",
+    "PASS"
+   ],
+   [
+    "Audit",
+    "PASS"
+   ],
+   [
+    "DesktopPolicyChecks",
+    "PASS"
+   ],
+   [
+    "GovernanceChecks",
+    "PASS"
+   ],
+   [
+    "EnterpriseChecks",
+    "PASS"
+   ],
+   [
+    "profile_validation",
+    "PASS"
+   ],
+   [
+    "pilot_policy",
+    "PASS"
+   ],
+   [
+    "commit_policy",
+    "PASS"
+   ],
+   [
+    "phase6a_policy",
+    "PASS"
+   ],
+   [
+    "offline",
+    "PASS"
+   ],
+   [
+    "excel",
+    "PASS"
+   ],
+   [
+    "connected_ui",
+    "PASS"
+   ],
+   [
+    "diagnostics_ui",
+    "PASS"
+   ],
+   [
+    "pilot_ui",
+    "PASS"
+   ],
+   [
+    "commit_ui",
+    "PASS"
+   ],
+   [
+    "enterprise_ui",
+    "PASS"
+   ],
+   [
+    "journal_viewer",
+    "PASS"
+   ],
+   [
+    "sign_approval",
+    "PASS"
+   ],
+   [
+    "Portable PS7",
+    "PASS"
+   ],
+   [
+    "Portable PS5.1",
+    "PASS"
+   ],
+   [
+    "Connector PS5.1",
+    "PASS"
+   ],
+   [
+    "Connector PS7",
+    "PASS"
+   ],
+   [
+    "Gate tests",
+    "PASS"
+   ],
+   [
+    "Supplement",
+    "PASS"
+   ],
+   [
+    "Phase 2G",
+    "PASS"
+   ],
+   [
+    "Phase 2H",
+    "PASS"
+   ],
+   [
+    "Explorer",
+    "PASS"
+   ],
+   [
+    "Desktop",
+    "PASS"
+   ],
+   [
+    "Visual",
+    "PASS"
+   ],
+   [
+    "WPF / WebView2",
+    "PASS"
+   ],
+   [
+    "Windows DDL Clipboard",
+    "PASS"
+   ],
+   [
+    "Settings isolation",
+    "PASS"
+   ],
+   [
+    "Oracle 19c",
+    "NOT RUN"
+   ],
+   [
+    "Windows DPI",
+    "NOT RUN"
+   ],
+   [
+    "Stable",
+    "NOT RUN"
+   ]
+  ],
+  "visual": {
+   "home": 2.5,
+   "compare": 0.94,
+   "generator": 2.46,
+   "map": 9.96,
+   "strategy": 3.44,
+   "results": 37.07
+  },
+  "native": {
+   "home": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "mapping": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "narrow": {
+    "size": [
+     944,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     944,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null
+   },
+   "reopen": {
+    "size": [
+     944,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     944,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "ENV DIFF",
+    "drift": null,
+    "repeat": 0.0
+   },
+   "templates": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "explorer": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "generator": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   },
+   "paste": {
+    "size": [
+     1028,
+     636
+    ],
+    "environment": [
+     "158.0.4370.61",
+     96.0,
+     1.0,
+     1028,
+     636,
+     66,
+     0,
+     1
+    ],
+    "decision": "MISSING",
+    "drift": null
+   }
+  },
+  "sizes": [
+   [
+    1280,
+    720,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1280,
+    720,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1366,
+    768,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s1",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s2",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "s0",
+    []
+   ],
+   [
+    1366,
+    768,
+    125,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    100,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    125,
+    "generator",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s1",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s2",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "s0",
+    []
+   ],
+   [
+    1920,
+    1080,
+    150,
+    "generator",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s1",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s2",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "s0",
+    []
+   ],
+   [
+    2560,
+    1440,
+    125,
+    "generator",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s1",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s2",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "s0",
+    []
+   ],
+   [
+    2560,
+    1440,
+    150,
+    "generator",
+    []
+   ]
+  ],
+  "status": "REVIEW",
+  "utc": "2026-12-24T03:55:04+00:00"
+ }
+]

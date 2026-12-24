@@ -15,7 +15,7 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Phase 2G','Phase 2H','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+                         'Phase 2G','Phase 2H','Phase 2I','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
 
 
 def diagnostic(log, code):

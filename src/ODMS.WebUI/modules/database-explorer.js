@@ -636,6 +636,7 @@ function columnMenu(t,rows,whole=false){
         const select='SELECT '+names+'\nFROM '+target+';';
         items.push(button('含別名 a',()=>copyValue(list.map(n=>'a.'+n).join(', '))),
             button('複製 SELECT SQL',()=>copyValue(select)),
+            button('選取欄位 → SQL 草稿',()=>{exit();document.dispatchEvent(new CustomEvent('odms-editor-draft',{detail:select}))}),
             button('SELECT',()=>sqlPreview(select)),button('COUNT',()=>sqlPreview('SELECT COUNT(*) FROM '+target+';')),
             button('WHERE',()=>sqlPreview('WHERE '+list.map((n,i)=>n+' = '+bindings[i]).join('\n  AND '))));
         if(isTable(t)&&rows.every(r=>r.length>=14&&r[10]!=='YES'&&r[11]!=='YES'))

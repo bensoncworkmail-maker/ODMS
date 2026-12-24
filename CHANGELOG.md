@@ -1,5 +1,12 @@
 # Change history
 
+## 3.1.0-rc.27 — Developer Productivity & Workspace Completion (2026-12-24)
+
+- Phase 2I.1–35 · 方案 C 首頁、釘選、工作區搜尋、物件參照及原有工具切換。
+- 2I.36–75 · 多草稿、補全、比較及跨頁取代預覽。資料格支援範圍編輯、貼上差異、批量填入、驗證及分批預覽。
+- 2I.76–100 · 批次及結果核對、驗收紀錄配對、歷史圖像按需載入及 100 項隔離走查。
+- 保留 RC26.1 原有工作區、偏好及安全限制。演練不連線，不改變交易或正式驗收。
+
 ## 3.1.0-rc.26.1 — Acceptance Review & Diagnostics (2026-12-24)
 
 - Add Phase 2H.101–200 from prototype v17, including the RC26 evidence dashboard, visual comparison and session review history.

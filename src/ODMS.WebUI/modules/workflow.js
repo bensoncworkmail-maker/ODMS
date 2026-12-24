@@ -349,6 +349,6 @@ const workflow=(()=>{
         el('small','依 64 行視窗對齊。忽略選項也會影響字串常值，請人工核對原文。'));
     document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();draw()
  }
- return {spliceSQL,editor,reference,reset,compare,align,format,row,box,btn,check,gap,node}
+ return {referenceList:()=>[...refs].map(([k,v])=>[k,v.slice()]),spliceSQL,editor,reference,reset,compare,align,format,row,box,btn,check,gap,node}
 })();
 
