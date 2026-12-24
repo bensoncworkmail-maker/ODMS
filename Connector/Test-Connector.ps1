@@ -1,7 +1,8 @@
 # Windows PowerShell 5.1+ / PowerShell 7. Requires .NET 10 SDK, no Oracle or Python.
 # Default smoke uses disposable synthetic config, never modifies real settings/journal.
 [CmdletBinding()]
-param([switch]$ValidateLocalPolicy)
+param([switch]$ValidateLocalPolicy, [int]$ExpectedMajor=0)
+if ($ExpectedMajor -and ($PSVersionTable.PSVersion.Major -ne $ExpectedMajor -or ($ExpectedMajor -eq 5 -and $PSVersionTable.PSVersion.Minor -ne 1))) { throw 'Incorrect engine' }
 $ErrorActionPreference = 'Stop'
 $dll = Join-Path $PSScriptRoot 'bin/Debug/net10.0/OracleDataMaintenance.Connector.dll'
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 10 SDK required.' }
@@ -42,7 +43,7 @@ try {
     if (-not ($line.Result -cmatch '^Open locally \(private launch link\): http://127\.0\.0\.1:18765/#odms=([A-F0-9]{64})$')) { throw 'Isolated connector did not become ready. Stop the old Connector / check port 18765; no external process was stopped.' }
     $token = $Matches[1]
     $versionLine = $proc.StandardOutput.ReadLineAsync()
-    $project = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'OracleDataMaintenance.Connector.csproj'))
+    $project = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../Version.props'))
     $version = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
     if (-not $versionLine.Wait(5000) -or -not $versionLine.Result.StartsWith("ODMS v$version |")) { throw 'Unexpected startup version.' }
     $stdout = $proc.StandardOutput.ReadToEndAsync()
@@ -64,8 +65,31 @@ try {
             return $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         } finally { if ($response) { $response.Dispose() }; $req.Dispose() }
     }
-    $data = Invoke-Smoke 'authorized profiles' '/api/profiles' 200 | ConvertFrom-Json
-    if (@($data).Count -ne 1 -or $data.id -cne 'DEV_TEST' -or @($data.pilotRoutines).Count -ne 0) { throw 'Unexpected fixture profiles or direct execution exposure.' }
+    $page = Invoke-Smoke 'versioned UI' '/' 200 -Method 'GET' -RequestToken ''
+    if (-not $page.Contains('data-version="'+$version+'"') -or $page.Contains('__ODMS_HOST_REVISION__')) { throw 'Versioned UI mismatch.' }
+    if ($env:GITHUB_SHA -and -not $page.Contains('data-revision="'+$env:GITHUB_SHA.Substring(0,12)+'"')) { throw 'Unexpected CI revision.' }
+    function Assert-SmokeProfile([string]$Json) {
+        # Preserve the outer JSON array on both editions, including [] and [null].
+        $document = ConvertFrom-Json -InputObject ('{"items":' + $Json + '}') -ErrorAction Stop
+        if ($document.items -isnot [array] -or $document.items.Length -ne 1) { throw 'PROFILE_COUNT' }
+        $entry = $document.items[0]
+        if ($entry -isnot [PSCustomObject] -or $entry.id -isnot [string] -or $entry.id -cne 'DEV_TEST') { throw 'PROFILE_ID' }
+        $field = $entry.PSObject.Properties['pilotRoutines']
+        if ($null -eq $field -or $field.Value -isnot [array] -or $field.Value.Length -ne 0) { throw 'PROFILE_ROUTINES' }
+    }
+    Assert-SmokeProfile '[{"id":"DEV_TEST","pilotRoutines":[]}]'
+    foreach ($invalid in @('[]','[null]','{}','[{},{}]','[{"id":"OTHER","pilotRoutines":[]}]',
+        '[{"id":"DEV_TEST"}]','[{"id":"DEV_TEST","pilotRoutines":null}]',
+        '[{"id":"DEV_TEST","pilotRoutines":{}}]','[{"id":"DEV_TEST","pilotRoutines":[1]}]')) {
+        try { Assert-SmokeProfile $invalid }
+        catch { if ($_.Exception.Message -cmatch '^PROFILE_(COUNT|ID|ROUTINES)$') { continue }; throw }
+        throw 'Negative profile test failed.'
+    }
+    $payload = Invoke-Smoke 'authorized profiles' '/api/profiles' 200
+    $data = $payload | ConvertFrom-Json
+    $legacyFailure = @($data).Count -ne 1 -or $data.id -cne 'DEV_TEST' -or @($data.pilotRoutines).Count -ne 0
+    Write-Host "RC16 probe PS=$($PSVersionTable.PSVersion) array=$($data -is [array]) legacyCount=$(@($data.pilotRoutines).Count) legacyFailure=$legacyFailure"
+    Assert-SmokeProfile $payload
     $null = Invoke-Smoke 'missing token' '/api/profiles' 403 -RequestToken ''
     $null = Invoke-Smoke 'wrong token' '/api/profiles' 403 -RequestToken ('0' * 64)
     $null = Invoke-Smoke 'wrong origin' '/api/profiles' 403 -RequestOrigin 'https://untrusted.invalid'

@@ -1,0 +1,61 @@
+
+*{box-sizing:border-box}
+:host{margin:0;color:#143344;background:#eaf0f3;font:14px/1.55 "Segoe UI","Microsoft JhengHei",sans-serif;height:100%;display:flex;flex-direction:column}
+header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{background:#102e40;color:white;padding:10px 18px;border-bottom:1px solid #294959}
+strong{letter-spacing:1px;font-size:17px}
+em{font-style:normal;font-weight:650;color:#75e2cd}
+button,input,select,textarea{background:white;border:1px solid #cddbdd;border-radius:8px;padding:8px 12px;color:inherit;font:inherit;min-width:0}
+button,select{cursor:pointer}
+button:hover{background:#e3f4f0;color:#066961}
+button:focus-visible{outline:3px solid #5096d4}
+header button,header select{background:#203f52;border-color:#3c5968;color:white}
+header button.on,header button:hover{color:#fff;background:#086f68;border-color:#399a90}
+.grow{flex:1}
+#current{display:flex;align-items:center;gap:12px;max-width:42vw;overflow:hidden;white-space:nowrap}
+#current span{overflow:hidden;text-overflow:ellipsis}
+#current b{color:#86ecda}
+main{flex:1;display:flex;gap:5px;min-height:0;overflow:auto;justify-content:safe center}
+article{min-width:0;width:100%;display:flex;flex-direction:column}
+small{background:#dbe9ec;text-align:center;padding:4px;font-weight:600}
+.surface{width:100%;border:none;flex:1;background:#fff}
+main:not(.pair) #older,main:not(.pair) small{display:none}
+.pair article{min-width:620px}
+footer{padding:9px 16px;background:white;border-top:1px solid #d8e2e4}
+#hint{flex:1;min-width:150px}
+#hint b{color:#00736b;margin-right:14px}
+progress{accent-color:#0d8073;width:90px;height:8px}
+.pri{background:#08756a;color:#fff;border-color:#08756a}
+dialog{width:min(860px,94vw);max-height:90vh;padding:20px;border:1px solid #d4e3e6;border-radius:16px;color:inherit}
+dialog::backdrop{background:#0a253f88}
+#list{overflow:auto;max-height:54vh;margin-top:12px}
+#list button{display:grid;width:100%;grid-template-columns:70px 1fr 78px;text-align:left;align-items:center;border:0;border-bottom:1px solid #e1e9ea;border-radius:0;padding:12px}
+#list b{color:#08766d}
+#list div{color:#627580;font-size:13px}
+h2{margin:0;font-size:20px}
+p{color:#536877}
+.now{background:#e6f6f1}
+textarea{width:100%;height:118px;margin:14px 0}
+#mark{max-width:530px}
+.warn{color:#ac4209}
+#file{display:none}
+#pct{white-space:nowrap}
+#actions{margin-top:12px}
+#flash{position:fixed;right:24px;bottom:66px;background:#153444;color:white;padding:10px 15px;border-radius:10px}
+#flash:empty{display:none}
+@media(max-width:1070px){.wide{display:none}
+header{padding:7px 10px;gap:5px}
+button,select{padding:6px 8px}
+#current{max-width:35vw}
+footer{font-size:13px}
+}
+@media(max-width:700px){#current{max-width:58vw}
+footer{padding:6px}
+#hint{flex-basis:100%}
+}
+
+
+:host{width:100%;min-height:0}
+ .surface{position:relative;min-height:0;overflow:auto;contain:layout paint;container-type:inline-size}
+header{flex:none}
+article{overflow:hidden}

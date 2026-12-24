@@ -106,10 +106,10 @@ public static class Db {
     const string RoutineCols="OWNER, OBJECT_NAME, PROCEDURE_NAME, OBJECT_TYPE, OBJECT_ID, SUBPROGRAM_ID, OVERLOAD";
     const string RoutineFilter=" AND ((OBJECT_TYPE IN ('PROCEDURE','FUNCTION') AND PROCEDURE_NAME IS NULL) OR (OBJECT_TYPE='PACKAGE' AND PROCEDURE_NAME IS NOT NULL))";
     static Routine Item(DbDataReader r)=>new(r.GetString(0),r.GetString(1),Text(r,2),r.GetString(3),r.GetInt32(4),r.GetInt32(5),Text(r,6));
-    public static async Task<List<Routine>> Search(OracleConnection db,Profile p,string owner,string q,CancellationToken ct){
-        using var cmd=Command(db,$"SELECT {RoutineCols} FROM {p.ProceduresView} r WHERE OWNER=:owner {RoutineFilter} {RoutineScope(p)} AND (:q IS NULL OR INSTR(OBJECT_NAME,:q)>0 OR INSTR(PROCEDURE_NAME,:q)>0) ORDER BY OBJECT_NAME, PROCEDURE_NAME, SUBPROGRAM_ID FETCH FIRST 201 ROWS ONLY");
-        Str(cmd,"owner",owner);Str(cmd,"q",q);
-        await using var r=await cmd.ExecuteReaderAsync(ct);var rows=new List<Routine>();while(await r.ReadAsync(ct))rows.Add(Item(r));return rows;
+    public static async Task<List<Routine>> Search(OracleConnection db,Profile p,string owner,string q,int offset,CancellationToken ct){
+        using var cmd=Command(db,$"SELECT {RoutineCols}, CASE WHEN r.OBJECT_TYPE<>'PACKAGE' THEN r.OBJECT_TYPE WHEN EXISTS (SELECT 1 FROM {p.ArgumentsView} a WHERE a.OWNER=r.OWNER AND a.OBJECT_ID=r.OBJECT_ID AND a.SUBPROGRAM_ID=r.SUBPROGRAM_ID AND a.POSITION=0 AND a.DATA_LEVEL=0) THEN 'FUNCTION' ELSE 'PROCEDURE' END FROM {p.ProceduresView} r WHERE OWNER=:owner {RoutineFilter} {RoutineScope(p)} AND (:q IS NULL OR INSTR(OBJECT_NAME,:q)>0 OR INSTR(PROCEDURE_NAME,:q)>0 OR INSTR(r.OWNER||'.'||r.OBJECT_NAME||'.'||r.PROCEDURE_NAME,:q)>0) ORDER BY OBJECT_NAME, PROCEDURE_NAME, SUBPROGRAM_ID, OBJECT_ID OFFSET :skip ROWS FETCH NEXT 201 ROWS ONLY");
+        Str(cmd,"owner",owner);Str(cmd,"q",q);Num(cmd,"skip",offset);
+        await using var r=await cmd.ExecuteReaderAsync(ct);var rows=new List<Routine>();while(await r.ReadAsync(ct))rows.Add(Item(r) with { Kind=r.GetString(7) });return rows;
     }
     public static async Task<Routine> GetObject(OracleConnection db,Profile p,string owner,int objectId,int subId,CancellationToken ct){
         using var cmd=Command(db,$"SELECT {RoutineCols} FROM {p.ProceduresView} r WHERE OWNER=:owner AND OBJECT_ID=:oid AND SUBPROGRAM_ID=:sid {RoutineFilter} {RoutineScope(p)} FETCH FIRST 2 ROWS ONLY");

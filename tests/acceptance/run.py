@@ -1,0 +1,275 @@
+"""Phase 2H. A fresh report per run, no authority to publish or contact Oracle."""
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import shutil
+import re
+from recovery import POLICY, PYTHON, ENGINES, diagnostic, failed, decide
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+PY = sys.executable
+WINDOWS = os.name=='nt'
+SHELL = ['powershell.exe','-NoProfile','-NonInteractive','-File']
+SCENARIOS = [
+    ('瀏覽 Package Body',[166,167]),('搜尋及定位 Function',[168,169]),
+    ('從大綱建立批次',[170,171]),('貼上 53 筆 PERSON_ID',[154,158,175]),
+    ('確認單一參數映射',[182,183,184]),('取得 Function 結果',[173,174,175]),
+    ('設定業務成功碼',[176,177]),('多個 IN / OUT 參數',[181]),
+    ('Overload 與 IN OUT',[170,172,187,199]),('定位並修正映射錯誤',[188,189,190]),
+    ('確認交易與環境',[185,186,193]),('切換 SQL 格式',[194,195,196]),
+    ('檢閱混合結果',[197]),('篩選及匯出 CSV',[198]),
+    ('窄視窗與布局記憶',[144,149,167])]
+EXTRA = {f'2E.{i}' for i in range(1,16)} | {'RC19 shell','RC19 notices','RC19 isolation','generator','advanced','layout','collect','results','documents','transfer'}
+
+
+def catalog():
+    rows=json.loads((HERE/'catalog.json').read_text(encoding='utf-8'))
+    if [x['id'] for x in rows]!=[f'D{i:02}' for i in range(1,201)]:
+        raise ValueError('Missing, duplicate or misordered requirement')
+    for row in rows:
+        if not row['test'] or not row['title'] or row['scope'] not in ('direct','partial'):
+            raise ValueError(row['id'])
+    return rows
+
+
+def classify(rows, evidence):
+    for row in rows:
+        row['status']=('NOT RUN' if row['test'] not in evidence or (row.get('design') and row['design'] not in evidence) or (row.get('extra') and row['extra'] not in evidence) else
+                       'REVIEW' if row['scope']=='partial' else 'PASS')
+    return rows
+
+
+def gate(checks, rows, screens, sizes):
+    if (not checks or any(c['status']=='FAIL' for c in checks)
+            or len(rows)!=200 or any(x['status']=='NOT RUN' for x in rows)
+            or set(screens)!={'home','generator','compare','map','strategy','results'}
+            or len(sizes)!=32 or any(x['drift'] is None for x in screens.values())):
+        return 'FAIL'
+    if (any(c['status']!='PASS' for c in checks) or any(r['status']!='PASS' for r in rows)
+            or any(x['drift']>3 for x in screens.values()) or any(s[-1] for s in sizes)):
+        return 'REVIEW'
+    return 'PASS'
+
+
+def execute(name, args, timeout=300, optional=False):
+    start=time.monotonic()
+    print('CHECK',name,flush=True)
+    env={**os.environ,'PYTHONUTF8':'1'}
+    # Never pass pwsh's module search path to Windows PowerShell or vice versa.
+    if args[0] in ENGINES.values():
+        env={k:v for k,v in env.items() if k.lower()!='psmodulepath'}
+    try:
+        result=subprocess.run(args,cwd=ROOT,capture_output=True,encoding='utf-8',
+                              errors='replace',timeout=timeout,env=env)
+        code=result.returncode
+        log=result.stdout+'\n'+result.stderr
+    except subprocess.TimeoutExpired as exc:
+        partial=exc.stdout or b''
+        log=(partial.decode('utf-8','replace') if isinstance(partial,bytes) else partial)+'\nTimeoutExpired'
+        code=1
+    except OSError as exc:
+        code,log=1,type(exc).__name__
+    status='PASS' if code==0 else 'NOT RUN' if optional and code==77 else 'FAIL'
+    if status!='PASS':
+        print(diagnostic(log,code),flush=True)
+    display=args[:-1] if name in ('Visual','Phase 2G','Phase 2H','Phase 2I') else args
+    detail=' '.join('python' if x==PY else str(x) for x in display)
+    if status!='PASS':
+        detail+=' · '+diagnostic(log,code)
+        if name=='Visual':
+            lines=re.findall(r'^VISUAL_LINE ([0-9]{1,5})$',log,re.M)
+            if lines:
+                detail+=' · visual.py:'+','.join(lines[-3:])
+                print(detail,flush=True)
+    return dict(name=name,status=status,seconds=round(time.monotonic()-start,1),detail=detail),log
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--ci',action='store_true')
+    parser.add_argument('--retry-failed',action='store_true')
+    opts=parser.parse_args()
+    if not __debug__ or os.environ.get('PYTHONOPTIMIZE') or os.environ.get('ODMS_TEST_INLINE'):
+        raise SystemExit('Use unoptimized Python and a routed desktop harness')
+    if opts.ci and os.environ.get('GITHUB_ACTIONS')!='true':
+        raise SystemExit('CI mode requires Actions')
+    os.chdir(ROOT)
+    revision=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+    dirty=bool(subprocess.check_output(['git','status','--porcelain','--untracked-files=no']))
+    version=ET.parse('Version.props').findtext('.//Version')
+    now=datetime.datetime.now(datetime.timezone.utc)
+    out=ROOT/'artifacts'/'acceptance'/now.strftime('%Y%m%dT%H%M%S%fZ')
+    out.mkdir(parents=True,exist_ok=False)
+    mode='ci' if opts.ci else 'retry' if opts.retry_failed else 'local'
+    selected=None
+    if opts.retry_failed:
+        if opts.ci or not WINDOWS:
+            raise SystemExit('Retry requires a Windows local run')
+        latest=max(out.parent.glob('*/acceptance.json'),default=None)
+        if not latest:
+            raise SystemExit('Run full acceptance first')
+        selected=failed(json.loads(latest.read_text(encoding='utf-8')),revision,dirty)
+    from phase2f import snapshot, actions, history
+    before=snapshot()
+    checks=[]
+    evidence=set()
+    def record(name,status,detail):
+        checks.append(dict(name=name,status=status,detail=detail,seconds=None))
+    def test(name,args,**kwargs):
+        if selected and name not in selected and name not in ('Integrity','Assets','Build'):
+            return False,''
+        check,log=execute(name,args,**kwargs)
+        checks.append(check)
+        return check['status']=='PASS',log
+    from preflight import check
+    probes=check()
+    missing=[k for k,v in probes.items() if not v]
+    record('Preflight','FAIL' if missing else 'PASS','缺少 '+', '.join(missing) if missing else ', '.join(probes))
+    if opts.ci:
+        for name in ('Integrity','Baseline','Assets','Build','Policy','Audit'):
+            result=os.environ.get('GATE_'+name.upper(),'missing')
+            record(name,'PASS' if result=='success' else 'FAIL','GitHub Actions · '+result)
+    else:
+        for name,args in [('Integrity',['tools/source-integrity.py','--check']),
+                          ('Baseline',['tests/test_baseline.py']),('Assets',['tools/build-webui.py','--check'])]:
+            test(name,[PY,*args])
+        if WINDOWS and all(c['status']=='PASS' for c in checks if c['name']!='Preflight'):
+            ok,_=test('Build',SHELL+['tools/Build-Desktop.ps1'],timeout=1200)
+            if ok:
+                test('Audit',SHELL+['tools/Audit-Desktop.ps1'])
+        else:
+            for name in ['Build','Audit']:
+                record(name,'NOT RUN','需要 Windows 與成功的前置檢查')
+    built=WINDOWS and any(c['name']=='Build' and c['status']=='PASS' for c in checks)
+    for name,args in POLICY.items():
+        if selected and name not in selected:
+            continue
+        if not built and (name not in PYTHON or name.endswith('policy') or name=='profile_validation'):
+            record(name,'NOT RUN','需要成功建置的 Windows Desktop')
+        elif name=='sign_approval' and not shutil.which('openssl'):
+            record(name,'NOT RUN','OpenSSL unavailable')
+        else:
+            ok,log=test(name,args)
+            if name in ENGINES:
+                probe=re.search(r'RC16 probe PS=([0-9.]+) array=(True|False) legacyCount=(\d+) legacyFailure=(True|False)',log)
+                if probe:
+                    checks[-1]['detail']+=' · '+probe[0]
+                    print(probe[0],flush=True)
+    test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
+    test('Supplement',[PY,'tests/acceptance/supplement.py'])
+    test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
+    test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
+    test('Phase 2I',[PY,'tests/acceptance/phase2i.py',str(out)])
+    test('Explorer',[PY,'tests/test_explorer_ui.py'])
+    ok,log=test('Desktop',[PY,'tests/test_desktop_ui.py'])
+    if ok:
+        evidence.update(line[5:].strip() for line in log.splitlines() if line.startswith('PASS '))
+    if not opts.ci and not selected:
+        states={c['status'] for c in checks if c['name'] in set(POLICY)|{'Desktop','Assets'}}
+        record('Policy','FAIL' if 'FAIL' in states else 'PASS' if states=={'PASS'} else 'NOT RUN',
+               '詳見各測試組及兩個 PowerShell 版本')
+    data={'screens':{},'sizes':[],'passed':[]}
+    with tempfile.TemporaryDirectory() as folder:
+        result=Path(folder)/'screens.json'
+        ok,_=test('Visual',[PY,'tests/acceptance/visual.py',str(result)])
+        if result.exists():
+            data=json.loads(result.read_text(encoding='utf-8'))
+        if ok and (set(data['passed'])!=EXTRA or len(data.get('metrics',[]))!=15 or len(data.get('workspaces',{}))!=15 or len(data.get('workspaceMetrics',[]))!=3):
+            checks[-1].update(status='FAIL',detail='Visual evidence incomplete')
+        if ok and set(data['passed'])==EXTRA:
+            evidence.update(EXTRA)
+    native={}
+    alerts=[]
+    from native_diagnostics import save,parse
+    native_log=''
+    if built and (not selected or 'WPF / WebView2' in selected):
+        ok,native_log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
+        if ok:
+            from native import collect, inspect_frames
+            try:
+                d=parse(native_log)
+                if d['stage']!='complete' or 'exception' in d or d['clipboard']=='NOT RUN':
+                    raise ValueError('Missing final marker')
+                native=collect(native_log,out)
+                if any(not v['environment'] for v in native.values()):
+                    raise ValueError('Missing viewport')
+                alerts=inspect_frames(native)
+            except (ValueError,OSError,KeyError,TypeError,IndexError,OverflowError):
+                native={}
+                checks[-1].update(status='FAIL',detail='Invalid WebView2 evidence or completion marker')
+            if native:
+                checks[-1]['detail']=f"Runtime {d['runtime']} · {len(native)} captures · complete"
+    elif not selected:
+        record('WPF / WebView2','NOT RUN','需要成功建置的 Windows Desktop')
+    native_check=next((c for c in checks if c['name']=='WPF / WebView2'),{'status':'NOT RUN'})
+    diag=save(out,native_log,native_check,revision,version,mode)
+    print('Native diagnostics:',out/'NativeDiagnostics.zip',diag['category'],diag['stage'],flush=True)
+    if native and diag['clipboard']=='PASS':
+        record('Windows DDL Clipboard','PASS','WebView2 → Windows · 5 synthetic definitions')
+    elif not selected or 'WPF / WebView2' in selected:
+        reason={'OCCUPIED':'剪貼簿已有內容，保留並略過','CHANGED':'剪貼簿狀態改變，保留並略過'}
+        record('Windows DDL Clipboard','NOT RUN',reason.get(diag['clipboard'],'原生驗收未完成，請檢視診斷'))
+    if opts.ci:
+        for name,step in zip(ENGINES,('PS51','PS7')):
+            if os.environ.get('GATE_'+step)!='success':
+                record('CI '+name,'FAIL','Windows Actions engine step failed or missing')
+    after=snapshot()
+    record('Settings isolation','NOT RUN' if before is None or after is None else
+           'PASS' if before==after else 'FAIL','desktop-window.json · 僅比較變更狀態，不保存個人內容')
+    errors=[c for c in checks if c['status']=='FAIL']
+    if errors:
+        (out/'failures.json').write_text(json.dumps(dict(revision=revision,errors=errors,nativeDiagnostics=diag),ensure_ascii=False,indent=2),encoding='utf-8')
+    if selected:
+        status='FAIL' if any(c['status']!='PASS' for c in checks) or not selected<={c['name'] for c in checks} else 'PASS'
+        (out/'retry.json').write_text(json.dumps(dict(revision=revision,status=status,checks=checks,nativeDiagnostics=diag),indent=2),encoding='utf-8')
+        from report import table, h, STYLE, native_panel
+        report=out/'Retry.html'
+        report.write_text('<!doctype html><meta charset="utf-8">'+STYLE+'<main><h1>重試 '+status+'</h1><p>Build '+revision[:12]+' · 只重試失敗項目及必要前置檢查。合併仍受阻，請重新執行完整驗收。</p>'+table('項目|狀態|依據',[(h(c['name']),h(c['status']),h(c['detail'])) for c in checks])+native_panel(diag)+'</main>',encoding='utf-8')
+        print(status,report,flush=True)
+        os.startfile(report)
+        return int(status=='FAIL')
+    for title,detail in [('Oracle 19c','需要獨立授權。沒有執行腳本或使用真實帳號。'),
+                         ('Windows DPI','瀏覽器模擬無法替代原生多螢幕、剪貼簿及各種 DPI。'),
+                         ('Stable','仍需簽章、乾淨 VM、安裝及回復驗收。')]:
+        record(title,'NOT RUN',detail)
+    rows=classify(catalog(),evidence)
+    if not any(c['name']=='Supplement' and c['status']=='PASS' for c in checks):
+        for row in rows:
+            if row.get('supplement'):
+                row['status']='NOT RUN'
+    if any(c['status']=='FAIL' for c in checks) or any(
+            c['status']!='PASS' for c in checks if c['name'] in {'Policy','Desktop','Audit','Build','Visual'}):
+        rows[-1]['status']='NOT RUN'
+    status=gate(checks,rows,data['screens'],data['sizes'])
+    meta=dict(nativeDiagnostics=diag,native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
+              system=sys.platform,phase2e=[x for x in data['passed'] if x.startswith('2E.')],status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
+              sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
+    meta.update(workspaceMetrics=data.get('workspaceMetrics',[]),pasteBounds=data.get('pasteBounds',[]),metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
+    if alerts and status=='PASS':
+        meta['status']=status='REVIEW'
+    meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
+    (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'summary.json').write_text(json.dumps(dict(revision=revision,status=status,readiness=meta['readiness'],
+        stable=meta['stable'],nextSteps=meta['nextSteps']),ensure_ascii=False,indent=2),encoding='utf-8')
+    from report import render
+    report=out/'ODMS_Acceptance.html'
+    report.write_text(render(meta,data['screens'],out,data),encoding='utf-8')
+    print(status,report,flush=True)
+    if opts.ci:
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
+            f.write(f"### RC27.1 · Phase 2I · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+    elif WINDOWS:
+        os.startfile(report)
+    return int(status=='FAIL')
+
+
+if __name__=='__main__':
+    sys.exit(main())

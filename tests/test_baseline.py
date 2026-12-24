@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,8 +62,16 @@ class Baseline(unittest.TestCase):
             self.command('git', 'rm', '--cached', name)
         self.command('git', 'check-ignore', 'execution-profile.example.json', ok=False)
 
+    def test_host_version_source(self):
+        for host in ['Connector/OracleDataMaintenance.Connector.csproj', 'src/ODMS.Desktop/ODMS.Desktop.csproj']:
+            project = ROOT / host
+            xml = ET.parse(project)
+            imports = [(project.parent / n.get('Project')).resolve() for n in xml.findall('Import')]
+            self.assertEqual(imports.count(ROOT / 'Version.props'), 1)
+            self.assertIsNone(xml.find('.//Version'))
+
     def test_editions(self):
-        for name in ['tools/build-webui.py', 'ODMS_Offline.html', 'Connector/wwwroot/index.html']:
+        for name in ['Version.props', 'CHANGELOG.md', 'tools/build-webui.py', 'tools/review_bundle.py', 'ODMS_Offline.html', 'Connector/wwwroot/index.html']:
             target = self.root/name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT/name, target)

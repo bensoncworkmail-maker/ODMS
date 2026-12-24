@@ -9,21 +9,34 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Oracle.ManagedDataAccess.Client;
 
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("NativeAcceptance")]
 namespace ODMS.Desktop;
 public partial class MainWindow : Window {
     const string Entry="https://odms.local/index.html";
     const int RequestLimit=64*1024, ResponseLimit=8*1024*1024;
-    readonly string dataDirectory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ODMS");
+    readonly string dataDirectory;
     DesktopReadService? service;
+    internal readonly DdlClipboard Ddl=new();
     readonly ReadOnlySession session=new();
     readonly DispatcherTimer sessionTimer=new(){Interval=TimeSpan.FromSeconds(5)};
     CancellationTokenSource? operation;
-    string? operationId;
+    string? operationId,copyId;
+    long focusEpoch;
+    void LostForeground(object? sender,EventArgs e){
+        focusEpoch++;
+        if(closing||initializing||!Trusted(Browser.Source?.AbsoluteUri))return;
+        try{Browser.CoreWebView2.PostWebMessageAsJson("{\"ddlFocusLost\":true}");}
+        catch(InvalidOperationException){/* renderer unavailable */}
+    }
     bool closing,allowClose,initializing=true;
     sealed record BridgeRequest(string? Id,string? Command,JsonElement Payload);
-    public MainWindow(){InitializeComponent();WindowPreferences.Restore(this,dataDirectory);Loaded+=Initialize;Closing+=OnClosing;sessionTimer.Tick+=(_,_)=>{if(operation is null&&session.Expired)ClearSession(true);};sessionTimer.Start();}
+    public MainWindow():this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ODMS")){}
+    internal MainWindow(string directory){
+        dataDirectory=directory;
+        Deactivated+=LostForeground;
+        InitializeComponent();WindowPreferences.Restore(this,dataDirectory);Loaded+=Initialize;Closing+=OnClosing;sessionTimer.Tick+=(_,_)=>{if(operation is null&&session.Expired)ClearSession(true);};sessionTimer.Start();}
     void ClearSession(bool notify=false){
-        session.Clear();
+        Ddl.Clear();session.Clear();
         if(notify&&!closing&&Trusted(Browser.Source?.AbsoluteUri))try{Browser.CoreWebView2.PostWebMessageAsJson("{\"sessionState\":\"disconnected\"}");}catch{/* renderer unavailable */}
     }
     void OpenConfigurationFolder(object sender,RoutedEventArgs e){
@@ -84,7 +97,18 @@ public partial class MainWindow : Window {
     void OpenOfflineStudio(object sender,RoutedEventArgs e)=>OpenBundledTool("ODMS_Offline.html");
     void OpenProfileGenerator(object sender,RoutedEventArgs e)=>OpenBundledTool("Oracle_Connection_Profile_Generator_v2.0.1.html");
     void OpenJournalViewer(object sender,RoutedEventArgs e)=>OpenBundledTool("Oracle_Execution_Journal_Viewer_v2.2.1.html");
-    void ShowAbout(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Oracle Data Maintenance Studio\nv3.1.0-rc.6 · Release Candidate\n唯讀 / Offline；Direct Execution 與 Commit 禁用。\n尚未取得正式發布簽章及 Oracle 整合驗收。","ODMS");
+    void ShowAbout(object sender,RoutedEventArgs e){
+        if (!closing && Browser.CoreWebView2 is { } core && Trusted(Browser.Source?.AbsoluteUri)
+            && StartupMessage.Visibility == Visibility.Collapsed) {
+            try { SendIdentity(core, true); return; }
+            catch (InvalidOperationException) { /* Renderer unavailable: native fallback. */ }
+        }
+        MessageBox.Show(this,$"Oracle Data Maintenance Studio\nv{BuildIdentity.Version} · Build {BuildIdentity.Revision} · Desktop RC\n唯讀 / Offline；Direct Execution 與 Commit 禁用。\n尚未取得正式發布簽章及 Oracle 整合驗收。","ODMS");
+    }
+    static void SendIdentity(CoreWebView2 core, bool showAbout) =>
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new {
+            ddlOutput=true, buildRevision=BuildIdentity.Revision, hostVersion=BuildIdentity.Version, showAbout
+        }));
     static bool Trusted(string? uri)=>Uri.TryCreate(uri,UriKind.Absolute,out var u)&&u.GetLeftPart(UriPartial.Path)==Entry&&u.Query.Length==0&&u.UserInfo.Length==0;
     async void Initialize(object sender,RoutedEventArgs e){
         try{
@@ -114,22 +138,51 @@ public partial class MainWindow : Window {
             core.DownloadStarting+=SaveDownload;
             core.WebMessageReceived+=Receive;
             core.ProcessFailed+=(_,_)=>{operation?.Cancel();ClearSession();HostStatus.Text="WebView2 發生錯誤；請關閉後重新啟動。";};
-            core.NavigationCompleted+=(_,a)=>{if(a.IsSuccess){StartupMessage.Visibility=Visibility.Collapsed;HostStatus.Text="v3.1.0-rc.6 · Native Bridge · 唯讀 / Direct Execution 禁用";}else{StartupMessage.Text="無法載入本機工作區。";}};
+            core.NavigationCompleted+=(_,a)=>{
+                if(closing)return;
+                if(!a.IsSuccess || !Trusted(core.Source)){StartupMessage.Text="無法載入本機工作區。";return;}
+                StartupMessage.Visibility=Visibility.Collapsed;
+                HostStatus.Text=$"v{BuildIdentity.Version} · Build {BuildIdentity.Revision} · 唯讀 / Direct Execution 禁用";
+                try { SendIdentity(core,false); }
+                catch(InvalidOperationException) { HostStatus.Text="WebView2 已停止，請重新啟動。"; }
+            };
             core.Navigate(Entry);
         }catch{StartupMessage.Text="無法啟動 Desktop。請確認 WebView2 Evergreen Runtime、WebUI 資源及本機目錄權限。可先使用 ODMS_Offline.html。";HostStatus.Text="DESKTOP_STARTUP_FAILED";}
         finally{initializing=false;if(closing&&operation is null)FinishClose();}
     }
     void SaveDownload(object? sender,CoreWebView2DownloadStartingEventArgs e){
         var deferral=e.GetDeferral();
+        var download=e.DownloadOperation;
+        var uri=download.Uri;
+        bool accepted=false,finished=false;
+        void Report(string state){
+            if(!accepted||finished)return;
+            finished=true;
+            if(closing||!Trusted(Browser.Source?.AbsoluteUri))return;
+            try{Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{downloadUri=uri,downloadState=state}));}
+            catch{/* closed renderer */}
+        }
+        void Changed(object? source,object args){
+            if(download.State==CoreWebView2DownloadState.InProgress)return;
+            download.StateChanged-=Changed;
+            Report(download.State==CoreWebView2DownloadState.Completed?"saved":"failed");
+        }
         try{
             e.Cancel=true;e.Handled=true;
-            if(closing||!Trusted(Browser.Source?.AbsoluteUri)||!e.DownloadOperation.Uri.StartsWith("blob:https://odms.local/",StringComparison.Ordinal))return;
+            if(closing||!Trusted(Browser.Source?.AbsoluteUri)||!uri.StartsWith("blob:https://odms.local/",StringComparison.Ordinal))return;
+            accepted=true;
             var name=Path.GetFileName(e.ResultFilePath);
-            if((Path.GetExtension(name).ToLowerInvariant() is ".md" or ".zip") && name is not ("ODMS_AI_Context.md" or "ODMS_AI_Context.zip"))return;
-            if(Path.GetExtension(name).ToLowerInvariant() is not (".sql" or ".json" or ".csv" or ".txt" or ".md" or ".zip"))return;
-            var dialog=new SaveFileDialog{FileName=name,OverwritePrompt=true,AddExtension=true,DefaultExt=Path.GetExtension(name)};
-            if(dialog.ShowDialog(this)==true){e.ResultFilePath=dialog.FileName;e.Cancel=false;}
-        }catch{e.Cancel=true;}finally{deferral.Complete();}
+            if(!DesktopDownloadPolicy.Allows(name)){Report("blocked");return;}
+            var extension=Path.GetExtension(name);
+            var dialog=new SaveFileDialog{FileName=name,OverwritePrompt=true,AddExtension=true,DefaultExt=extension};
+            if(dialog.ShowDialog(this)!=true){Report("cancelled");return;}
+            if(!string.Equals(Path.GetExtension(dialog.FileName),extension,StringComparison.OrdinalIgnoreCase)){
+                Report("extension");return;
+            }
+            e.ResultFilePath=dialog.FileName;
+            download.StateChanged+=Changed;
+            e.Cancel=false;
+        }catch{e.Cancel=true;Report("failed");}finally{deferral.Complete();}
     }
     async void Receive(object? sender,CoreWebView2WebMessageReceivedEventArgs e){
         var currentService=service;
@@ -143,12 +196,30 @@ public partial class MainWindow : Window {
         }catch{return;}
         var id=request.Id!;
         if(request.Command=="cancel"){
+            if(id==copyId&&!request.Payload.EnumerateObject().Any())copyId=null;
             if(id==operationId&&!request.Payload.EnumerateObject().Any())operation?.Cancel();
             return;
         }
         if(request.Command=="disconnect"){
             if(request.Payload.EnumerateObject().Any()){Reply(id,400,new{error="INVALID_REQUEST"});return;}
             operation?.Cancel();ClearSession();Reply(id,200,new{disconnected=true});return;
+        }
+        if(request.Command=="copyDdl"){
+            if(copyId is not null){Reply(id,409,new{state="BUSY"});return;}
+            var startFocus=focusEpoch;
+            copyId=id;
+            string? Blocked(){
+                if(closing||copyId!=id)return "CANCELLED";
+                if(!Trusted(Browser.Source?.AbsoluteUri))return "UNTRUSTED";
+                if(session.Expired)return "SESSION_EXPIRED";
+                if(!IsActive||focusEpoch!=startFocus)return "FOCUS_LOST";
+                return operation is null?null:"METADATA_BUSY";
+            }
+            try{
+                var state=await Ddl.Write(request.Payload,Blocked);
+                if(copyId==id)Reply(id,state=="COPIED"?200:409,new{state});
+            }finally{if(copyId==id)copyId=null;}
+            return;
         }
         if(!DesktopReadService.Allows(request.Command)){Reply(id,403,new{error="COMMAND_NOT_ALLOWED"});return;}
         if(operation is not null){Reply(id,429,new{error="BUSY"});return;}
@@ -157,9 +228,11 @@ public partial class MainWindow : Window {
         SecureString? entered=null;
         try{
             object result;
+            bool definition=false;
             if(request.Command=="profiles")result=await Task.Run(()=>currentService.List(request.Payload),cts.Token);
             else{
                 var typed=currentService.Parse(request.Command!,request.Payload);
+                definition=typed is StructureRequest {Section:"ddl"};
                 var profile=await Task.Run(()=>currentService.Find(typed.ProfileId),cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
                 if(request.Command is "test" or "diagnostics"){
@@ -177,22 +250,40 @@ public partial class MainWindow : Window {
                 if(request.Command=="test")session.Start(profile,entered!);
                 else if(request.Command!="diagnostics")session.Touch();
             }
-            cts.Token.ThrowIfCancellationRequested();Reply(id,200,result);
+            cts.Token.ThrowIfCancellationRequested();Reply(id,200,result,definition);
         }catch(Exception ex){
             if(!cts.IsCancellationRequested||request.Command is "test" or "diagnostics")ClearSession();
             var code=ex switch{PolicyException p=>p.Code,OracleException o=>$"ORA-{o.Number:D5}",OperationCanceledException=>"TIMEOUT_OR_CANCELLED",JsonException=>"INVALID_CONFIGURATION",IOException or UnauthorizedAccessException=>"CONFIGURATION_UNREADABLE",_=>"REQUEST_FAILED"};
             Reply(id,400,new{error=code});
         }finally{entered?.Dispose();password=null;operation=null;operationId=null;if(closing&&!initializing)FinishClose();}
     }
-    void Reply(string id,int status,object data){
+    void Reply(string id,int status,object data,bool definition=false){
         if(closing||!Trusted(Browser.Source?.AbsoluteUri))return;
         try{
-            var json=JsonSerializer.Serialize(new{id,status,data},ReadOnlyOperations.StrictJson);
+            var ticket=definition?Ddl.Remember(JsonSerializer.SerializeToElement(data,ReadOnlyOperations.StrictJson)):null;
+            var json=JsonSerializer.Serialize(new{id,status,data,ticket},ReadOnlyOperations.StrictJson);
             if(Encoding.UTF8.GetByteCount(json)>ResponseLimit)json=JsonSerializer.Serialize(new{id,status=413,data=new{error="RESPONSE_TOO_LARGE"}},ReadOnlyOperations.StrictJson);
             Browser.CoreWebView2.PostWebMessageAsJson(json);
         }catch{/* renderer closed; never log request data */}
     }
-    void OnClosing(object? sender,CancelEventArgs e){
+    bool checkingDrafts,confirmedClose;
+    async void OnClosing(object? sender,CancelEventArgs e){
+        if(checkingDrafts){e.Cancel=true;return;}
+        if(!confirmedClose&&!allowClose&&!closing&&!initializing&&Trusted(Browser.Source?.AbsoluteUri)){
+            // Cancel this request before awaiting. Read one Boolean, never document contents.
+            e.Cancel=true;
+            checkingDrafts=true;
+            bool warn=true;
+            try{
+                var result=await Browser.CoreWebView2.ExecuteScriptAsync("window.odmsHasDrafts?.()").WaitAsync(TimeSpan.FromSeconds(2));
+                warn=result!="false";
+            }catch{ /* Renderer unavailable: let the user decide. */ }
+            checkingDrafts=false;
+            if(warn&&MessageBox.Show(this,"工作區可能有尚未儲存的資料、範本或 SQL。關閉後將會遺失。繼續關閉？","ODMS",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            confirmedClose=true;
+            await Dispatcher.InvokeAsync(Close);
+            return;
+        }
         sessionTimer.Stop();ClearSession();
         if(allowClose){WindowPreferences.Save(this,dataDirectory);Browser.Dispose();return;}
         if(initializing||operation is not null){e.Cancel=true;closing=true;operation?.Cancel();HostStatus.Text="正在取消唯讀請求並安全關閉…";return;}

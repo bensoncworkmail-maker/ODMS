@@ -1,0 +1,44 @@
+#ui .x18 button.pri,dialog.x18 button.pri{background:#08766d;color:white;border-color:#08766d}
+#wfGuide,#guide27,#rc27Toggle{display:none!important}
+#ui .x18 h2{font-size:20px}
+#ui .x18 #body18 section{border-radius:13px}
+#ui .x18 button[data-start19]{line-height:1.9;color:#144b50;border-color:#c9e6e2}
+#ui .x18 button[data-start19]:hover{border-color:#128778;box-shadow:0 4px 12px #08766d14}
+#ui .x18 progress{accent-color:#08766d}
+
+
+#ui [data-layout="1"]{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;background:linear-gradient(110deg,#fff,#e0f7f1)}
+
+#ui [data-layout="2"]{margin:14px 0 6px;font-size:24px}
+
+#ui [data-layout="3"]{margin:4px 0 18px;color:#476273}
+
+#ui [data-layout="4"]{width:160px;flex-shrink:1}
+
+#ui [data-layout="5"]{display:block;width:100%;height:auto;max-height:155px;fill:initial;stroke:none}
+
+#ui [data-layout="6"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}
+
+#ui [data-layout="7"]{text-align:left;padding:14px;height:auto;display:block;background:linear-gradient(110deg,#f1faf8,white)}
+
+#ui [data-layout="8"]{width:100%}
+
+:host{display:block;background:#f5f8f9;font:14px "Segoe UI","Microsoft JhengHei",sans-serif}
+
+body.desktop{height:100%;overflow:auto}
+
+#ui .top{max-width:100%}
+
+#ui .x18 .hero18{min-height:0}
+
+@container (max-width:1120px) {
+ body.desktop.autoRail{--rail:66px}
+ body.autoRail #side .navText,body.autoRail #side .navLabel{display:none}
+}
+@container (max-width:740px) {
+ body.desktop{--rail:0px}
+ body.desktop #ui #side{display:none}
+ body.desktop.openNav #ui #side{display:flex;width:224px}
+ #ui .top{gap:4px;padding:0 8px}
+ #ui .top #look{max-width:110px}
+}

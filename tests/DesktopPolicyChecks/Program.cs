@@ -7,13 +7,23 @@ try {
     void Reject(Action action,string label){try{action();}catch(PolicyException){Console.WriteLine("PASS "+label);return;}catch(JsonException){Console.WriteLine("PASS "+label);return;}throw new Exception("Expected rejection: "+label);}
     void RejectCode(Action action,string code,string label){try{action();}catch(PolicyException ex) when(ex.Code==code){Console.WriteLine("PASS "+label);return;}throw new Exception("Expected "+code+": "+label);}
     JsonElement Payload(string value){using var d=JsonDocument.Parse(value);return d.RootElement.Clone();}
+    Check(new[]{"ODMS_DDL.zip","ODMS_AI_Context.zip","ODMS_AI_Context.md","table.sql","list.csv","report.json","impact.txt"}.All(DesktopDownloadPolicy.Allows),"reviewed download formats");
+    Check(!new[]{"other.zip","ODMS_DDL.zip.exe","odms_ddl.zip","../ODMS_DDL.zip","ODMS_DDL.md","report.html","file:report.sql"}.Any(DesktopDownloadPolicy.Allows),"reject unrelated archives, paths and unapproved downloads");
+    Check(new[]{"ODMS_DDL (1).zip","ODMS_DDL_20261223_115402.zip","ODMS_DDL_20261223_115402 (2).zip"}.All(DesktopDownloadPolicy.Allows),"DDL timestamps and duplicate names");
+    Check(!new[]{"ODMS_DDL_20260231_010203.zip","ODMS_DDL_20261223_246000.zip","ODMS_DDL (0).zip","ODMS_AI_Context (1).zip","ODMS_DDL_new.zip","ODMS_DDL_20261223_115402.zip.exe","..\\ODMS_DDL.zip"}.Any(DesktopDownloadPolicy.Allows),"reject invalid DDL names and unrelated variants");
     Check(service.LoadProfiles().Count==0,"missing profiles => offline only");
     Check(!DesktopReadService.Allows("pilot/run")&&!DesktopReadService.Allows("execute")&&!DesktopReadService.Allows("sql")&&!DesktopReadService.Allows("profiles/save")&&!DesktopReadService.Allows("profiles/delete"),"execution / arbitrary SQL absent from allowlist");
+    Check(!MetadataBrowser.FullSource(new Profile{ProceduresView="HR.FILTERED"})&&!MetadataBrowser.FullSource(new Profile{ArgumentsView="HR.FILTERED"}),"filtered routine metadata blocks source search");
     Check(MetadataBrowser.DdlType("PACKAGE BODY")=="PACKAGE_BODY"&&MetadataBrowser.DdlType("DATABASE LINK")==null&&MetadataBrowser.DdlType("USER")==null,"DDL fixed safe types");
     Check(!MetadataBrowser.DdlAllowed(new Profile{ProceduresView="HR.FILTERED"},"PACKAGE",null)&&!MetadataBrowser.DdlAllowed(new Profile(),"TABLE","P1"),"DDL policy excludes custom metadata and subobjects");
     Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"ddl\"}")) is StructureRequest { Offset:0 },"DDL typed request");
     Reject(()=>service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"ddl\",\"offset\":100}")),"DDL nonzero page rejected");
     Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"relationships\"}")) is StructureRequest,"relationships typed request");
+    Check(service.Parse("structure",Payload("{\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"errors\"}")) is StructureRequest,"errors typed request");
+    Check(service.Parse("catalog",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"searchMode\":\"source\",\"query\":\"ABC\"}")) is CatalogRequest { SearchMode:"source" },"source search typed");
+    Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA",null,"A",0,"sql")),"unknown search mode");
+    Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA",null," ",0,"source")),"empty source scan");
+    Reject(()=>MetadataBrowser.Validate(new CatalogRequest(null,"HR_SCHEMA","TABLE","X",0,"column")),"ambiguous scope");
     Check(DesktopReadService.Allows("catalog")&&DesktopReadService.Allows("structure"),"metadata catalog and structure allowlisted");
     Check(service.Parse("catalog",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"objectType\":\"PACKAGE BODY\",\"query\":\"PKG\",\"offset\":100}")) is CatalogRequest { Offset:100 },"catalog typed pagination");
     Check(service.Parse("structure",Payload("{\"profileId\":\"DEV_READ\",\"owner\":\"HR_SCHEMA\",\"objectId\":123,\"section\":\"source\"}")) is StructureRequest { Offset:0 },"structure typed source");

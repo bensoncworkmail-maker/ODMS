@@ -1,4 +1,5 @@
 """Phase 4B UI mock; exercises confirmation, modes and result rendering, not real authorization or Oracle."""
+from browser_test_support import fixture_csp
 from browser_test_support import launch_chromium, temp_path
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -17,7 +18,7 @@ if(key==='pilot/prepare'){if(body.mode==='COMMIT_ON_SUCCESS'&&!mockReceipt)retur
 if(key==='pilot/run'){const commit=body.confirmation.startsWith('COMMIT DEV ');if(!commit&&!mockUnknown)mockReceipt=true;if(commit)mockReceipt=false;d={identity:mockResponses.test.identity,batchId:body.planId,mode:commit?'COMMIT_ON_SUCCESS':'ROLLBACK_ONLY',status:mockUnknown?'UNKNOWN':commit?'COMMIT_ACKNOWLEDGED':'ROLLBACK_ACKNOWLEDGED',error:null,notAttempted:0,rows:[{sourceRow:2,status:'CALL_OK',error:null,outputs:{P_RESULT:'0'}}]};}return {ok:true,json:async()=>d};};""".replace('RESP',json.dumps(responses))
 html=html.replace("if(ODMS_EDITION==='legacy'&&location.origin===origin){const m=/^#odms=([A-F0-9]{64})$/.exec(location.hash);if(m){token=m[1];history.replaceState(null,'',location.pathname);}}", "token='"+'A'*64+"';").replace('<script>','<script>'+mockjs+'</script><script>',1)
 with sync_playwright() as pw:
- b=launch_chromium(pw);page=b.new_page(viewport={'width':1440,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html)
+ b=launch_chromium(pw);page=b.new_page(viewport={'width':1440,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(fixture_csp(html))
  page.click('#sampleBtn');page.evaluate("$('proc').value='ODMS_TEST.P_PROBE';S.params=[{name:'P_STAFF_ID',mode:'IN',type:'VARCHAR2',source:'column',column:'0',constant:'',id:uid()},{name:'P_RESULT',mode:'OUT',type:'NUMBER',source:'null',column:'',constant:'',id:uid()}];$('targetEnv').value='DEV';$('tx').value='rollback';$('caseId').value='DEV-TEST';S.selected=new Set([0]);")
  page.click('#dbOpen');page.select_option('#dbProfile','DEV_EXEC');page.click('#dbTest');expect(page.locator('#pilotCard')).to_be_visible();expect(page.locator('#pilotMode')).to_have_value('ROLLBACK_ONLY');assert page.evaluate("$('pilotMode').options[1].disabled");print('PASS no commit option without explicit server approval')
  page.evaluate('mockApproved=true');page.click('#dbProfiles');page.select_option('#dbProfile','DEV_EXEC');page.click('#dbTest');expect(page.locator('#pilotCard')).to_be_visible();assert not page.evaluate("$('pilotMode').options[1].disabled");expect(page.locator('#pilotMode')).to_have_value('ROLLBACK_ONLY');print('PASS approved routine still defaults rollback')
