@@ -71,7 +71,7 @@ class Baseline(unittest.TestCase):
             self.assertIsNone(xml.find('.//Version'))
 
     def test_editions(self):
-        for name in ['Version.props', 'CHANGELOG.md', 'tools/build-webui.py', 'ODMS_Offline.html', 'Connector/wwwroot/index.html']:
+        for name in ['Version.props', 'CHANGELOG.md', 'tools/build-webui.py', 'tools/review_bundle.py', 'ODMS_Offline.html', 'Connector/wwwroot/index.html']:
             target = self.root/name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT/name, target)
