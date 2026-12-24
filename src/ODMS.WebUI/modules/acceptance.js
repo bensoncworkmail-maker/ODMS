@@ -329,14 +329,14 @@ const acceptanceDesk=(()=>{
  const legacy=checklist(phase2g,'2G'),walk=checklist(phase2h,'2H');
  function simulate(root,n){
     const path=el('pre'),steps=box('wfSteps'),run=btn('開始演練',()=>show(true),'go');
-    const source=select(['PR #3 · 固定 RC27','PR #3 · 最新預覽','main · 唯讀預覽'],0,()=>show());
+    const source=select(['PR #3 · 固定 RC27.1','PR #3 · 最新預覽','main · 唯讀預覽'],0,()=>show());
     const mode=select(['F　完整驗收','僅預覽','R　重試失敗項目'],n===92?1:n===99?2:0,()=>show());
     const env=select(['乾淨工作目錄','版本不符','有未提交修改','剪貼簿已有內容','多螢幕 DPI 待驗','相同提交有可重試失敗','提交已變更'],
         ({94:1,95:2,96:3,97:4,99:5})[n]||0,()=>show());
     const reset=()=>{source.selectedIndex=mode.selectedIndex=env.selectedIndex=0;show()};
     function show(start=false){
         const e=env.selectedIndex,m=mode.selectedIndex,s=source.selectedIndex;
-        path.textContent='%LOCALAPPDATA%\\ODMS-'+(s?'Preview\\'+(s===1?'PR-3':'main'):'Acceptance\\RC27-'+build())+
+        path.textContent='%LOCALAPPDATA%\\ODMS-'+(s?'Preview\\'+(s===1?'PR-3':'main'):'Acceptance\\RC27.1-'+build())+
             '\n'+(s?'啟動前取回並核對版本':version()+' · '+build())+' · 隔離設定';
         const block=e===1?'版本不符，請重新取得指定版本。':e===2?'保留既有修改，改用新目錄。':
             e===6?'提交已變更，請重新完整驗收。':s&&m!==1?'此來源只開放預覽。':
@@ -416,6 +416,7 @@ const acceptanceDesk=(()=>{
  }
 
  function evidence(root,run){
+    if(window.openReview19)root.append(row(btn('2I.101–200',()=>window.openReview19(),'go'),el('small','RC27.1 · 方案 C · 200 項隔離走查')));
     root.append(row(...['自動驗收','人工走查','放行與下一步','2H 人工走查','Windows 演練','視覺基準'].map((s,i)=>btn(s,()=>{view=i;draw()},view===i?'active':''))));
     if(view===1){root.append(legacy.manualPanel());return}
     if(view===3){root.append(walk.manualPanel());return}

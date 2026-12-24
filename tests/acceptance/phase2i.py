@@ -119,6 +119,79 @@ def exercise():
         jump(10)
         assert ev('document.documentElement.scrollWidth<=innerWidth+1')
         assert not errors,errors
+        page.set_viewport_size({'width':1440,'height':900})
+        jump(1)
+        # The v19 dialog has two independent synthetic surfaces. Exercise both without
+        # changing actual drafts, local preferences or issuing a WebView request.
+        snapshot = """()=>JSON.stringify([requests.length,{...localStorage},odmsDocumentStats()])"""
+        before=ev(snapshot)
+        hit('2I.101–200')
+        review=page.locator('#review19')
+        expect(review.locator('#newer #screen18')).to_be_visible(timeout=20000)
+        ev("""()=>{window.shell19=document.querySelector('.reviewShell').shadowRoot;
+            window.pane19=shell19.querySelector('#newer .surface').shadowRoot}""")
+        def scenario(n):
+            ev("""i=>{
+                const q=shell19.querySelector('#q')
+                shell19.querySelector('#catalog').click()
+                q.value='2I.'+i
+                q.dispatchEvent(new Event('input'))
+                const matches=shell19.querySelectorAll('#list button')
+                if(matches.length!==1||+matches[0].dataset.number!==i)throw Error('catalog '+i)
+                matches[0].click()
+            }""",n)
+            assert not errors,(n,errors)
+            assert ev("shell19.querySelector('#current b').textContent")=='2I.'+str(n)
+        for i in range(101,201):
+            scenario(i)
+            if i==107:
+                expect(review.locator('#older #stage')).to_be_visible()
+            if i in [101,107,118,123,138,142,154,161,171,181,197,200]:
+                shot(str(i))
+        scenario(138)
+        def action(name):
+            review.locator('#newer').get_by_role('button',name=name,exact=True).first.click()
+        action('確認套用')
+        assert ev("pane19.getElementById('ce2x1').value")=='Annie'
+        scenario(140)
+        action('送至 SQL 編輯器')
+        assert 'INSERT' in ev("pane19.getElementById('code18').value")
+        scenario(118)
+        action('開啟編輯器')
+        assert 'JOIN' in ev("pane19.getElementById('code18').value")
+        scenario(197)
+        review.locator('#newer #pop18 input').first.check()
+        expect(review.locator('#newer #pop18')).to_contain_text('待確認 6')
+        scenario(198)
+        action('執行 12 輪')
+        expect(review.locator('#newer #pop18')).to_contain_text('12 輪 · 0 個頁面錯誤',timeout=90000)
+        scenario(199)
+        review.locator('#record').click()
+        review.locator('#mark #status').select_option('FAIL')
+        review.locator('#ok').click()
+        expect(review.locator('#err')).to_contain_text('請填寫原因')
+        review.locator('#mark textarea').fill('fixture')
+        review.locator('#ok').click()
+        expect(review.locator('#pct')).to_have_text('1 / 200')
+        review.locator('#catalog').click()
+        with page.expect_download() as export:
+            review.locator('#save').click()
+        data=json.loads(export.value.path().read_text(encoding='utf-8'))
+        assert len(data['records'])==200 and data['records'][198]['status']=='FAIL'
+        def upload(record):
+            review.locator('#library #file').set_input_files({
+                'name':'review.json','mimeType':'application/json',
+                'buffer':json.dumps(record).encode()})
+        upload(dict(data,records=data['records'][:-1]))
+        expect(review.locator('#library #msg')).to_contain_text('無法匯入')
+        upload(data)
+        expect(review.locator('#library #msg')).to_contain_text('已匯入')
+        review.locator('#library [data-dismiss]').click()
+        review.locator('#leave').click()
+        assert ev(snapshot)==before
+        assert not errors,errors
+        print('PASS 2I.101-200, v19 flows, review round trip and isolation')
+
         browser.close()
         print('2I.1-100 routes and cross-workspace flows PASS')
 

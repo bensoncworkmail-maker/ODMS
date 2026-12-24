@@ -12,7 +12,7 @@ window.startWorkbench((dev, routeBase, screen) => {
   const toggle = document.createElement('button');
   toggle.id = 'rc27Toggle';
   toggle.title = '方案 C 工作區與 2I 走查';
-  toggle.textContent = 'RC27';
+  toggle.textContent = 'RC27.1';
   $('look').before(toggle);
   function baseGo(k) {
     bypass = true;
@@ -25,7 +25,7 @@ window.startWorkbench((dev, routeBase, screen) => {
   function setMode(desk, k = 'start') {
     enabled = !!desk;
     activeDesk = desk;
-    toggle.textContent = desk ? '原版' : 'RC27';
+    toggle.textContent = desk ? '原版' : 'RC27.1';
     toggle.setAttribute('aria-pressed', String(enabled));
     if (desk) desk.go(k);else baseGo(k);
   }
@@ -39,7 +39,7 @@ window.startWorkbench((dev, routeBase, screen) => {
       route = k => document.dispatchEvent(new CustomEvent('odms-route', {
         detail: k
       })),
-      D = phase2i;
+      D = phase2i.slice(0,100);
     let api,
       sheet = null,
       lastDraft,
@@ -186,7 +186,7 @@ window.startWorkbench((dev, routeBase, screen) => {
         x.classList.toggle('active', x.dataset.go === k);
         if (x.dataset.go !== k) x.removeAttribute('aria-current');else x.setAttribute('aria-current', 'page');
       });
-      $('stage').innerHTML = '<div class="x18" id="screen18">' + r('<h2>' + names[k] + '</h2>', tag(k === 'evidence' || k === 'visual' ? '唯讀對照' : demo ? '合成演練 · 離線' : '僅編輯 · 不執行'), sp, b('2I 走查', index, '', 'id="index27"'), b('原有工具', () => older()), b('更多 ⋯', menu)) + '<div id="guide27"></div><div id="body18"></div></div>';
+      $('stage').innerHTML = '<div class="x18" id="screen18">' + r('<h2>' + names[k] + '</h2>', tag(k === 'evidence' || k === 'visual' ? '唯讀對照' : demo ? '合成演練 · 離線' : '僅編輯 · 不執行'), sp, b('2I.101–200',()=>window.openReview19(),'pri'), b('2I 走查', index, '', 'id="index27"'), b('原有工具', () => older()), b('更多 ⋯', menu)) + '<div id="guide27"></div><div id="body18"></div></div>';
       if (demo) {
         guide(N);
         $('screen18').classList.toggle('narrow27', N === 10);
@@ -230,7 +230,7 @@ window.startWorkbench((dev, routeBase, screen) => {
         star = star.includes(k) ? star.filter(t => t !== k) : [...star, k];
         home();
       }), b(names[k], () => go(k), 'sp'), b('→', () => go(k)));
-      paint('<div class="hero18 card">' + r(tag('RC27　／　方案 C'), sp, b('自訂首頁', custom)) + '' + (demo ? '<h2>繼續處理員工資料</h2><p>DEMO.T_STAFF　·　' + rows.length + ' 列　·　' + fields.length + ' 欄　·　只產生草稿</p>' : '<h2>工作首頁</h2><p>從目前批次繼續，或建立 SQL 草稿。</p>') + r(b('繼續批次 →', () => go('batch'), 'pri'), b('＋ 建立 SQL', () => newDoc('新查詢', '')), b('貼上資料', openPaste), b('搜尋工作區', search)) + '</div>' + h('常用操作') + '<div class="tiles">' + star.map((k, i) => b(['◫　', '〈 〉　', '▤　', '☷　'][i % 4] + names[k] + '　↗', () => go(k))).join('') + '</div><div class="cols even27"><div>' + (homeFlags[0] ? card(h('最近使用') + recent.map(item).join('')) : '') + '</div><div>' + (homeFlags[1] ? card(r(h('最近草稿'), sp, sub('本次工作階段')) + docs.map((d, i) => b(d.name + '　·　' + d.text.split('\n')[0].slice(0, 36), () => {
+      paint('<div class="hero18 card">' + r(tag('RC27.1　／　方案 C'), sp, b('自訂首頁', custom)) + '' + (demo ? '<h2>繼續處理員工資料</h2><p>DEMO.T_STAFF　·　' + rows.length + ' 列　·　' + fields.length + ' 欄　·　只產生草稿</p>' : '<h2>工作首頁</h2><p>從目前批次繼續，或建立 SQL 草稿。</p>') + r(b('繼續批次 →', () => go('batch'), 'pri'), b('＋ 建立 SQL', () => newDoc('新查詢', '')), b('貼上資料', openPaste), b('搜尋工作區', search)) + '</div>' + h('常用操作') + '<div class="tiles">' + star.map((k, i) => b(['◫　', '〈 〉　', '▤　', '☷　'][i % 4] + names[k] + '　↗', () => go(k))).join('') + '</div><div class="cols even27"><div>' + (homeFlags[0] ? card(h('最近使用') + recent.map(item).join('')) : '') + '</div><div>' + (homeFlags[1] ? card(r(h('最近草稿'), sp, sub('本次工作階段')) + docs.map((d, i) => b(d.name + '　·　' + d.text.split('\n')[0].slice(0, 36), () => {
         di = i;
         go('editor');
       }, 'list')).join('')) : '') + (homeFlags[2] ? card(r(h('範本捷徑'), sp, b('範本庫', () => go('templates'))) + (demo ? b('依鍵查詢　·　DEMO.T_STAFF', () => newDoc('依鍵查詢', sql0), 'list') : b('開啟範本', () => go('templates'), 'list'))) : '') + '</div></div>');
@@ -1062,7 +1062,7 @@ window.startWorkbench((dev, routeBase, screen) => {
         generator: 'SQL Generator',
         compare: '比較與快照'
       }[k] + '　' + tag(v + ' %', v > 3 ? 'warn' : '') + '</summary>' + sub('示圖為 Linux Chromium 本次截圖及差異圖，百分比採 Windows 實測。') + '<div class="cols even27">' + images[k].map(x => '<img src="data:image/jpeg;base64,' + x + '">').join('') + '</div></details>').join(''));
-      if (panel === 5) z = card(h('RC26.1 · 分層判定') + table(['類別', '結果', '依據'], [['自動回歸', tag('PASS'), 'D01–D200 · 32 組版面無警示'], ['視覺覆核', tag('REVIEW', 'warn'), '3 組偏差、4 組環境差異、4 組缺基準'], ['實機整合', tag('NOT RUN', 'warn'), 'Oracle 19c、跨螢幕 DPI、本機剪貼簿待測'], ['正式發布', tag('BLOCKED', 'bad'), '簽章、乾淨 VM、安裝及回復']]) + note('RC27 仍為提案。未執行正式驗收，未批准任何基準。'));
+      if (panel === 5) z = card(h('RC26.1 · 分層判定') + table(['類別', '結果', '依據'], [['自動回歸', tag('PASS'), 'D01–D200 · 32 組版面無警示'], ['視覺覆核', tag('REVIEW', 'warn'), '3 組偏差、4 組環境差異、4 組缺基準'], ['實機整合', tag('NOT RUN', 'warn'), 'Oracle 19c、跨螢幕 DPI、本機剪貼簿待測'], ['正式發布', tag('BLOCKED', 'bad'), '簽章、乾淨 VM、安裝及回復']]) + note('歷史紀錄僅供核對，未批准任何基準。'));
       if (panel === 6) z = card(h('一鍵驗收 · 離線演練') + r(sel(['完整驗收', '版本不符', '有未提交修改', '剪貼簿佔用', '同提交失敗重試'], 0, () => {}, 'cmd18'), b('開始演練', () => {
         $('out18').innerHTML = note(['建立隔離目錄 → 核對 SHA → 建置 → 測試 → 輸出報告', '停止 · 版本不符，保留原始資料夾', '停止 · 保留本機修改', '保留剪貼簿內容 → NOT RUN → 另行覆核', '只重試合資格失敗項目，仍需完整驗收'][$('cmd18').selectedIndex]);
       }, 'pri'), b('測試實驗室', () => go('lab'))) + sub('不執行 Git、CMD 或資料庫操作。') + '<div id="out18"></div>');
@@ -1262,7 +1262,7 @@ window.startWorkbench((dev, routeBase, screen) => {
     function exportWalk() {
       if (confirm('確認備註不含敏感資料並有權匯出？')) saveFile('ODMS_2I.json', JSON.stringify({
         schema: 'ODMS.v18',
-        version: '3.1.0-rc.27',
+        version: '3.1.0-rc.27.1',
         records: review16
       }, null, 2));
     }
@@ -1317,7 +1317,7 @@ window.startWorkbench((dev, routeBase, screen) => {
       }
     };
   }
-  const review16 = phase2i.map((_, i) => ({
+  const review16 = phase2i.slice(0,100).map((_, i) => ({
     id: i + 1,
     s: 'REVIEW',
     note: ''

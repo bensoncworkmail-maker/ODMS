@@ -59,6 +59,7 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
             raise SystemExit('Unexpected RC26.1 historical image bundle')
         workbench="const phase2i="+(ui/"phase2i.json").read_text(encoding="utf-8")+";\nconst rc261Runs="+(ui/"rc261-runs.json").read_text(encoding="utf-8")+";\n"
         scripts.append(('workbench.js',workbench+(ui/'modules/workbench.js').read_text(encoding='utf-8')))
+        scripts.append(('rehearsal.js',(ui/'modules/rehearsal.js').read_text(encoding='utf-8')))
         target=output.parent;write(target/'edition.js',code);write(target/'styles.css',css+'\n'+(ui/'styles/desktop.css').read_text(encoding='utf-8')+'\n'+(ui/'styles/navigation.css').read_text(encoding='utf-8')+'\n'+(ui/'styles/workbench.css').read_text(encoding='utf-8'))
         for name,body in scripts:write(target/name,body)
         js='\n'.join('<script src="'+name+'"></script>' for name in ['edition.js']+[n for n,_ in scripts]);styles='<link rel="stylesheet" href="styles.css">';csp="script-src 'self'"
@@ -76,6 +77,9 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
     build='__ODMS_HOST_REVISION__' if edition=='legacy' else 'unknown'
     if edition=='offline':
         build=hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]
+    if edition=="desktop":
+        from review_bundle import review_bundle
+        review_bundle(ui,text.replace("__BUILD__",build),scripts,write,target)
     write(output,text.replace('__BUILD__',build))
 if errors:
     raise SystemExit('\n'.join(errors+['Regenerate with python tools/build-webui.py and review the diff.']))

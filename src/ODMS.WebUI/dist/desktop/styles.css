@@ -1172,3 +1172,5 @@ dialog.x18.max{width:96vw;max-height:96vh;height:96vh}
 #guide27:not(:empty){padding:8px 12px;background:#eff7f7;border-radius:10px;margin:8px 0}
 #list27{max-height:60vh}
 #seek18{width:100%}
+#review19 {width:100vw;height:100vh;max-width:100vw;max-height:100vh;padding:0;border:none;margin:0;overflow:hidden;border-radius:0}
+#review19 .reviewShell {height:100%;width:100%}
