@@ -46,7 +46,7 @@ for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.htm
         for feature in ('workflow','acceptance'):
             body=(ui/'modules'/(feature+'.js')).read_text(encoding='utf-8')
             if feature=='acceptance':
-                body="const phase2g="+(ui/'phase2g.json').read_text(encoding='utf-8')+";\n"+body
+                body="const phase2h="+(ui/"phase2h.json").read_text(encoding="utf-8")+";\nconst phase2g="+(ui/'phase2g.json').read_text(encoding='utf-8')+";\n"+body
             scripts.append((feature+'.js',body))
         scripts.append(('development.js',(ui/'modules/development.js').read_text(encoding='utf-8')))
         scripts.append(('batch-studio.js',(ui/'modules/batch-studio.js').read_text(encoding='utf-8')))

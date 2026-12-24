@@ -191,7 +191,7 @@ function statement(r,seen,warn){
     g.head=h;g.values=a.map(r=>r.map(v=>String(v??'')));g.sel=a.map(()=>true);resetColumns();close();redraw()
  }
  // Stage mismatches without changing the document or its undo history.
- function reviewPaste(rows,names,first){
+ function reviewPaste(rows,names,first,scene=0){
     const doc=g, cols=g.cols, list=el('div',undefined,'mapList'), preview=el('div',undefined,'mapList');
     const info=el('p'); info.setAttribute('role','status');
     const byPosition=()=>cols.map((_,i)=>i<names.length?i:-1);
@@ -256,7 +256,12 @@ function statement(r,seen,warn){
     left.append(targets,list,info);right.append(sources,preview);
     pair.append(left,right);modal.classList.add('pasteReview');
     modal.replaceChildren(head,pair,foot);
-    draw(map)
+    if(scene===44)map=byPosition();
+    if(scene===45)map[1]=map[0];
+    if(scene===46)map[1]=-1;
+    draw(map);
+    if(scene===47)sources.querySelector('input').click();
+    if(scene===48)head.lastChild.previousSibling.click()
  }
  function paste(v=''){
     let first=false,sep=0;const a=field(v,()=>{},'從 Excel 貼上資料',true);
@@ -865,5 +870,42 @@ function statement(r,seen,warn){
     }
     if(g?.stale&&stage.querySelector('.devDoc')){revision++;preview([]);feedback.textContent=g.notice}
  });
- return {hub,render,editor,put,templates,fromBatch,create,hasDrafts:()=>dirty}
+ // Walkthroughs use separate, labelled local documents and the same editing/validation paths.
+ function walkthrough(n){
+    if(n>=11&&n<=20){
+        const samples=[
+            'SELECT |\n       FROM DEMO.T_SAMPLE\n      WHERE DEPARTMENT_ID = 10\n   ORDER BY NAME;',
+            "|select 'where', q'[it''s from]'\nFROM DUAL; -- select\nselect 2 FROM DUAL;",
+            'SELECT |OLD_NAME|, PERSON_ID FROM DEMO.T_SAMPLE;',
+            'SELECT t.| FROM DEMO.T_SAMPLE t;', 'SELECT NAME| FROM DEMO.T_SAMPLE;',
+            'SELECT |NAME| FROM DEMO.T_SAMPLE ORDER BY NAME;',
+            "|select q'[from where]', NAME from DEMO.T_SAMPLE; -- select|",
+            'SELECT | FROM DEMO.T_SAMPLE;', '|', 'SELECT NAME |FROM DEMO.T_SAMPLE;'
+        ];
+        const sample=samples[n-11],text=sample.replaceAll('|',''),start=sample.indexOf('|'),end=Math.max(start,sample.lastIndexOf('|')-1);
+        const old=drafts.find(d=>d.demo===n);
+        if(old){current=old;go('editor');return}
+        if(drafts.length>=10){alert('最多 10 個草稿，請先關閉一個。');return}
+        current={name:'演練 2H.'+n,demo:n,text,base:n===20?'SELECT * FROM DEMO.T_SAMPLE;':text,cursor:start,end};
+        drafts.push(current);go('editor');
+        if(n===19)stage.querySelector('.wfSide .wfRow button:last-child')?.click();
+        if(n===20)workflow.compare(current.base,text,current.name);
+        return
+    }
+    if(n<41||n>50)return;
+    const sample=sheets.find(s=>s.demo&&!s.stale);
+    if(!sample){
+        const rows=['PERSON_ID','NAME'].map(name=>[name,'VARCHAR2',80,80,'B',null,null,'N']);
+        if(!create({rows,name:'DEMO.T_SAMPLE',scope:'walkthrough-2h'}))return;
+        g.demo=true;g.name='演練 · DEMO.T_SAMPLE'
+    }else g=sample;
+    go('generator');
+    if(n===41)return;
+    const names=['PERSON_ID','NAME',...Array.from({length:7},(_,i)=>'COL_'+(i+3))];
+    const values=['S001','DEMO','3','4','5','6','7','8','9'];
+    if(n===43||n===44){names.reverse();values.reverse()}
+    reviewPaste([values],names,true,n)
+ }
+
+ return {walkthrough,hub,render,editor,put,templates,fromBatch,create,hasDrafts:()=>dirty}
 }

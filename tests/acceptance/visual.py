@@ -195,9 +195,10 @@ def exercise(out):
         p.click('#stage [data-go=s2]')
         passed('collect')
         visit('results')
+        p.get_by_role('button',name='模擬工具',exact=True).click()
         p.click('#bsDemo')
         snap('results')
-        p.locator('.bsDialog details summary').first.click()
+        p.locator('.bsDialog .demo16 details summary').first.click()
         p.fill('#bsLabel1','已覆核')
         expect(p.locator('.bsScroll')).to_contain_text('已覆核')
         p.keyboard.press('Escape')
@@ -368,8 +369,8 @@ def exercise(out):
         expect(p.locator('#metaBtn')).to_be_hidden()
         assert p.locator('.batchActions button.primary:visible').count()==1
         assert p.evaluate("""()=>{const next=document.querySelector('#batchNext'),s=getComputedStyle(next);
-            return s.backgroundColor==='rgb(8, 120, 110)' && next.offsetHeight>=36 &&
-            s.borderRadius==='8px' && next.getBoundingClientRect().bottom<=innerHeight &&
+            return s.backgroundColor==='rgb(8, 119, 108)' && next.offsetHeight>=36 &&
+            s.borderRadius==='7px' && next.getBoundingClientRect().bottom<=innerHeight &&
             getComputedStyle(document.querySelector('#side')).backgroundColor==='rgb(17, 47, 64)'}""")
         passed('RC19 shell')
         p.click('#stage [data-go=s0]')

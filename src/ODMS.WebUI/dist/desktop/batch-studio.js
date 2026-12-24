@@ -350,7 +350,7 @@ window.batchStudio=(()=>{
             const draft=btn('建立修正草稿',correction,'wfFix');draft.disabled=!rolledBack||!visible.some(failed)||linked!==S.lastRun||!S.generated;
             summary.append(el('small','Batch ID · '+linked.id),btn('核對與日誌',journal),draft)
         }
-        view.append(summary);
+        view.prepend(summary);
         if(codes.length)view.append(details('錯誤代碼 · '+codes.length,...[...new Set(codes)].slice(0,100).map(c=>el('p',c+' × '+codes.filter(x=>x===c).length))));
         const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
         for(const c of cols)head.append(el('th',c));
@@ -459,13 +459,22 @@ window.batchStudio=(()=>{
     demoRule.onchange=demoFailure.onchange=()=>{if(example)demo()};
     for(const x of [search,status,filter,only.firstChild,...labels])x.oninput=render;
     rawText.oninput=()=>{resetLink();records=[];example=false;notice.replaceChildren();render()};
-    dialog.replaceChildren(row(el('h2','結果分析'),gap(),expand,btn('關閉',dismiss)),rawText,
-        row(btn('分析結果',analyze,'bsAnalyze'),gap(),btn('複製表格',()=>exportRows(false)),btn('匯出 CSV',()=>exportRows(true),'bsExport')),
-        row(btn('載入 53 筆模擬結果',demo,'bsDemo'),demoRule,demoFailure),
-        details('自訂回傳值說明',row(...labels)),row(search,status,only,filter),notice,view);
+    const log=details('原始日誌',rawText,row(btn('分析結果',analyze,'bsAnalyze')));
+    log.open=true;
+    const examples=details('模擬資料與回傳值',row(btn('載入 53 筆模擬結果',demo,'bsDemo'),demoRule,demoFailure),
+        details('自訂回傳值說明',row(...labels)));
+    log.classList.add('log16');examples.classList.add('demo16');
+    const reset=btn('重設篩選',()=>{
+        status.selectedIndex=filter.selectedIndex=0;only.firstChild.checked=false;search.value='';render()
+    });
+    dialog.replaceChildren(row(el('h2','結果分析'),badge('離線分析'),gap(),expand,btn('關閉',dismiss)),
+        row(btn('原始日誌',()=>{log.open=!log.open;examples.open=false}),
+            btn('模擬工具',()=>{examples.open=!examples.open;log.open=false})),
+        log,examples,notice,row(search,status,only,filter,gap(),reset,btn('複製表格',()=>exportRows(false)),
+            btn('匯出 CSV',()=>exportRows(true),'bsExport')),view);
     render();dialog.showModal()
  }
- dialog.onclose=()=>{dialog.classList.remove('wfFull','wfResults');dialog.replaceChildren()};
+ dialog.onclose=()=>{if(dialog.open)return;dialog.classList.remove('wfFull','wfResults');dialog.replaceChildren()};
  output.onchange=()=>{
     if(output.value==='select'&&($('tx').value!=='rollback'||$('ruleParam').value)){
         output.value='batch';alert('請先選擇測試回滾並取消業務成功碼，才能切換 SELECT。');return

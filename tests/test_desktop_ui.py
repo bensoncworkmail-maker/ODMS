@@ -996,6 +996,7 @@ with sync_playwright() as pw:
     page.fill('.bsDialog textarea',evidence.replace(batch,'0'*32))
     page.click('#bsAnalyze')
     expect(page.locator('.bsScroll tbody tr')).to_have_count(0)
+    page.get_by_role('button',name='模擬工具',exact=True).click()
     page.click('#bsDemo')
     page.select_option('#bsStatus','例外')
     assert page.locator('.bsScroll tbody tr').count()==5
@@ -1009,6 +1010,7 @@ with sync_playwright() as pw:
     page.select_option('#demoFailure','stop')
     page.select_option('#bsStatus','未處理')
     assert page.locator('.bsScroll tbody tr').count()==52
+    page.get_by_role('button',name='原始日誌',exact=True).click()
     page.fill('.bsDialog textarea','ROW_NO,ARG_1,RESULT\n2,DEMO0,1\n3,DEMO1,NULL')
     page.select_option('#bsStatus','全部')
     page.click('#bsAnalyze')

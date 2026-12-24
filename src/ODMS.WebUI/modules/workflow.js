@@ -80,6 +80,8 @@ const workflow=(()=>{
  function editor(stage,d,tabs,tools,a,library,mark){
     observer?.disconnect();
     d.base??='';d.undo??=[];d.redo??=[];
+    const objects=d.demo?new Map([['DEMO.T_SAMPLE',['PERSON_ID','NAME','DEPARTMENT_ID','HIRE_DATE']],
+        ['HR_SCHEMA.F_HRSCTL',['ORGAN_ID','KEY_TYPE','ITEM_KEY','ITEM_VALUE']]]):refs;
     const nums=box('wfNums'),ink=el('pre',undefined,'wfInk'),pos=el('small'),saveState=el('small');
     const paper=box('wfPaper',ink,a),surface=box('wfSurface',nums,paper);
     ink.setAttribute('aria-hidden','true');nums.setAttribute('aria-hidden','true');
@@ -195,7 +197,7 @@ const workflow=(()=>{
         commit(text,pos)
     }
     const add=btn('選取欄位後插入',()=>{
-        if(selectedRef&&refs.has(selectedRef.name))putToken(selectedRef.token,selectedRef.field)
+        if(selectedRef&&objects.has(selectedRef.name))putToken(selectedRef.token,selectedRef.field)
     },'go');
     add.id='wfInsert';
     function clearChoice(){selectedRef=null;add.disabled=true;add.textContent='選取欄位後插入'}
@@ -204,24 +206,38 @@ const workflow=(()=>{
             for(const item of list.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===b));
             selectedRef={name,token,field};add.disabled=false;add.textContent='插入 '+token
         });
-        b.title='雙擊或按 Enter 插入 '+token;
+        b.setAttribute('aria-label',token);b.title='雙擊或按 Enter 插入 '+token;
         b.ondblclick=()=>add.click();
         b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.click();add.click()}};
         return b
     }
     function references(){
+        query.value="";
         clearChoice();
         list.replaceChildren();
-        if(!refs.size)list.append(el('p','在 Explorer 開啟 Columns 後即可插入物件及欄位。'));
-        for(const [name,cols] of refs){
+        if(!objects.size)list.append(el('p','在 Explorer 開啟 Columns 後即可插入物件及欄位。'));
+        for(const [name,cols] of objects){
             const group=el('details');group.open=true;
             group.append(el('summary',name),referenceButton(name,name,false),...cols.map(x=>referenceButton(name,x,true)));list.append(group)
         }
     }
+    const query=el('input');
+    query.id='refSearch16';query.type='search';query.placeholder='篩選物件、欄位或範本';
+    query.oninput=()=>{
+        const needle=query.value.trim().toLowerCase();
+        for(const item of list.querySelectorAll('button')){
+            item.hidden=!item.textContent.toLowerCase().includes(needle);
+            if(item.hidden&&item.getAttribute('aria-pressed')==='true'){item.setAttribute('aria-pressed','false');clearChoice()}
+        }
+        for(const group of list.querySelectorAll('details')){
+            group.hidden=!group.querySelector('button:not([hidden])');
+            if(needle)group.open=true
+        }
+    };
     references();
     const side=box('wfSide',el('h3','插入內容'),row(btn('物件參照',references),btn('範本庫',()=>{
-        clearChoice();list.replaceChildren(...library.map(x=>btn(x.name,()=>putToken(x.sql,false))))
-    })),el('small','單擊選取，雙擊插入。拖曳左邊界調整寬度。'),list,add,
+        query.value="";clearChoice();list.replaceChildren(...library.map(x=>btn(x.name,()=>putToken(x.sql,false))))
+    })),el('small','單擊選取，雙擊插入。拖曳左邊界調整寬度。'),query,list,add,
         el('small','僅編輯，不執行 SQL。Ctrl+S 暫存於本次工作階段。Ctrl+F 尋找，Ctrl+G 跳行，Ctrl+/ 註解。'));
     const root=box('wfEditor',box('devPane',tabs,actions,find,surface,row(el('b','Oracle · PL/SQL'),pos,saveState,gap(),
         btn('比較原稿',()=>compare(d.base,d.text,d.name)),btn('儲存草稿',save,'go')),tools),side);
@@ -246,6 +262,18 @@ const workflow=(()=>{
         }
     };
     actions.querySelectorAll('button').forEach((b,i)=>b.title=['復原 Ctrl+Z','重做 Ctrl+Y','尋找 Ctrl+F','跳至行 Ctrl+G','格式化 SQL','切換行註解 Ctrl+/','區塊註解','增加縮排','減少縮排','顯示或隱藏參照區'][i]);
+    const toolsList=actions.querySelectorAll('button');
+    for(const [i,text] of [[0,'↶'],[1,'↷'],[3,'跳行'],[5,'--'],[6,'/* */'],[7,'⇥'],[8,'⇤']]){
+        const b=toolsList[i];b.setAttribute('aria-label',b.textContent);b.textContent=text;
+        if(i!==3)b.classList.add('icon16')
+    }
+    // Temporary focus never writes the user's density or panel preferences.
+    const focus=btn('專注',()=>{
+        const on=root.classList.toggle('wfFocusMode');
+        focus.textContent=on?'還原':'專注';focus.setAttribute('aria-pressed',String(on));
+        side.hidden=on||collapsed;panelToggle.disabled=on;a.focus()
+    });
+    focus.title='暫時隱藏導覽與參照';actions.append(focus);
     layout();
     stage.replaceChildren(root);a.setSelectionRange(d.cursor||0,d.end??d.cursor??0);
     observer=new ResizeObserver(()=>{if(a.isConnected)paint();else observer.disconnect()});

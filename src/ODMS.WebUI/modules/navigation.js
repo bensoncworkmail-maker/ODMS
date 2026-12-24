@@ -296,7 +296,7 @@ function go(k){
  else if(k==='editor')dev.editor();
  else if(['visual','evidence','lab'].includes(k)){
     title(sections.find(x=>x[0]===k)[1],'本機工作階段 · 不變更正式驗收結果');
-    acceptanceDesk.mount(stage,k)
+    acceptanceDesk.mount(stage,k,dev.walkthrough)
  }
  else if(k==='templates'){
     title('範本庫','重用常用 SQL、程序映射與文字片段。');

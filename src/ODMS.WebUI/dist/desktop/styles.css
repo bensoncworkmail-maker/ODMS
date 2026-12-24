@@ -884,3 +884,69 @@ body.desktop.work.split[data-step] main{--dock-width:var(--auto-width)!important
 .pastePair section:first-child strong{width:auto}
 @media(min-width:851px){.pasteReview .pastePair{grid-template-columns:minmax(365px,45fr) minmax(0,55fr)}}
 @media(max-width:480px){.pastePair section:first-child .mapList .devLine{grid-template-columns:minmax(0,1fr) 55px}}
+
+/* RC26 editor and analysis */
+body.desktop{--line:#dbe5ea;--accent:#08776c}
+body.desktop :is(button,select,input:not([type=checkbox])){border-radius:7px}
+body.desktop button:not(.go):not(:disabled):hover{border-color:#76b7af}
+body.desktop dialog{box-shadow:0 24px 65px #0a243522}
+body.desktop dialog::backdrop{background:#0e283963}
+body.desktop #ui .top{height:53px;min-height:53px}
+body.desktop .wfEditor .devPane .wfRow{padding:6px 10px;gap:5px}
+.wfEditor .wfRow button{min-height:32px}
+.wfSide .wfGrip{width:12px;background:linear-gradient(#90b4b9,#90b4b9) center/3px 38px no-repeat}
+.wfGrip:hover{background-color:#e6f6f3}
+.wfSide .wfGrip:focus-visible{outline-offset:-3px;outline:2px solid #13857e}
+.wfEditor .wfSide{gap:9px;padding:15px 13px 12px 18px}
+.wfSide #wfRefs details{border:none;padding:0;margin:7px 0}
+.wfSide #wfRefs summary{font-weight:650;font-size:13px;color:#244e60;padding:7px;background:#f2f7f8}
+.wfSide #wfRefs button{display:block;width:100%;border:0;border-bottom:1px solid #edf1f3;text-align:left;padding:8px 10px;border-radius:0;font-family:Consolas,monospace}
+.wfSide #wfRefs button[aria-pressed=true]{background:#ddf5ee;color:#00675a}
+.wfSide #wfRefs button:before{content:'◇';color:#568487;margin-right:10px}
+.wfSide #wfRefs button[aria-pressed=true]:before{content:'◆';color:#00776b}
+.wfEditor .wfSide #wfInsert{min-height:36px}
+.wfEditor .wfSide h3{font-size:15px;font-weight:650}
+.wfEditor .wfSide #refSearch16{width:100%;min-height:33px}
+.wfSide .wfList{flex:1;overflow:auto;min-height:95px}
+.wfSide #wfRefs button[hidden]{display:none}
+.wfRow .icon16{font-size:16px;min-width:34px;border-color:transparent;background:transparent}
+.wfRow .icon16:hover{background:#e7f5f2}
+.wfResults{background:#fff}
+.wfResults>.bsRow:first-child{padding:8px 0 12px;border-bottom:1px solid #dee6ea}
+.wfResults .bsRow{gap:7px;margin:5px 0}
+.wfResults>.bsDetails:not([open]){display:none}
+.wfResults>.bsDetails[open]{background:#f5f9fa;border:1px solid #deeaec;padding:10px;border-radius:8px}
+.wfResults .bsDetails textarea{min-height:80px}
+.wfResults .wfResultPair{grid-template-columns:minmax(0,1.85fr) minmax(250px,1fr)}
+.wfResults .wfDetail{background:#f6fafb;border-radius:9px;gap:9px}
+.wfResults .wfDetail pre{margin:4px 0}
+.wfResults .wfDetail button{align-self:flex-start}
+.wfResults .bsScroll td,.wfResults .bsScroll th{padding:5px 10px}
+.wfResults .bsScroll th{position:sticky;top:0;z-index:1}
+.wfResults .bsScroll,.wfResults .wfDetail{max-height:48dvh}
+.wfResults.wfFull .bsScroll,.wfResults.wfFull .wfDetail{max-height:63dvh}
+.wfResults .bsBadge{border:none;border-radius:20px;padding:4px 10px}
+.wfResults .bsScroll button{padding:4px 8px;min-height:26px}
+.wfResults .wfCurrent td:first-child{box-shadow:inset 3px 0 #168578}
+.wfResults .wfCurrent td.wfFail{background:#ffeaec;color:#a42736}
+.wfResults .bsScroll td:is(.wfFail,.wfSkip,.wfPass,.wfUnknown){font-weight:600}
+.wfResults #bsAnalyze,.wfResults #wfFix:not(:disabled){background:#06796d;color:white}
+
+body.desktop:has(.wfFocusMode){--rail:0px}
+body.desktop:has(.wfFocusMode) #ui #side{display:none}
+.wfEditor.wfFocusMode{grid-template-columns:minmax(0,1fr)}
+.wfResults>.bsDetails>summary{display:none}
+.wfResults .bsDetails details>summary{display:list-item}
+@media(max-width:850px){.wfResults .wfResultPair{grid-template-columns:1fr}.wfEditor .wfSide{max-height:390px}}
+@media(max-height:720px){.wfResults .bsScroll,.wfResults .wfDetail{max-height:39dvh}.wfResults .bsRow{margin:3px 0}.wfResults{padding:12px}}
+#ui #wfGuide{display:flex;align-items:center;gap:6px;background:#102d3e;color:#fff;padding:6px 14px;flex-wrap:wrap}
+#ui #wfGuide button{min-height:30px;padding:5px 10px}
+#ui #wfGuide button:not(.go){color:#18394b}
+#ui #wfGuide small{color:#dbedee;flex:1;min-width:175px}
+#ui .wfManual .wfScene{display:block;padding:2px 0;min-height:24px;background:none;color:#066960;font-weight:650;border:0;text-align:left}
+.wfManual tr:focus-within{background:#edf8f6}
+.wfPlan{max-width:870px;margin:auto;width:100%}
+.wfPlan .wfRow{padding:10px 0;border-bottom:1px solid var(--line)}
+.wfPlan .wfRow>b{min-width:115px}
+.wfPlan select{flex:1}
+.wfPlan pre{white-space:pre-wrap;overflow-wrap:anywhere}
