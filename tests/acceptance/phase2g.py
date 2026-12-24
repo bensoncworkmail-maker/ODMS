@@ -1,5 +1,6 @@
 """Desktop workflow regression. Synthetic data only; no Windows host, DB or clipboard."""
 import io
+import re
 import json
 import sys
 from pathlib import Path
@@ -70,10 +71,33 @@ def exercise():
         assert ev("workflow.align(['  A'],['a'],true,true)[0][2]")== 'same'
         ev("workflow.reference('DEMO.T',[['PERSON_ID','NUMBER']])")
         hit('物件參照')
+        before=editor.input_value()
+        editor.evaluate("a=>a.setSelectionRange(0,0)")
         hit('PERSON_ID')
-        assert 'PERSON_ID' in editor.input_value()
+        expect(editor).to_have_value(before)
+        hit('插入 PERSON_ID')
+        expect(editor).to_have_value('select PERSON_ID, '+before[7:])
+        hit('↶ 復原')
+        expect(editor).to_have_value(before)
+        for text,left,right,expected in [
+            ('SELECT A FROM T',8,8,'SELECT A, PERSON_ID FROM T'),
+            ('SELECT t. FROM T t',9,9,'SELECT t.PERSON_ID FROM T t'),
+            ('SELECT OLD FROM T',7,10,'SELECT PERSON_ID FROM T'),
+            ('SELECT COUNT() FROM T',13,13,'SELECT COUNT(PERSON_ID) FROM T'),
+            ('SELECT FROM T',7,7,'SELECT PERSON_ID FROM T'),
+        ]:
+            editor.fill(text)
+            editor.evaluate('(a,r)=>a.setSelectionRange(...r)',[left,right])
+            page.get_by_role('button',name='PERSON_ID',exact=True).dblclick()
+            expect(editor).to_have_value(expected)
+        hit('收合參照')
+        expect(page.locator('.wfSide')).to_be_hidden()
+        hit('顯示參照')
+        page.locator('.wfGrip').press('ArrowLeft')
+        assert ev("JSON.parse(localStorage.getItem('odms.editor.panel.v1')).width")==320
         shot('editor')
         ev("workflow.reset()")
+        expect(page.locator('#wfInsert')).to_be_disabled()
         assert 'DEMO.T' not in page.locator('#wfRefs').inner_text()
         print('PASS editor, diff, draft and metadata isolation')
         visit('results')
@@ -91,12 +115,40 @@ def exercise():
         expect(page.locator('#wfFix')).to_be_disabled()
         page.select_option('#wfCode','ORA')
         expect(page.locator('#wfFix')).to_be_enabled()
+        expect(page.locator('.wfDetail')).to_contain_text('ORA-00001')
+        hit('最大化')
+        expect(page.locator('.bsDialog')).to_have_class(re.compile('.*wfFull.*'))
+        hit('還原')
         shot('results')
+        raw.fill('ROW=2 FAILED: PLS-00306')
+        page.click('#bsAnalyze')
+        expect(page.locator('#wfFix')).to_have_count(0)
+        expect(page.locator('.wfDetail')).to_contain_text('PLS-00306')
+        raw.fill(text+'FAILED_ROLLED_BACK')
+        page.click('#bsAnalyze')
+        raw.fill(text+'UNKNOWN')
+        expect(page.locator('#wfFix')).to_have_count(0)
         page.keyboard.press('Escape')
         print('PASS unknown refusal, linked failures and Oracle code filters')
         visit('evidence')
         hit('人工走查')
-        expect(page.locator('.wfDesk tbody tr')).to_have_count(100)
+        rows=page.locator('.wfManual tbody tr')
+        expect(rows).to_have_count(200)
+        query=page.get_by_placeholder('編號、關鍵字或備註')
+        query.fill('2G.102')
+        expect(rows).to_have_count(1)
+        rows.first.locator('select').select_option('FAIL')
+        rows.first.locator('input').fill('local synthetic')
+        expect(page.locator('.wfDesk progress')).to_have_js_property('value',1)
+        assert not ev("Object.keys(localStorage).some(k=>k.startsWith('odms.review.v2.'))")
+        page.get_by_text('本機自動儲存',exact=True).click()
+        assert ev("Object.keys(localStorage).some(k=>k.startsWith('odms.review.v2.'))")
+        hit('重設篩選')
+        hit('下一個待驗')
+        expect(page.locator('.wfCurrent')).to_contain_text('2G.103')
+        page.get_by_role('checkbox',name='只看未完成').click()
+        expect(rows).to_have_count(199)
+        hit('重設篩選')
         assert ev("phase2g.every(x=>x.length===2&&x[0]&&x[1])")
         shot('evidence')
         visit('visual')
@@ -130,7 +182,7 @@ def exercise():
                 visit(key)
                 assert ev('document.documentElement.scrollWidth<=innerWidth+1'),(width,key)
         assert not errors,errors
-        print('PASS 100 manual scenarios registered, pixel comparison, revision gate, narrow layouts')
+        print('PASS 200 manual scenarios registered, pixel comparison, revision gate, narrow layouts')
         browser.close()
 
 

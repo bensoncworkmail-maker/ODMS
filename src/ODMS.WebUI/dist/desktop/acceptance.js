@@ -398,6 +398,406 @@ const phase2g=[
   [
     "安全負面測試與歷史",
     "覆核拒絕執行、未核准環境、錯誤版本與 UNKNOWN 交易測試，查看更新歷史。"
+  ],
+  [
+    "智能插入欄位",
+    "在 SELECT 後插入 PERSON_ID，核對完整 SQL 與間距。"
+  ],
+  [
+    "句首保護",
+    "在 select 前雙擊欄位，確保不會出現 PERSON_IDselect"
+  ],
+  [
+    "選取後取代",
+    "雙擊欄位取代 OLD_ID，保留相鄰逗號"
+  ],
+  [
+    "SELECT 欄位分隔",
+    "在 NAME 後插入欄位，應自動補逗號"
+  ],
+  [
+    "句點與限定名稱",
+    "在 t. 後插入 PERSON_ID，保持緊接"
+  ],
+  [
+    "括號內插入",
+    "將欄位置入 COUNT 括號，保留括號"
+  ],
+  [
+    "保留換行與縮排",
+    "在新行插入欄位，核對前方縮排"
+  ],
+  [
+    "單擊選取與雙擊插入",
+    "單擊後原文不變，雙擊才插入"
+  ],
+  [
+    "切換物件參照",
+    "從 Explorer 載入已核准的物件，展開第二組欄位。"
+  ],
+  [
+    "插入範本",
+    "選用右側範本，核對插入位置"
+  ],
+  [
+    "收合參照區",
+    "顯示參照後再收合，檢查編輯區寬度"
+  ],
+  [
+    "拖曳調整面板",
+    "拖動參照區左側把手後切換工作區"
+  ],
+  [
+    "分頁切換與游標",
+    "選取文字，新增分頁後返回核對選區"
+  ],
+  [
+    "復原與重做",
+    "復原剛才的插入，再重做"
+  ],
+  [
+    "尋找與取代",
+    "尋找 NAME，取代並核對筆數"
+  ],
+  [
+    "跳至行",
+    "按 Ctrl+G 輸入有效行號"
+  ],
+  [
+    "換行與長句",
+    "切換換行，檢查長行與行號"
+  ],
+  [
+    "格式化與引號保護",
+    "格式化，核對字串、q 引號及註解"
+  ],
+  [
+    "註解與縮排",
+    "選取多行後切換註解與縮排"
+  ],
+  [
+    "比較原稿與暫存",
+    "檢視比較後關閉並按 Ctrl+S"
+  ],
+  [
+    "混合結果摘要",
+    "比較四種狀態和文字標記"
+  ],
+  [
+    "失敗與回滾",
+    "確認失敗列顯示紅色及回滾提示"
+  ],
+  [
+    "尚未處理",
+    "只列出未處理項目"
+  ],
+  [
+    "未知交易狀態",
+    "確認未知交易無法建立修正草稿"
+  ],
+  [
+    "空白日誌",
+    "空白日誌不得顯示成功"
+  ],
+  [
+    "放大與還原",
+    "還原視窗後檢查篩選保留"
+  ],
+  [
+    "僅看失敗",
+    "取消僅失敗並核對總數"
+  ],
+  [
+    "查找來源列",
+    "輸入列號或錯誤文字"
+  ],
+  [
+    "ORA 分類",
+    "核對唯一鍵重複提示"
+  ],
+  [
+    "PLS 分類",
+    "檢查簽章與參數說明"
+  ],
+  [
+    "SP2 分類",
+    "檢查腳本路徑提示"
+  ],
+  [
+    "錯誤明細",
+    "點選來源列查看明細"
+  ],
+  [
+    "定位來源資料",
+    "確認來源識別及示範資料"
+  ],
+  [
+    "複製錯誤摘要",
+    "複製至模擬剪貼簿"
+  ],
+  [
+    "匯出篩選結果",
+    "匯出目前可見的列"
+  ],
+  [
+    "核對與日誌",
+    "開啟核對與日誌工作區"
+  ],
+  [
+    "建立修正草稿",
+    "勾選已核對後建立本機映射草稿"
+  ],
+  [
+    "批次不符攔截",
+    "核對不符提示及停用按鈕"
+  ],
+  [
+    "日誌截斷",
+    "檢查截斷警示與未知狀態"
+  ],
+  [
+    "原始日誌分析",
+    "貼上 ROW=2 FAILED: ORA-00001，確認僅供分析。"
+  ],
+  [
+    "走查總覽",
+    "核對完成進度和總數"
+  ],
+  [
+    "依工作區篩選",
+    "切換工作區，核對清單"
+  ],
+  [
+    "編號與關鍵字",
+    "輸入 2G.102 或關鍵字"
+  ],
+  [
+    "只看未完成",
+    "切換未完成篩選"
+  ],
+  [
+    "下一個待驗項目",
+    "按下一個待驗，定位到待驗列"
+  ],
+  [
+    "通過紀錄",
+    "標記 PASS 後檢查進度"
+  ],
+  [
+    "失敗原因",
+    "選 FAIL 並記錄原因"
+  ],
+  [
+    "未執行原因",
+    "選 SKIP 並記錄限制"
+  ],
+  [
+    "重新審查",
+    "改回 REVIEW 並觀察進度"
+  ],
+  [
+    "附加畫面",
+    "附加已審閱且不含敏感資訊的 PNG。"
+  ],
+  [
+    "檢視與移除圖片",
+    "按縮圖檢閱或移除"
+  ],
+  [
+    "自動儲存",
+    "啟用本機儲存並輸入備註，確認儲存提示。"
+  ],
+  [
+    "恢復進度",
+    "重新開啟後檢查上次位置"
+  ],
+  [
+    "匯出走查",
+    "審查內容後匯出本版本走查 JSON。"
+  ],
+  [
+    "匯入走查",
+    "匯入相同版本與 Build 的 JSON。"
+  ],
+  [
+    "無效格式攔截",
+    "不相容檔案應拒絕且保留原紀錄"
+  ],
+  [
+    "本機與 CI",
+    "比較兩組測試環境"
+  ],
+  [
+    "驗收證據匯入",
+    "載入同一輪的 acceptance.json 及原生 PNG。"
+  ],
+  [
+    "放行條件",
+    "確認人工結果無法變更正式狀態"
+  ],
+  [
+    "回到情境",
+    "由走查開啟工作區，再返回清單。"
+  ],
+  [
+    "兩欄資料表",
+    "確認 PERSON_ID 及 NAME 均為必填"
+  ],
+  [
+    "九欄貼上預覽",
+    "核對來源九欄與目標兩欄"
+  ],
+  [
+    "完整來源名稱",
+    "檢查來源下拉完整名稱"
+  ],
+  [
+    "依名稱配對",
+    "反向來源仍以名稱配對"
+  ],
+  [
+    "依位置配對",
+    "按位置後檢查來源變化"
+  ],
+  [
+    "清除映射",
+    "清除映射，確認套用停用"
+  ],
+  [
+    "重複來源",
+    "兩欄選同一來源應阻擋"
+  ],
+  [
+    "必填欄位",
+    "補回缺少的必填來源"
+  ],
+  [
+    "只保留已映射",
+    "只顯示兩個已配對來源"
+  ],
+  [
+    "未映射提示",
+    "核對七欄未輸出"
+  ],
+  [
+    "最大化映射",
+    "還原後核對確認區"
+  ],
+  [
+    "確認取代",
+    "先確認再套用，變更映射應重設確認"
+  ],
+  [
+    "取消與保留",
+    "取消後檢查原資料未改變"
+  ],
+  [
+    "SQL 預覽",
+    "核對輸出的欄位與值"
+  ],
+  [
+    "多分頁與欄位設定",
+    "新增分頁及開啟欄位設定"
+  ],
+  [
+    "工作首頁",
+    "載入範例，檢視批次步驟"
+  ],
+  [
+    "批次參數映射",
+    "開啟參數匯入與進階設定"
+  ],
+  [
+    "窄版側欄",
+    "檢查 944 px 側欄及固定頁尾"
+  ],
+  [
+    "範本庫與收藏",
+    "篩選收藏並檢查 SQL 預覽"
+  ],
+  [
+    "未核准連線",
+    "無 Profile 時不得連線"
+  ],
+  [
+    "已核准唯讀範例",
+    "使用已核准的 DEV 唯讀設定，無權限時記錄未執行。"
+  ],
+  [
+    "Database Explorer",
+    "瀏覽示範物件與欄位"
+  ],
+  [
+    "比較與快照",
+    "比較快照或貼上文字"
+  ],
+  [
+    "AI Context",
+    "檢閱本機 AI 內容，無外送"
+  ],
+  [
+    "核准 View 查詢",
+    "檢查未核准時無法查詢"
+  ],
+  [
+    "設定與密度",
+    "切換密度並核對間距"
+  ],
+  [
+    "全域搜尋",
+    "輸入 SQL 搜尋功能"
+  ],
+  [
+    "開發指南",
+    "檢查指南連結"
+  ],
+  [
+    "共用狀態與焦點",
+    "按 Tab 檢查焦點與文字狀態"
+  ],
+  [
+    "版本與歷史",
+    "查閱版本演進"
+  ],
+  [
+    "八個原生畫面",
+    "切換八個原生截圖"
+  ],
+  [
+    "重開位置比較",
+    "拖曳滑桿比對窄版與重開畫面"
+  ],
+  [
+    "環境差異",
+    "核對 WebView2 版本差異"
+  ],
+  [
+    "缺少視覺基準",
+    "缺少基準時應保留待審"
+  ],
+  [
+    "映射偏差",
+    "核對映射差異與 3% 門檻。"
+  ],
+  [
+    "結果偏差",
+    "核對結果差異與 3% 門檻。"
+  ],
+  [
+    "WebView2 與 DPI",
+    "核對 96 DPI 與真實多 DPI 限制"
+  ],
+  [
+    "剪貼簿保護",
+    "確認佔用時沒有覆寫"
+  ],
+  [
+    "回歸自測",
+    "執行本頁自測並核對實際結果"
+  ],
+  [
+    "Stable 放行檢查",
+    "確認 Stable 持續封鎖"
   ]
 ]
 ;
@@ -412,7 +812,7 @@ const acceptanceDesk=(()=>{
  const version=()=>$('aboutDialog').dataset.version;
  const build=()=>($('aboutDialog').dataset.sqlBuild||'').replace(/^Build /,'');
  const compatible=r=>r&&r.version===version()&&/^[a-f0-9]{12}$/.test(build())&&r.revision.slice(0,12)===build()&&!r.dirty&&r.mode!=='retry';
- const tag=s=>el('b',s,'wfTag'+(s==='PASS'?'':' wfWarn'));
+ const tag=s=>el('b',s,'wfTag '+(s==='PASS'?'wfPass':s==='FAIL'?'wfFail':s==='UNKNOWN'?'wfUnknown':'wfSkip'));
  const section=(name,...body)=>box('wfCard',el('h3',name),...body);
  const save=(name,data)=>downloadText(name,JSON.stringify(data,null,2),'application/json');
  const input=(s,p)=>{const x=el('input');x.placeholder=p;x.value=s;x.maxLength=400;return x};
@@ -458,6 +858,11 @@ const acceptanceDesk=(()=>{
         const f=files.find(x=>x.name===key+'.png'),img=f?await image(f):null;
         if(img&&(img.width!==env[3]||img.height!==env[4]))throw Error();
         record.frames[key]={env:JSON.stringify(env),label:env.slice(0,5).join(' / '),img,status:String(frame.decision||'REVIEW')}
+    }
+    record.drift=[];
+    for(const key of ['home','compare','generator','map','strategy','results']){
+        const value=data.visual?.[key]?.drift;
+        if(Number.isFinite(value)&&value>=0&&value<=100)record.drift.push([key,value])
     }
     runs.push(record);which=runs.length-1
  }
@@ -505,36 +910,161 @@ const acceptanceDesk=(()=>{
         })])),btn('匯出審查歷史',()=>save('baseline-review.json',{history,current:[...approved.values()]}))))
  }
  const selector=(index,fn)=>!runs.length?el('small','尚未載入紀錄'):select(runs.map((v,i)=>'#'+(i+1)+' '+v.mode+' · '+v.revision.slice(0,12)+' · '+v.utc),index,fn);
- async function importManual([f]){
-    const v=JSON.parse(await f.text());
-    if(v.format!=='ODMS-review-v1'||v.version!==version()||v.build!==build()||!v.manual||!Object.entries(v.manual).every(([k,x])=>
-        /^\d{1,3}$/.test(k)&&phase2g[k]&&Number.isInteger(x.state)&&statuses[x.state]&&typeof x.note==='string'&&x.note.length<=400))throw Error();
-    if(v.photo){
-        if(typeof v.photo!=='string'||!/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(v.photo))throw Error();
-        await image(new Blob([Uint8Array.from(atob(v.photo.split(',')[1]),c=>c.charCodeAt(0))]))
+ const ranges=[[100,'RC25 全部'],[120,'SQL 編輯器'],[140,'結果分析'],[160,'驗收中心'],[175,'SQL Generator'],[190,'共用工作區'],[200,'視覺與安全']];
+ const filters={query:'',area:0,state:0,pending:false,position:-1};
+ const storageKey=()=>'odms.review.v2.'+version()+'.'+build();
+ let persist=false,savePhotos=false,loaded='',storageMessage='';
+ function payload(includePhotos){
+    return {format:'ODMS-review-v2',version:version(),build:build(),position:filters.position,
+        manual:Object.fromEntries(Object.entries(manual).map(([key,x])=>[key,{state:x.state,note:x.note,...(includePhotos&&x.img?{img:x.img}:{})}])),
+        photo:includePhotos?photo:''}
+ }
+ function persistReview(){
+    if(!persist)return;
+    try{
+        localStorage.setItem(storageKey(),JSON.stringify({...payload(savePhotos),savePhotos}));
+        storageMessage=savePhotos?'已儲存紀錄及截圖':'已儲存紀錄，截圖僅保留於本次工作階段'
+    }catch{storageMessage='本機儲存失敗，請匯出走查。'}
+ }
+ async function validatePhoto(src){
+    if(!src)return '';
+    if(typeof src!=='string'||!/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(src))throw Error();
+    await image(new Blob([Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/png'}));
+    return src
+ }
+ async function validated(v){
+    if(!['ODMS-review-v1','ODMS-review-v2'].includes(v.format)||v.version!==version()||v.build!==build()||
+        !v.manual||typeof v.manual!=='object'||Array.isArray(v.manual))throw Error();
+    const clean={};
+    for(const [k,x] of Object.entries(v.manual)){
+        if(!/^(0|[1-9]\d{0,2})$/.test(k)||!phase2g[k]||!Number.isInteger(x.state)||!statuses[x.state]||
+            typeof x.note!=='string'||x.note.length>400)throw Error();
+        clean[k]={state:x.state,note:x.note,img:await validatePhoto(x.img)}
     }
-    if(confirm('僅取代人工走查紀錄，匯入結果不改變自動驗收。')){manual=v.manual;photo=v.photo||''}
+    return {clean,attachment:await validatePhoto(v.photo)}
  }
+ async function restore(v,ask){
+    const {clean,attachment}=await validated(v);
+    if(ask&&!confirm('僅取代人工走查紀錄，匯入結果不改變自動驗收。'))return;
+    manual=clean;photo=attachment;
+    filters.position=Number.isInteger(v.position)&&phase2g[v.position]?v.position:-1;
+    if(!ask){persist=true;savePhotos=v.savePhotos===true;storageMessage='已恢復本機走查紀錄'}
+    else persistReview()
+ }
+ async function importManual([f]){await restore(JSON.parse(await f.text()),true)}
  function manualPanel(){
-    const root=section('Phase 2G · 人工走查',row(btn('匯入走查',()=>read('.json',false,importManual)),
-        btn(photo?'移除截圖':'附加審閱過的 PNG',()=>{
-            if(photo){photo='';draw()}else if(confirm('已確認不含個人、連線或敏感資料？'))read('.png',false,async ([f])=>photo=(await image(f)).src)
-        }),btn('匯出走查',()=>save('ODMS-manual.json',{format:'ODMS-review-v1',version:version(),build:build(),manual,photo}),'go')));
+    const key=storageKey();
+    if(loaded!==key){
+        loaded=key;
+        try{
+            const data=localStorage.getItem(key);
+            if(data&&!Object.keys(manual).length){
+                const waiting=section('正在檢查本機走查紀錄');
+                Promise.resolve().then(()=>restore(JSON.parse(data),false)).catch(()=>storageMessage='無法恢復，原檔未覆寫。').finally(()=>{if(waiting.isConnected)draw()});
+                return waiting
+            }
+        }catch{storageMessage='無法存取本機儲存空間'}
+    }
+    const saved=el('small',storageMessage||'預設僅本次工作階段'),count=el('b'),progress=el('progress'),summary=el('small');
+    const root=section('Phase 2G · 人工走查'),query=input(filters.query,'編號、關鍵字或備註');
+    const table=grid(['編號','情境及操作','結果','紀錄','截圖'],[]),body=table.querySelector('tbody');
+    table.classList.add('wfManual');progress.max=phase2g.length;
+    const done=x=>x&&(x.state===1||([2,3].includes(x.state)&&x.note.trim()));
+    function counts(){
+        const values=Object.values(manual);
+        progress.value=values.filter(done).length;count.textContent=progress.value+' / '+progress.max+' 已走查';
+        summary.textContent=statuses.map((s,i)=>s+' '+(i?values.filter(x=>x.state===i).length:phase2g.length-values.filter(x=>x.state).length)).join('　')+' · 失敗及未執行須記錄原因'
+    }
+    function update(){changed=true;persistReview();saved.textContent=storageMessage;counts()}
+    function attach(rec,i){
+        if(rec.img){
+            const d=el('dialog',undefined,'wfModal'),img=new Image();img.src=rec.img;img.alt='2G.'+(i+1);
+            d.append(row(el('b',img.alt),gap(),btn('移除截圖',()=>{delete rec.img;update();d.close();refresh()}),btn('關閉',()=>d.close())),img);
+            document.body.append(d);d.onclose=()=>d.remove();d.showModal();return
+        }
+        if(confirm('確認截圖已審閱且不含個人、連線或敏感資料？'))read('.png',false,async ([f])=>{
+            const src=(await image(f)).src;
+            if(JSON.stringify(payload(true)).length+src.length>23000000)throw Error();
+            rec.img=src;manual[i]=rec;filters.position=i;update()
+        })
+    }
+    function refresh(){
+        body.replaceChildren();counts();
+        const needle=filters.query.trim().toLowerCase(),id=/^2g[.]([0-9]+)$/.exec(needle);
+        phase2g.forEach(([name,hint],i)=>{
+            const area=ranges.findIndex(([end])=>i<end),rec=manual[i]||{state:0,note:''};
+            if((filters.area&&filters.area!==area+1)||(filters.state&&filters.state!==rec.state+1)||
+                (filters.pending&&done(rec))||(id?Number(id[1])!==i+1:!('2G.'+(i+1)+' '+name+hint+rec.note).toLowerCase().includes(needle)))return;
+            const tr=body.insertRow(),memo=input(rec.note,'觀察或原因');
+            tr.dataset.index=i;tr.insertCell().textContent='2G.'+(i+1);
+            const detail=node('details','',el('summary',name),hint);
+            if(i>=100){
+                const target=['','editor','results','evidence','generator','start','visual'][area];
+                const shared=['start','batch','batch','templates','connection','connection','explore','browse','ai','view','settings','start','dev','settings','about'];
+                const dest=area===5?shared[i-175]:i>=196?'lab':target;
+                detail.append(btn('前往工作區',()=>{filters.position=i;persistReview();document.dispatchEvent(new CustomEvent('odms-route',{detail:dest}))}))
+            }
+            tr.insertCell().append(detail);
+            const choice=select(statuses,rec.state,j=>{
+                rec.state=j;manual[i]=rec;filters.position=i;update();paint();
+                if(filters.state||filters.pending&&done(rec))refresh()
+            });
+            function paint(){choice.className=['wfNeutral','wfPass','wfFail','wfSkip','wfUnknown'][rec.state]}
+            paint();choice.setAttribute('aria-label','2G.'+(i+1)+' 結果');
+            memo.oninput=()=>{rec.note=memo.value;manual[i]=rec;filters.position=i;update()};
+            memo.onchange=()=>{if(filters.pending&&done(rec))refresh()};
+            tr.insertCell().append(choice);tr.insertCell().append(memo);tr.insertCell().append(btn(rec.img?'檢視':'＋',()=>attach(rec,i)))
+        });
+        if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=5;cell.textContent='沒有符合的情境。'}
+    }
+    function locate(next){
+        const rows=[...body.rows].filter(x=>x.dataset.index!==undefined&&(!next||!done(manual[x.dataset.index])));
+        const r=rows.find(x=>next?+x.dataset.index>filters.position:+x.dataset.index===filters.position)||rows[0];
+        if(!r){saved.textContent='未找到待驗項目';return}
+        filters.position=+r.dataset.index;persistReview();
+        for(const t of body.rows)t.classList.toggle('wfCurrent',r===t);
+        r.querySelector('select').focus();r.scrollIntoView({block:'center'})
+    }
+    query.oninput=()=>{filters.query=query.value;refresh()};
+    const pictures=check('儲存截圖',savePhotos,v=>{
+        savePhotos=v&&confirm('允許在此裝置保存已審閱的截圖？');
+        pictures.firstChild.checked=savePhotos;update()
+    });
+    pictures.firstChild.disabled=!persist;
+    const keep=check('本機自動儲存',persist,v=>{
+        if(!confirm(v?'確認紀錄不含敏感資訊，並允許在此裝置保存？':'移除此版本本機副本？工作階段內容將保留。')){keep.firstChild.checked=persist;return}
+        if(!v){
+            try{localStorage.removeItem(key)}catch{keep.firstChild.checked=true;saved.textContent='移除失敗';return}
+            savePhotos=pictures.firstChild.checked=false;storageMessage='僅本次工作階段'
+        }
+        persist=v;pictures.firstChild.disabled=!v;update()
+    });
+    root.append(row(count,progress,btn('繼續走查',()=>locate(false)),btn('下一個待驗',()=>locate(true),'go')),summary,
+        row(select(['所有工作區',...ranges.map(x=>x[1])],filters.area,j=>{filters.area=j;refresh()}),query,
+            select(['所有結果',...statuses],filters.state,j=>{filters.state=j;refresh()}),
+            check('只看未完成',filters.pending,v=>{filters.pending=v;refresh()}),
+            btn('重設篩選',()=>{Object.assign(filters,{area:0,state:0,pending:false,query:''});draw()})),
+        row(btn('匯入走查',()=>read('.json',false,importManual)),
+            btn(photo?'移除截圖':'附加審閱過的 PNG',()=>{
+                if(photo){photo='';update();draw()}else if(confirm('已確認不含個人、連線或敏感資料？'))read('.png',false,async ([f])=>{
+                    const src=(await image(f)).src;if(JSON.stringify(payload(true)).length+src.length>23000000)throw Error();photo=src;update()
+                })
+            }),btn('匯出走查',()=>{if(confirm('確認已審閱備註和所有截圖，並有權匯出？'))save('ODMS-manual.json',payload(true))},'go'),
+            keep,pictures,saved));
     if(photo){const img=new Image();img.src=photo;img.alt='人工審閱附件';root.append(img)}
-    root.append(grid(['編號','情境及操作','結果','紀錄'],phase2g.map(([name,hint],i)=>{
-        const rec=manual[i]||{state:0,note:''},memo=input(rec.note,'觀察或原因');
-        memo.oninput=()=>{rec.note=memo.value;manual[i]=rec;changed=true};
-        return ['2G.'+(i+1),node('details','',el('summary',name),hint),select(statuses,rec.state,j=>{rec.state=j;manual[i]=rec;changed=true}),memo]
-    })));return root
+    refresh();root.append(table);return root
  }
+
  function evidence(root,run){
     root.append(row(...['自動驗收','人工走查','放行與下一步'].map((s,i)=>btn(s,()=>{view=i;draw()},view===i?'active':''))));
     if(view===1){root.append(manualPanel());return}
-    if(!run){root.append(el('p','請載入 acceptance.json，或前往人工走查。'));return}
+    if(!run){root.append(tag('Stable · BLOCKED'),el('p','請載入 acceptance.json，或前往人工走查。'));return}
     const all=new Set(runs.flatMap(x=>x.checks.map(c=>c.name)));
     const advice=name=>/Clipboard/.test(name)?'保留已有剪貼簿，於獨立空白工作階段重試':/Oracle/.test(name)?'等待授權的隔離環境':/DPI/.test(name)?'跨螢幕實測後重開':/Stable/.test(name)?'待簽章、安裝及回復驗收':'檢視診斷並執行完整驗收';
     root.append(row(tag(compatible(run)?'版本相符':'BLOCKED · 版本不同、工作樹或重試'),tag('Stable · BLOCKED'),el('small',run.version+' · '+run.revision)),
         el('p','Windows Clipboard · '+(['CHANGED','OCCUPIED'].includes(run.clipboard)?'SKIPPED · ':'')+run.clipboard));
+    if(run.drift.length)root.append(section('瀏覽器視覺差異 · 3% 審查門檻',
+        row(...run.drift.map(([name,v])=>el('span',name+' '+v+'%','wfTag '+(v>3?'wfFail':'wfPass'))))));
     if(view===2){
         root.append(grid(['待完成','狀態','下一步'],run.checks.filter(c=>c.status!=='PASS').map(c=>[c.name,c.status,advice(c.name)]).concat(keys.filter(k=>run.frames[k]?.status!=='MATCH').map(k=>[k,run.frames[k]?.status||'MISSING','於視覺基準核對環境及畫面']))));return
     }
@@ -545,14 +1075,25 @@ const acceptanceDesk=(()=>{
  }
  function lab(root){
     const output=el('pre','尚未量測'),id=++generation;
-    root.append(section('本機量測 · 與 CI、Windows 實機分開記錄',row(btn('量測 50,000 列',()=>{
+    root.append(section('工作區自測 · 不更改正式驗收',btn('執行自測',()=>{
+        const cases=[
+            ['select 1',0,0,'ID','select ID, 1'],
+            ['SELECT A FROM T',8,8,'B','SELECT A, B FROM T'],
+            ['t.',2,2,'ID','t.ID'],
+            ['SELECT OLD FROM T',7,10,'ID','SELECT ID FROM T'],
+            ['COUNT()',6,6,'ID','COUNT(ID)']
+        ];
+        output.textContent=cases.map(([sql,l,r,x,expected])=>
+            (workflow.spliceSQL(sql,l,r,x)[0]===expected?'PASS':'FAIL')+' · '+expected
+        ).concat((phase2g.length===200?'PASS':'FAIL')+' · '+phase2g.length+' 項人工情境').join('\n')
+    })),section('本機量測 · 與 CI、Windows 實機分開記錄',row(btn('量測 50,000 列',()=>{
         const start=performance.now(),rows=Array.from({length:50000},(_,i)=>'ROW'+i);
         output.textContent=rows.filter(x=>x.endsWith('7')).length+' 筆符合，生成及篩選 '+(performance.now()-start).toFixed(2)+' ms'
     }),btn('分頁及草稿',()=>output.textContent=JSON.stringify(window.odmsDocumentStats(),null,2)),
     btn('視窗與縮放',()=>output.textContent=innerWidth+' × '+innerHeight+' · DPR '+devicePixelRatio+' · 螢幕 '+screenInfo()),
     btn('工作階段',()=>output.textContent='本頁運行 '+Math.floor(performance.now()/1000)+' 秒 · '+$('signal').title),
     btn('開啟走查',()=>{if(id===generation){view=1;document.dispatchEvent(new CustomEvent('odms-route',{detail:'evidence'}))}})),output,
-    ...phase2g.slice(90).map(([title,hint],i)=>el('p','2G.'+(i+91)+'　'+title+'　·　'+hint))));
+    ...phase2g.slice(90,100).map(([title,hint],i)=>el('p','2G.'+(i+91)+'　'+title+'　·　'+hint))));
     function screenInfo(){return window.screen.width+' × '+window.screen.height}
  }
  function draw(){

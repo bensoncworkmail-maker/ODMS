@@ -56,7 +56,7 @@ function saveLog(){
  download('ODMS_RC25_summary.json',JSON.stringify(data,null,2))
 }
 function planG(){
- return head('Phase 2G 情境','100 項人工走查 · 自動測試結果另列於環境與修復')+G(evidence.phase2g.map(([t,d],i)=>box(item(1,'2G.'+(i+1)+'　'+esc(t),esc(d),'REVIEW'))).join(''))
+ return head('Phase 2G 情境',evidence.phase2g.length+' 項人工走查 · 自動測試結果另列於環境與修復')+G(evidence.phase2g.map(([t,d],i)=>box(item(1,'2G.'+(i+1)+'　'+esc(t),esc(d),'REVIEW'))).join(''))
 }
 function plan(){
  return head('Phase 2F 情境','160 項驗證途徑 · 點擊項目查看對應證據')+G(evidence.spec.tasks.map(([t,d],i)=>box(item(1,'2F.'+(i+1)+'　'+esc(t),esc(d),B('檢視','go('+([4,4,2,2,2,2,3,3,9,7,3,3,2,11,13,10,4,6,6,6,12,12,11,11,13][i]??(i<29?8:i<31?5:i<33?7:i<35?6:i<40?4:i<80?9:i<90?6:i<95?3:i<97?8:i<99?9:i===99?13:i<110?5:i<120?7:i<130?8:i<140?9:i<150?6:i<155?3:i<157?2:i===157?4:i===158?12:13))+')','mini')))).join(''))

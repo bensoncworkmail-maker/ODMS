@@ -11,13 +11,45 @@ const workflow=(()=>{
  };
  const gap=()=>box('spacer');
  const refs=new Map();
- let wrap=false, observer;
+ let wrap=false, observer, selectedRef=null;
+ let sideWidth=304, collapsed=false;
+ try{
+    const prefs=JSON.parse(localStorage.getItem('odms.editor.panel.v1'));
+    if(Number.isInteger(prefs?.width)&&prefs.width>=224&&prefs.width<=520)sideWidth=prefs.width;
+    collapsed=prefs?.collapsed===true
+ }catch{}
+ function rememberPanel(){
+    try{localStorage.setItem('odms.editor.panel.v1',JSON.stringify({width:sideWidth,collapsed}))}catch{}
+ }
+ // Preserve the selection boundaries. Never reformat the surrounding statement.
+ function spliceSQL(text,start,end,token,field=true){
+    let before=text.slice(0,start),after=text.slice(end),left='',right='';
+    const caret=start===end;
+    const head=caret&&field&&!before&&/^(select\s+(?:(?:distinct|all)\s+)?)/i.exec(after);
+    if(head){
+        before=head[0];after=after.slice(before.length)
+    }
+    if(/[\w$#")]$/.test(before)&&/^[\w"']/.test(token))left=' ';
+    if(/[\w$#)"]$/.test(token)&&/^[\w"']/.test(after))right=' ';
+    if(caret&&field){
+        const prefix=before.slice(-8192),last=prefix.trimEnd();
+        if(/\bSELECT\s*$/i.test(prefix)||/\bSELECT\s+(?:DISTINCT|ALL)\s*$/i.test(prefix)){
+            if(/^[\w"']/.test(after)&&!/^FROM\b/i.test(after))right=', '
+        }else if(/\bSELECT\b(?:(?!\bFROM\b|;)[\s\S])*$/i.test(prefix)&&/[\w")]$/.test(last)&&!/\b(AS|CASE|WHEN|THEN|ELSE|AND|OR|BY|IN|IS|NOT)$/i.test(last)&&!last.split('\n').pop().includes('--')){
+            left=', '
+        }
+    }
+    const inserted=before+left+token+right;
+    return [inserted+after,inserted.length]
+ }
  function reference(name,cols){
     if(!refs.has(name)&&refs.size>=20)refs.delete(refs.keys().next().value);
     refs.set(name,cols.slice(0,200).map(x=>String(x[0])))
  }
  function reset(){
-    refs.clear();
+    refs.clear();selectedRef=null;
+    const add=document.getElementById('wfInsert');
+    if(add){add.disabled=true;add.textContent='選取欄位後插入'}
     document.getElementById('wfRefs')?.replaceChildren(el('p','連線已變更，請重新載入物件。'));
     document.getElementById('wfCompare')?.close()
  }
@@ -58,7 +90,7 @@ const workflow=(()=>{
     const active=tabs.querySelector('[aria-selected=true]');
     const selected=()=>a.value.slice(a.selectionStart,a.selectionEnd);
     function position(){
-        d.cursor=a.selectionStart;
+        d.cursor=a.selectionStart;d.end=a.selectionEnd;
         const start=a.value.slice(0,d.cursor);
         pos.textContent='行 '+(start.split('\n').length)+'，欄 '+(start.length-start.lastIndexOf('\n'));
     }
@@ -157,20 +189,65 @@ const workflow=(()=>{
         if(fn){e.preventDefault();e.stopPropagation();fn()}
     };
     const list=box('wfList');list.id='wfRefs';
+    function putToken(token,field){
+        const [text,pos]=spliceSQL(a.value,a.selectionStart,a.selectionEnd,token,field);
+        if(text.length>2000000)return alert('插入結果過大');
+        commit(text,pos)
+    }
+    const add=btn('選取欄位後插入',()=>{
+        if(selectedRef&&refs.has(selectedRef.name))putToken(selectedRef.token,selectedRef.field)
+    },'go');
+    add.id='wfInsert';
+    function clearChoice(){selectedRef=null;add.disabled=true;add.textContent='選取欄位後插入'}
+    function referenceButton(name,token,field){
+        const b=btn(token,()=>{
+            for(const item of list.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===b));
+            selectedRef={name,token,field};add.disabled=false;add.textContent='插入 '+token
+        });
+        b.title='雙擊或按 Enter 插入 '+token;
+        b.ondblclick=()=>add.click();
+        b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.click();add.click()}};
+        return b
+    }
     function references(){
+        clearChoice();
         list.replaceChildren();
         if(!refs.size)list.append(el('p','在 Explorer 開啟 Columns 後即可插入物件及欄位。'));
         for(const [name,cols] of refs){
             const group=el('details');group.open=true;
-            group.append(el('summary',name),btn('＋ '+name,()=>insert(name)),...cols.map(x=>btn(x,()=>insert(x))));list.append(group)
+            group.append(el('summary',name),referenceButton(name,name,false),...cols.map(x=>referenceButton(name,x,true)));list.append(group)
         }
     }
     references();
-    const side=box('wfSide',el('h3','插入內容'),row(btn('物件參照',references),btn('範本庫',()=>list.replaceChildren(...library.map(x=>btn(x.name,()=>insert(x.sql)))))),list,
+    const side=box('wfSide',el('h3','插入內容'),row(btn('物件參照',references),btn('範本庫',()=>{
+        clearChoice();list.replaceChildren(...library.map(x=>btn(x.name,()=>putToken(x.sql,false))))
+    })),el('small','單擊選取，雙擊插入。拖曳左邊界調整寬度。'),list,add,
         el('small','僅編輯，不執行 SQL。Ctrl+S 暫存於本次工作階段。Ctrl+F 尋找，Ctrl+G 跳行，Ctrl+/ 註解。'));
     const root=box('wfEditor',box('devPane',tabs,actions,find,surface,row(el('b','Oracle · PL/SQL'),pos,saveState,gap(),
         btn('比較原稿',()=>compare(d.base,d.text,d.name)),btn('儲存草稿',save,'go')),tools),side);
-    stage.replaceChildren(root);a.setSelectionRange(d.cursor||0,d.cursor||0);
+    const panelToggle=btn('',()=>{collapsed=!collapsed;rememberPanel();layout()});
+    actions.append(panelToggle);
+    const bar=el('div',undefined,'wfGrip');
+    bar.tabIndex=0;bar.setAttribute('role','separator');bar.setAttribute('aria-orientation','vertical');
+    bar.setAttribute('aria-label','參照區寬度');bar.setAttribute('aria-valuemin','224');bar.setAttribute('aria-valuemax','520');
+    side.prepend(bar);
+    function layout(){
+        side.hidden=collapsed;root.classList.toggle('wfCollapsed',collapsed);
+        root.style.setProperty('--wfWidth',sideWidth+'px');bar.setAttribute('aria-valuenow',sideWidth);
+        panelToggle.textContent=collapsed?'顯示參照':'收合參照';panelToggle.setAttribute('aria-expanded',String(!collapsed))
+    }
+    function resize(w){sideWidth=Math.round(Math.max(224,Math.min(520,w)));layout()}
+    bar.onpointerdown=e=>bar.setPointerCapture(e.pointerId);
+    bar.onpointermove=e=>{if(bar.hasPointerCapture(e.pointerId))resize(root.getBoundingClientRect().right-e.clientX)};
+    bar.onlostpointercapture=rememberPanel;
+    bar.onkeydown=e=>{
+        if(['ArrowLeft','ArrowRight'].includes(e.key)){
+            e.preventDefault();resize(sideWidth+(e.key==='ArrowLeft'?16:-16));rememberPanel()
+        }
+    };
+    actions.querySelectorAll('button').forEach((b,i)=>b.title=['復原 Ctrl+Z','重做 Ctrl+Y','尋找 Ctrl+F','跳至行 Ctrl+G','格式化 SQL','切換行註解 Ctrl+/','區塊註解','增加縮排','減少縮排','顯示或隱藏參照區'][i]);
+    layout();
+    stage.replaceChildren(root);a.setSelectionRange(d.cursor||0,d.end??d.cursor??0);
     observer=new ResizeObserver(()=>{if(a.isConnected)paint();else observer.disconnect()});
     observer.observe(a);paint()
  }
@@ -244,6 +321,6 @@ const workflow=(()=>{
         el('small','依 64 行視窗對齊。忽略選項也會影響字串常值，請人工核對原文。'));
     document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();draw()
  }
- return {editor,reference,reset,compare,align,format,row,box,btn,check,gap,node}
+ return {spliceSQL,editor,reference,reset,compare,align,format,row,box,btn,check,gap,node}
 })();
 

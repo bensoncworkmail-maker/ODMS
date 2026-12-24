@@ -227,7 +227,7 @@ function statement(r,seen,warn){
             const values=rows.slice(0,3).map(r=>String(r[i]??'').slice(0,80)||'（空白）');
             const sample=el('span',values.join('　·　'));
             sample.title=values.join('\n');
-            preview.append(box(el('strong',name),status,sample))
+            if(!discard||count)preview.append(box(el('strong',name),status,sample))
         })
     }
     function draw(next){
@@ -236,6 +236,8 @@ function statement(r,seen,warn){
             if(fixed(c))map[j]=-1;
             const example=el('span'),show=()=>example.textContent=String(rows[0][map[j]]??'').slice(0,120);
             const select=pick(['未映射',...names.map((n,i)=>(i+1)+' · '+n)],map[j]+1,i=>{map[j]=i-1;show();update()},'來源 '+c.name);
+            const title=()=>select.title=select.selectedOptions[0]?.textContent||'';
+            title();select.addEventListener('change',title);
             select.disabled=fixed(c);show();list.append(box(el('strong',c.name),el('small',fixed(c)?c.type:c.key||!c.nullable&&!c.def?'必填':'選填'),select,example))
         });update()
     }
