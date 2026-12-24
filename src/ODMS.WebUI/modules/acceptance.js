@@ -125,7 +125,7 @@ const acceptanceDesk=(()=>{
  const states=current?['REVIEW','PASS','FAIL','SKIP','UNKNOWN']:statuses;
  let manual={},photo='';
  const ranges=current?tasks.filter((_,i)=>i%10===0).map((x,i)=>[(i+1)*10,x[2]]):[[100,'RC25 全部'],[120,'SQL 編輯器'],[140,'結果分析'],[160,'驗收中心'],[175,'SQL Generator'],[190,'共用工作區'],[200,'視覺與安全']];
- const filters={query:'',area:0,state:0,pending:false,position:-1};
+ const filters={scope:0,query:'',area:0,state:0,pending:false,position:-1};
  const storageKey=()=>(current?'odms.review.2h.':'odms.review.v2.')+version()+'.'+build();
  let persist=false,savePhotos=false,loaded='',storageMessage='';
  function payload(includePhotos){
@@ -167,7 +167,8 @@ const acceptanceDesk=(()=>{
     else persistReview()
  }
  async function importManual([f]){await restore(JSON.parse(await f.text()),true)}
- function manualPanel(){
+    const done=x=>x&&(x.state===1||([2,3].includes(x.state)&&x.note.trim()));
+ function restoreSaved(){
     const key=storageKey();
     if(loaded!==key){
         loaded=key;
@@ -180,11 +181,14 @@ const acceptanceDesk=(()=>{
             }
         }catch{storageMessage='無法存取本機儲存空間'}
     }
+ }
+ function manualPanel(){
+    const waiting=restoreSaved();if(waiting)return waiting;
     const saved=el('small',storageMessage||'預設僅本次工作階段'),count=el('b'),progress=el('progress'),summary=el('small');
     const root=section('Phase '+phase+' · 人工走查'),query=input(filters.query,'編號、關鍵字或備註');
     const table=grid(['編號','情境及操作','結果','紀錄','截圖'],[]),body=table.querySelector('tbody');
     table.classList.add('wfManual');progress.max=tasks.length;
-    const done=x=>x&&(x.state===1||([2,3].includes(x.state)&&x.note.trim()));
+
     function counts(){
         const values=Object.values(manual);
         progress.value=values.filter(done).length;count.textContent=progress.value+' / '+progress.max+' 已走查';
@@ -208,7 +212,7 @@ const acceptanceDesk=(()=>{
         const needle=filters.query.trim().toLowerCase(),id=needle.startsWith(prefix.toLowerCase())&&/^[0-9]+$/.test(needle.slice(3))?[needle,needle.slice(3)]:null;
         tasks.forEach(([name,hint],i)=>{
             const area=ranges.findIndex(([end])=>i<end),rec=manual[i]||{state:0,note:''};
-            if((filters.area&&filters.area!==area+1)||(filters.state&&filters.state!==rec.state+1)||
+            if((filters.scope&&filters.scope!==1+Math.floor(i/100))||(filters.area&&filters.area!==area+1)||(filters.state&&filters.state!==rec.state+1)||
                 (filters.pending&&done(rec))||(id?Number(id[1])!==i+1:!(prefix+(i+1)+' '+name+hint+rec.note).toLowerCase().includes(needle)))return;
             const tr=body.insertRow(),memo=input(rec.note,'觀察或原因');
             if(current)memo.maxLength=500;
@@ -259,10 +263,10 @@ const acceptanceDesk=(()=>{
         persist=v;pictures.firstChild.disabled=!v;update()
     });
     root.append(row(count,progress,btn('繼續走查',()=>locate(false)),btn('下一個待驗',()=>locate(true),'go')),summary,
-        row(select(['所有工作區',...ranges.map(x=>x[1])],filters.area,j=>{filters.area=j;refresh()}),query,
+        row(...(current?[select(['全部 200 項','2H.1–100','2H.101–200'],filters.scope,j=>{filters.scope=j;refresh()})]:[]),select(['所有工作區',...ranges.map(x=>x[1])],filters.area,j=>{filters.area=j;refresh()}),query,
             select(['所有結果',...states],filters.state,j=>{filters.state=j;refresh()}),
             check('只看未完成',filters.pending,v=>{filters.pending=v;refresh()}),
-            btn('重設篩選',()=>{Object.assign(filters,{area:0,state:0,pending:false,query:''});draw()})),
+            btn('重設篩選',()=>{Object.assign(filters,{scope:0,area:0,state:0,pending:false,query:''});draw()})),
         row(btn('匯入走查',()=>read('.json',false,importManual)),
             btn(photo?'移除截圖':current?'附加 PNG / WebP':'附加審閱過的 PNG',()=>{
                 if(photo){photo='';update();draw()}else if(confirm('已確認不含個人、連線或敏感資料？'))read(current?'.png,.webp':'.png',false,async ([f])=>{
@@ -272,31 +276,33 @@ const acceptanceDesk=(()=>{
             keep,pictures,saved));
     if(photo){const img=new Image();img.src=photo;img.alt='人工審閱附件';root.append(img)}
     if(current){
-        root.append(row(btn('匯入 v16 JSON',()=>read('.json',false,async ([file])=>{
+        for(const [schema,total] of [['v17',200],['v16',100]])root.append(row(btn('匯入 '+schema+' JSON',()=>read('.json',false,async ([file])=>{
             const data=JSON.parse(await file.text());
-            if(data.schema!=='ODMS.v16'||!Array.isArray(data.records)||data.records.length!==100)throw Error();
+            if(data.schema!=='ODMS.'+schema||!Array.isArray(data.records)||data.records.length!==total)throw Error();
             const clean={};
             for(const [i,x] of data.records.entries()){
-                const state=v16.indexOf(x.s);
+                const state=states.indexOf(x.s);
                 if(x.id!==i+1||state<0||typeof x.note!=='string'||x.note.length>500)throw Error();
                 clean[i]={state,note:x.note,img:await validatePhoto(x.img)}
             }
-            if(!confirm('外部原型紀錄未核實。取代目前 2H 人工紀錄及附件？不影響正式驗收。'))return;
-            manual=clean;photo='';update()
-        })),btn('匯出 v16 JSON',()=>{
+            const merged={...manual,...clean};
+            if(JSON.stringify(merged).length+photo.length>23000000)throw Error();
+            if(!confirm('外部原型紀錄未核實。取代前 '+total+' 項人工紀錄及逐項附件？不影響正式驗收。'))return;
+            manual=merged;update()
+        })),btn('匯出 '+schema+' JSON',()=>{
             if(confirm('只匯出逐項紀錄及其附件，略過全域附件。確認內容已審閱且有權匯出？'))
-                save('ODMS_v16_Review.json',{schema:'ODMS.v16',records:tasks.map((_,i)=>({
-                    id:i+1,s:v16[manual[i]?.state||0],note:manual[i]?.note||'',img:manual[i]?.img
+                save('ODMS_'+schema+'_Review.json',{schema:'ODMS.'+schema,records:tasks.slice(0,total).map((_,i)=>({
+                    id:i+1,s:states[manual[i]?.state||0],note:manual[i]?.note||'',img:manual[i]?.img
                 }))})
         }),el('small','原型格式僅供對照。正式紀錄請使用同版本、同 Build 的匯入走查。')))
     }
     refresh();root.append(table);return root
  }
 
- const v16=states;
+
  function preset(n){
-    Object.assign(filters,{query:n===73?'2H.22':'',pending:n===74,area:n===72?2:0,state:0});
-    if(n===75)requestAnimationFrame(()=>stage.querySelector('.wfManual')?.closest('.wfCard')?.querySelector('button.go')?.click())
+    Object.assign(filters,{scope:n>=141&&n!==142?2:0,query:n===73?'2H.22':n===143?'2H.123':'',pending:n===74||n===144,area:n===72?2:0,state:n===150?3:0});
+    if(n===75||n===145)requestAnimationFrame(()=>stage.querySelector('.wfManual')?.closest('.wfCard')?.querySelector('button.go')?.click())
  }
  function record(){
     const i=scenario-1,rec=manual[i]||{state:0,note:''},d=el('dialog',undefined,'wfModal');
@@ -313,24 +319,24 @@ const acceptanceDesk=(()=>{
  function guide(){
     document.querySelector('#wfGuide')?.remove();
     if(!scenario)return;
-    const bar=row(btn('‹',()=>launch(scenario===1?100:scenario-1)),btn(prefix+scenario+'　'+tasks[scenario-1][0],()=>{view=3;route('evidence')}),
-        btn('›',()=>launch(scenario===100?1:scenario+1)),el('small',tasks[scenario-1][1]),gap(),
+    const bar=row(btn('‹',()=>launch(scenario===1?tasks.length:scenario-1)),btn(prefix+scenario+'　'+tasks[scenario-1][0],()=>{if(deskPage)deskPage=141;view=3;route('evidence')}),
+        btn('›',()=>launch(scenario===tasks.length?1:scenario+1)),el('small',tasks[scenario-1][1]),gap(),
         btn('記錄結果 · '+states[manual[scenario-1]?.state||0],record,'go'),btn('結束走查',()=>{scenario=0;bar.remove()}));
     bar.id='wfGuide';document.querySelector('#ui .top').after(bar)
  }
- return {manualPanel,preset,guide}
+ return {manualPanel,preset,guide,restoreSaved,completed:()=>Object.values(manual).filter(done).length}
  }
  const legacy=checklist(phase2g,'2G'),walk=checklist(phase2h,'2H');
  function simulate(root,n){
     const path=el('pre'),steps=box('wfSteps'),run=btn('開始演練',()=>show(true),'go');
-    const source=select(['PR #3 · 固定 RC26','PR #3 · 最新預覽','main · 唯讀預覽'],0,()=>show());
+    const source=select(['PR #3 · 固定 RC26.1','PR #3 · 最新預覽','main · 唯讀預覽'],0,()=>show());
     const mode=select(['F　完整驗收','僅預覽','R　重試失敗項目'],n===92?1:n===99?2:0,()=>show());
     const env=select(['乾淨工作目錄','版本不符','有未提交修改','剪貼簿已有內容','多螢幕 DPI 待驗','相同提交有可重試失敗','提交已變更'],
         ({94:1,95:2,96:3,97:4,99:5})[n]||0,()=>show());
     const reset=()=>{source.selectedIndex=mode.selectedIndex=env.selectedIndex=0;show()};
     function show(start=false){
         const e=env.selectedIndex,m=mode.selectedIndex,s=source.selectedIndex;
-        path.textContent='%LOCALAPPDATA%\\ODMS-'+(s?'Preview\\'+(s===1?'PR-3':'main'):'Acceptance\\RC26-'+build())+
+        path.textContent='%LOCALAPPDATA%\\ODMS-'+(s?'Preview\\'+(s===1?'PR-3':'main'):'Acceptance\\RC26.1-'+build())+
             '\n'+(s?'啟動前取回並核對版本':version()+' · '+build())+' · 隔離設定';
         const block=e===1?'版本不符，請重新取得指定版本。':e===2?'保留既有修改，改用新目錄。':
             e===6?'提交已變更，請重新完整驗收。':s&&m!==1?'此來源只開放預覽。':
@@ -355,8 +361,24 @@ const acceptanceDesk=(()=>{
  }
  function route(key){document.dispatchEvent(new CustomEvent('odms-route',{detail:key}))}
  let scenario=0,walkthrough;
+ let deskPage=101;
+ const mountReview=createReview17(n=>{
+    if(n>=121&&n<=140||n>=151&&n<=191)return launch(n);
+    if(n>=141&&n<=150)walk.preset(n);
+    deskPage=n;draw()
+ },walk.completed,p=>p.append(walk.manualPanel()),simulate,()=>{changed=true});
  function launch(n){
     scenario=n;walk.guide();
+    if(n>=101&&n<=120||n>=141&&n<=150||n>=192){
+        deskPage=n;
+        if(n>=141&&n<=150)walk.preset(n);
+        route('evidence');return
+    }
+    if(n>=121&&n<=140)n=n<=130?n-100:n-80;
+    if(n>=151&&n<=190)n=[13,14,15,16,17,19,20,41,42,43,44,45,46,47,48,49,50,62,63,64,
+        31,32,33,34,35,37,39,40,65,70,66,67,68,69,2,3,4,6,7,9][n-151];
+    if(n===191)n=91;
+    if(n>=71)deskPage=0;
     // Never replace user data, connect, or invent transaction evidence.
     const direct={3:'start',8:'dev',9:'settings',10:'about',51:'s0',52:'s1',53:'s1',54:'s1',55:'s2',56:'s3',57:'s1',
         58:'audit',59:'csv',60:'log',64:'browse',65:'ai',70:'view',91:'lab'};
@@ -428,7 +450,7 @@ const acceptanceDesk=(()=>{
         ];
         output.textContent=cases.map(([sql,l,r,x,expected])=>
             (workflow.spliceSQL(sql,l,r,x)[0]===expected?'PASS':'FAIL')+' · '+expected
-        ).concat((phase2g.length===200&&phase2h.length===100?'PASS':'FAIL')+' · '+(phase2g.length+phase2h.length)+' 項人工情境').join('\n')
+        ).concat((phase2g.length===200&&phase2h.length===200?'PASS':'FAIL')+' · '+(phase2g.length+phase2h.length)+' 項人工情境').join('\n')
     })),section('本機量測 · 與 CI、Windows 實機分開記錄',row(btn('量測 50,000 列',()=>{
         const start=performance.now(),rows=Array.from({length:50000},(_,i)=>'ROW'+i);
         output.textContent=rows.filter(x=>x.endsWith('7')).length+' 筆符合，生成及篩選 '+(performance.now()-start).toFixed(2)+' ms'
@@ -446,6 +468,12 @@ const acceptanceDesk=(()=>{
         stage.append(row(btn('工作區自測',()=>{view=0;draw()}),btn('Windows 演練',()=>{view=4;draw()})));
         return view===4?simulate(stage,scenario):lab(stage)
     }
+    if(deskPage){
+        const wait=walk.restoreSaved();
+        if(wait){stage.append(wait);return}
+        return mountReview(stage,deskPage)
+    }
+    stage.append(row(btn('驗收總覽',()=>{deskPage=101;draw()})));
     const run=runs[which];
     stage.append(row(btn('載入驗收紀錄與原生 PNG',()=>read('.json,.png',true,load),'go'),selector(which,i=>{which=i;draw()}),gap(),btn('清除匯入紀錄',()=>{
         if(confirm('清除本次匯入的驗收及視覺紀錄？')){runs.length=history.length=0;approved.clear();which=reference=0;draw()}
@@ -455,6 +483,8 @@ const acceptanceDesk=(()=>{
         visual(stage,run)
     }else evidence(stage,run)
  }
- return {mount(host,key,openDemo){walkthrough=openDemo;screen=key;stage=box('wfDesk');host.append(stage);draw()},get dirty(){return changed}}
+ return {mount(host,key,openDemo){walkthrough=openDemo;
+    if(deskPage&&screen!==key&&!scenario)deskPage=key==='visual'?111:101;
+    screen=key;stage=box('wfDesk');host.append(stage);draw()},get dirty(){return changed}}
 })();
 

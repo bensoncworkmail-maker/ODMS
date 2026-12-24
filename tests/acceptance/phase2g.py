@@ -131,6 +131,7 @@ def exercise():
         page.keyboard.press('Escape')
         print('PASS unknown refusal, linked failures and Oracle code filters')
         visit('evidence')
+        hit('RC26 工具')
         hit('人工走查')
         rows=page.locator('.wfManual tbody tr')
         expect(rows).to_have_count(200)

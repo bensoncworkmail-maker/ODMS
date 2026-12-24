@@ -68,13 +68,58 @@ def exercise():
         shot('results')
         page.keyboard.press('Escape')
         visit('evidence')
+        expect(page.locator('.metric')).to_have_count(4)
+        expect(page.locator('#res17 tbody tr')).to_have_count(40)
+        shot('overview')
+        page.locator('.metric').first.click()
+        expect(page.locator('#res17 tbody tr')).to_have_count(4)
+        page.locator('#runFilter').select_option(index=2)
+        expect(page.locator('#res17 tbody tr')).to_have_count(1)
+        hit('視覺覆核')
+        expect(page.locator('#choose17 button')).to_have_count(6)
+        hit('原生畫面')
+        expect(page.locator('#choose17 button')).to_have_count(8)
+        page.locator('#env17').select_option(index=1)
+        page.locator('#mode17').select_option(index=2)
+        expect(page.locator('#ratio17')).to_contain_text('RGB')
+        shot('difference')
+        page.locator('#decision17').select_option(index=2)
+        hit('記錄意見')
+        expect(page.locator('#ack17')).to_contain_text('原因')
+        page.locator('#why17').fill('<b>test</b>')
+        hit('記錄意見')
+        hit('審閱歷史')
+        expect(page.locator('#body17')).to_contain_text('<b>test</b>')
+        hit('v16 對照')
+        expect(page.locator('#pair17 img')).to_have_count(2)
+        hit('人工走查')
+        expect(page.locator('.wfScene')).to_have_count(100)
+        with page.expect_download() as dl17:
+            hit('匯出 v17 JSON')
+        v17=json.loads(dl17.value.path().read_text(encoding='utf-8-sig'))
+        assert v17['schema']=='ODMS.v17' and len(v17['records'])==200
+        def import17():
+            with page.expect_file_chooser() as fc:
+                hit('匯入 v17 JSON')
+            fc.value.set_files(dict(name='v17.json',mimeType='application/json',buffer=json.dumps(v17).encode()))
+        v17['records'][199].update(s='UNKNOWN',note='retained')
+        import17()
+        last=page.locator('.wfManual tr[data-index="199"] input')
+        expect(last).to_have_value('retained')
+        v17['records'][199].update(id=1,note='invalid')
+        with page.expect_event('dialog') as refused:
+            import17()
+        assert '未載入' in refused.value.message
+        expect(last).to_have_value('retained')
+        hit('RC26 工具')
         hit('2H 人工走查')
         scenes=page.locator('.wfScene')
-        expect(scenes).to_have_count(100)
+        page.locator('.wfCard select').first.select_option(index=0)
+        expect(scenes).to_have_count(200)
         catalog=json.loads((root.parents[1]/'phase2h.json').read_text(encoding='utf-8'))
-        assert len(set(x[0] for x in catalog))==100
+        assert len(set(tuple(x) for x in catalog))==200
         assert scenes.all_text_contents()==[x[0]+' ↗' for x in catalog]
-        assert ev("phase2h.every(([a,b,c])=>a&&b&&c)&&new Set(phase2h.map(x=>x[2])).size===10")
+        assert ev("phase2h.every(([a,b,c])=>a&&b&&c)&&new Set(phase2h.map(x=>x[2])).size===20")
         shot('review')
         query=page.get_by_placeholder('編號、關鍵字或備註')
         query.fill('2H.22')
@@ -103,6 +148,8 @@ def exercise():
             fc.value.set_files(dict(name='v16.json',mimeType='application/json',buffer=json.dumps(v).encode()))
         load(data)
         expect(progress).to_have_js_property('value',1)
+        query.fill('2H.200')
+        expect(last).to_have_value('retained')
         data['records'][21]['id']=1
         with page.expect_event('dialog') as dialog:
             load(data)
@@ -165,7 +212,7 @@ def exercise():
                 visit(key)
                 assert ev('document.documentElement.scrollWidth<=innerWidth+1'),(width,key)
         assert not errors,errors
-        print('PASS 100 indexed scenarios, editor, results, isolated 2H review, WebP, v16, Windows gates and narrow layouts')
+        print('PASS 200 indexed scenarios, editor, results, isolated 2H review, WebP, v16, Windows gates and narrow layouts')
         browser.close()
 
 

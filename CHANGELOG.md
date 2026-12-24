@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.26.1 — Acceptance Review & Diagnostics (2026-12-24)
+
+- Add Phase 2H.101–200 from prototype v17, including the RC26 evidence dashboard, visual comparison and session review history.
+- Extend the guided desktop checklist to 200 scenarios with scoped filtering, v17 exchange and backward-compatible v16 review. Retain the RC26 tools and 2G records.
+- Historical screenshots, simulations and imported reviews never grant approval. Direct Execution and Commit remain disabled.
+
 ## 3.1.0-rc.26 — Workspace Consistency & Productivity (2026-12-24)
 
 - 2H.1–20 · 統一導覽及工具列，SQL 編輯器加入參照搜尋與暫時專注模式，還原時保留原有偏好。
