@@ -233,8 +233,8 @@ class GateTests(unittest.TestCase):
         from unittest.mock import patch
         from recovery import decide,projection,REQUIRED
         meta=dict(mode='ci',revision='a'*40,version='3.1',dirty=False,status='REVIEW',nativeAlerts=[],
-                  checks=[dict(name=k,status='PASS') for k in REQUIRED],native={
-                      k:dict(decision='MATCH',environment=['test'],drift=0,repeat=0)
+                  checks=[dict(name=k,status='PASS') for k in REQUIRED|{'Windows DDL Clipboard'}],native={
+                      k:dict(decision='MATCH',size=[944,636],environment=['158.0.0.0',96,1,944,636,66,0,1],drift=0,repeat=0)
                       for k in __import__('native').SCENES},
                   rows=self.rows,visual=self.views,sizes=self.sizes)
         data=base64.b64encode(json.dumps(projection(meta)).encode()).decode()

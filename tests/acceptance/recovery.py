@@ -1,4 +1,4 @@
-"""RC17 acceptance decisions. Never replay command lines or copy output from a report."""
+"""Acceptance decisions. Never replay command lines or copy output from a report."""
 import base64
 import json
 import os
@@ -17,7 +17,8 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.1 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.2 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+CLIPBOARD = 'Windows DDL Clipboard'
 
 
 def diagnostic(log, code):
@@ -51,6 +52,17 @@ def projection(meta):
                 sizes=[i for i,v in enumerate(meta['sizes']) if v[-1]],count=len(meta['sizes']))
 
 
+def protected_clipboard(meta, checks):
+    """Classify only a completed native probe that explicitly protected the clipboard."""
+    diag=meta.get('nativeDiagnostics',{})
+    if (checks.get(CLIPBOARD)=='NOT RUN' and checks.get('WPF / WebView2')=='PASS'
+        and diag.get('status')=='PASS' and diag.get('stage')=='complete'
+        and all(diag.get(k)==meta[k] for k in ('mode','revision','version'))
+        and diag.get('clipboard') in ('OCCUPIED','CHANGED')):
+        return diag['clipboard']
+    return None
+
+
 def compare(meta, reference):
     if not reference:
         return 'MISSING', []
@@ -66,22 +78,37 @@ def compare(meta, reference):
     if len(reference['items'])!=200:
         return 'INVALID', []
     diff.extend(f'D{i:02}' for i,(a,b) in enumerate(zip(here['items'],reference['items']),1) if a!=b)
-    for key in ('native','views','sizes','count','status'):
+    for key in ('views','sizes','count','status'):
         if reference.get(key)!=here[key]:
             diff.append(key)
-    if 'native' in diff and isinstance(reference.get('native'),dict):
-        if any((v.get('size'),v.get('environment')) !=
-               (reference['native'][k].get('size'),reference['native'][k].get('environment'))
-               for k,v in here['native'].items() if k in reference['native']):
-            diff[diff.index('native')]='native environment'
-            if diff==['native environment']:
-                return 'ENV DIFF',diff
-    return ('DIFF' if diff else 'MATCH'),diff
+    # Evaluate each scene independently. A resized home must never hide a changed
+    # mapping screen or a narrow/reopen consistency failure.
+    other=reference.get('native',{})
+    environment=False
+    if here['native'].keys()!=other.keys():
+        diff.append('native')
+    for k,v in here['native'].items():
+        if k not in other or v==other[k]:
+            continue
+        prev=other[k]
+        if v.get('size')!=prev.get('size') or v.get('environment')!=prev.get('environment'):
+            environment=True
+            if (v.get('repeat')==prev.get('repeat') and
+                'REVIEW' not in (v.get('decision'),prev.get('decision'))):
+                continue
+        diff.append('native / '+k)
+    protected=(diff==[CLIPBOARD] and reference['checks'].get(CLIPBOARD)=='PASS'
+               and protected_clipboard(meta,here['checks']))
+    if diff and not protected:
+        return 'DIFF', diff+(['native environment'] if environment else [])
+    if environment:
+        return 'ENV DIFF',diff+['native environment']
+    return ('PROTECTED SKIP',diff) if protected else ('MATCH',[])
 
 
 def decide(meta, path, auto=False):
-    from ci_reference import load_reference, VIEWS
-    from review_evidence import env_diff
+    from ci_reference import load_reference, valid_inventory, valid_frame, VIEWS
+    from review_evidence import env_diff, baseline_review
     source="ACTIONS"
     native_changes={}
     check_changes=[]
@@ -90,7 +117,7 @@ def decide(meta, path, auto=False):
         try:
             ref,source=load_reference(meta,path,auto)
             state,delta=compare(meta,ref)
-            if state in ('DIFF','ENV DIFF','MATCH'):
+            if state in ('DIFF','ENV DIFF','PROTECTED SKIP','MATCH'):
                 native_changes={k:fields for k,v in meta.get('native',{}).items()
                     if (fields:=env_diff(v,ref['native'][k]))}
                 check_changes=[[c['name'],c['status'],ref['checks'].get(c['name'],'MISSING')]
@@ -100,26 +127,34 @@ def decide(meta, path, auto=False):
             state,source='INVALID','REJECTED'
     checks={x['name']:x['status'] for x in meta['checks']}
     missing=sorted(k for k in REQUIRED if checks.get(k)!='PASS')
-    blocked=(len(checks)!=len(meta['checks']) or meta['status']=='FAIL' or meta['dirty'] or missing or state in ('INVALID','MISMATCH')
-             or any(checks.get(k)=='FAIL' for k in checks))
-    blocked=blocked or any(x[-1] for x in meta.get('sizes',[]))
-    # A local match can qualify the branch for review only, never for release.
     rows=meta.get('rows',[])
     direct=sum(x['status']=='PASS' for x in rows)
+    sizes=meta.get('sizes',[])
+    inventory=valid_inventory(rows,sizes)
+    bad_checks=(len(checks)!=len(meta['checks']) or meta['status'] not in ('PASS','REVIEW')
+                or meta['dirty'] or bool(missing) or CLIPBOARD not in checks
+                or any(s not in ('PASS','NOT RUN') for s in checks.values()))
+    blocked=(bad_checks or state in ('INVALID','MISMATCH') or not inventory
+             or any(x[-1] for x in sizes) or any(r['status']=='NOT RUN' for r in rows))
+    # A local match can qualify the branch for review only, never for release.
     native=meta.get('native',{})
     from native import SCENES
-    clean_visual=(not meta.get('nativeAlerts') and set(native)==set(SCENES)
-                  and all(v.get('decision')=='MATCH' and v.get('environment')
-                          and v.get('drift') is not None and 0<=v['drift']<=3 for v in native.values())
-                  and 0<=native['reopen'].get('repeat',100)<=3
-                  and set(meta.get('visual',{}))==VIEWS and len(meta.get('sizes',[]))==32
-                  and all(x['drift'] is not None and x['drift']<=3 for x in meta['visual'].values())
-                  and not any(x[-1] for x in meta['sizes']))
-    eligible=(state=='MATCH' and clean_visual and len(rows)==200 and direct==200
-              and all(x['status'] in ('PASS','REVIEW') for x in rows))
+    visual=meta.get('visual',{})
+    baselines=baseline_review(meta)
+    frames_ok=(set(native)==set(SCENES) and all(valid_frame(v) for v in native.values()))
+    web_ok=(set(visual)==VIEWS and all(type(v.get('drift')) in (int,float)
+            and 0<=v['drift']<=100 for v in visual.values()))
+    blocked=blocked or not baselines['intact'] or not frames_ok or not web_ok
+    clean_visual=(not meta.get('nativeAlerts') and not baselines['webReview']
+                  and not baselines['nativeReview'] and frames_ok
+                  and not env_diff(native['narrow'],native['reopen']))
+    eligible=(meta['mode']=='local' and state=='MATCH' and not blocked and clean_visual
+              and direct==200 and checks.get(CLIPBOARD)=='PASS')
     ready='BLOCKED' if blocked else ('READY FOR REVIEW' if eligible else 'REVIEW')
     pending=[k for k in ('Oracle 19c','Windows DPI','Stable') if checks.get(k)!='PASS']
     stable='BLOCKED' if pending or blocked or direct!=200 or not eligible else 'REVIEW'
-    return dict(readiness=ready,stable=stable,releasePending=pending,
+    return dict(readiness=ready,stable=stable,releasePending=pending,baselineReview=baselines,
+                requiredPassed=len(REQUIRED)-len(missing),requiredTotal=len(REQUIRED),
+                clipboardGuard=protected_clipboard(meta,checks),inventoryValid=inventory,
                 ciSource=source,nativeChanges=native_changes,checkChanges=check_changes,
                 comparison=state,differences=delta,incomplete=missing)

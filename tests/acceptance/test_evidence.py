@@ -15,7 +15,7 @@ from ci_reference import archive, github, loads, load_reference, VIEWS, REPO, LI
 from recovery import decide, REQUIRED, projection
 from native import SCENES
 from visual import SIZES
-from review_evidence import CANDIDATE, env_diff, tasks, ORIGIN
+from review_evidence import CANDIDATE, env_diff, tasks, ORIGIN, BASELINES, baseline_review
 
 SHA='a'*40
 
@@ -29,7 +29,7 @@ def package(doc, names=('20261231T020917312272Z/acceptance.json',)):
 
 
 def fixture():
-    return dict(revision=SHA,version='3.1.0-rc.28.1',dirty=False,mode='ci',status='REVIEW',
+    return dict(revision=SHA,version='3.1.0-rc.28.2',dirty=False,mode='ci',status='REVIEW',
         checks=[dict(name=k,status='PASS') for k in sorted(REQUIRED|{'Windows DDL Clipboard'})],
         rows=[dict(id=f'D{i:02}',status='PASS') for i in range(1,201)],
         native={k:dict(environment=['158.0.0.0',96,1,944,636,66,0,1],size=[944,636],decision='MATCH',drift=1,repeat=0) for k in SCENES},
@@ -98,8 +98,98 @@ class Evidence(unittest.TestCase):
         self.assertEqual(d['nativeChanges'],{'home':['WebView2']})
         self.assertEqual(d['checkChanges'],[['Windows DDL Clipboard','NOT RUN','PASS']])
         self.assertEqual((d['comparison'],d['readiness']),('DIFF','REVIEW'))
+        self.assertIsNone(d['clipboardGuard'])  # A skip without native evidence is unexplained.
         self.assertEqual(env_diff({},{}),['environment'])
         self.assertNotIn('Runtime',json.dumps(d))
+
+    def protect(self, reason='OCCUPIED'):
+        next(c for c in self.local['checks'] if c['name']=='Windows DDL Clipboard')['status']='NOT RUN'
+        self.local['nativeDiagnostics']=dict(mode='local',revision=SHA,version=self.local['version'],
+            stage='complete',status='PASS',clipboard=reason)
+
+    def test_protected_skip_cannot_approve(self):
+        for reason in ('OCCUPIED','CHANGED'):
+            self.protect(reason)
+            d=self.write()
+            self.assertEqual((d['comparison'],d['clipboardGuard'],d['readiness'],d['stable']),
+                             ('PROTECTED SKIP',reason,'REVIEW','BLOCKED'))
+            self.assertEqual(d['requiredPassed'],d['requiredTotal'])
+            self.assertEqual(d['checkChanges'],[['Windows DDL Clipboard','NOT RUN','PASS']])
+        for key,value in [('revision','b'*40),('stage','startup'),('mode','retry'),
+                          ('status','FAIL'),('clipboard','NOT RUN')]:
+            with patch.dict(self.local['nativeDiagnostics'],{key:value}):
+                self.assertEqual(self.write()['comparison'],'DIFF')
+        next(c for c in self.ci['checks'] if c['name']=='Windows DDL Clipboard')['status']='NOT RUN'
+        self.assertEqual(self.write()['readiness'],'REVIEW')
+
+    def test_environment_with_protection(self):
+        self.protect()
+        for k,frame in self.local['native'].items():
+            frame['environment'][0]='159.0.4402.78'
+            if k not in ('narrow','reopen'):
+                frame['environment'][3:6]=[1184,636,212]
+                frame['size']=[1184,636]
+        d=self.write()
+        self.assertEqual(d['comparison'],'ENV DIFF')
+        self.assertEqual(d['clipboardGuard'],'OCCUPIED')
+        self.assertEqual(d['nativeChanges']['home'],['size','WebView2','width','rail'])
+        self.assertEqual(d['nativeChanges']['reopen'],['WebView2'])
+        self.assertEqual(d['readiness'],'REVIEW')
+        self.local['native']['reopen']['repeat']=3.01
+        self.assertEqual(self.write()['comparison'],'DIFF')
+        self.local['native']['reopen']['repeat']=0
+        self.local['visual']['map']['drift']=4
+        self.assertEqual(self.write()['comparison'],'DIFF')
+        self.local['visual']['map']['drift']=3
+        next(c for c in self.local['checks'] if c['name']=='Policy')['status']='FAIL'
+        d=self.write()
+        self.assertEqual((d['comparison'],d['readiness']),('DIFF','BLOCKED'))
+        self.assertEqual(d['incomplete'],['Policy'])
+
+    def test_changed_scene_not_masked_by_environment(self):
+        self.local['native']['home']['environment'][0]='159.0.4402.78'
+        self.local['native']['mapping'].update(decision='REVIEW',drift=8)
+        d=self.write()
+        self.assertEqual(d['comparison'],'DIFF')
+        self.assertIn('native / mapping',d['differences'])
+        self.assertEqual(d['baselineReview']['nativeReview'],{'mapping':'REVIEW'})
+        self.assertEqual(d['readiness'],'REVIEW')
+
+    def test_baselines_are_immutable_inputs(self):
+        self.assertTrue(baseline_review(self.local)['intact'])
+        path=self.path.parent
+        for name in BASELINES:
+            (path/name).write_bytes(Path(__file__).with_name(name).read_bytes())
+        for name in BASELINES:
+            file=path/name
+            original=file.read_bytes()
+            file.write_bytes(original+b' ')
+            d=baseline_review(self.local,path)
+            self.assertEqual(d['changedFiles'],[name])
+            with patch('review_evidence.baseline_review',return_value=d):
+                self.assertEqual(self.write()['readiness'],'BLOCKED')
+            file.unlink()
+            self.assertFalse(baseline_review(self.local,path)['intact'])
+            file.write_bytes(original)
+
+    def test_incomplete_evidence_blocks(self):
+        for field in ('rows','checks','sizes'):
+            self.local[field]=deepcopy(self.ci[field])
+            self.local[field][-1]=self.local[field][0]
+            self.assertEqual(self.write()['readiness'],'BLOCKED')
+            self.local[field]=deepcopy(self.ci[field])
+        self.local['native']['reopen']['repeat']=None
+        self.assertEqual(self.write()['readiness'],'REVIEW')
+        self.local['native']['reopen']['repeat']=0
+        self.local['mode']='retry'
+        self.assertNotEqual(self.write()['readiness'],'READY FOR REVIEW')
+        self.local['mode']='local'
+        for key,value in [('drift',float('nan')),('environment',['bogus']),('size',[-1,636])]:
+            with patch.dict(self.ci['native']['home'],{key:value}):
+                self.assertEqual(self.write()['comparison'],'INVALID')
+        for status in ('FAIL','NOT RUN'):
+            next(c for c in self.ci['checks'] if c['name']=='Policy')['status']=status
+            self.assertEqual(self.write()['readiness'],'BLOCKED')
 
     def test_candidate_never_approves(self):
         ref=loads(CANDIDATE.read_bytes())
@@ -172,7 +262,7 @@ class Evidence(unittest.TestCase):
         import subprocess
         trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
         with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
-            check,_=execute('RC28.1 evidence',[PY,'tests/acceptance/test_evidence.py'])
+            check,_=execute('RC28.2 evidence',[PY,'tests/acceptance/test_evidence.py'])
         self.assertIn('test_evidence.py:34',check['detail'])
         self.assertNotIn('private',check['detail'])
         self.assertNotIn('testdata',check['detail'])

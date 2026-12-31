@@ -76,30 +76,64 @@ def api(endpoint):
     return result.stdout
 
 
+def valid_inventory(rows, sizes):
+    """Validate identities as well as counts before reducing a report to a projection."""
+    from visual import SIZES
+    expected = [[*size, k] for size in SIZES for k in ('s1','s2','s0','generator')]
+    return (len(rows)==200 and len(sizes)==len(expected)
+            and all(r.get('id')==f'D{i:02}' and r.get('status') in ('PASS','NOT RUN','REVIEW')
+                    for i,r in enumerate(rows,1))
+            and all(len(row)==5 and row[:4]==key and isinstance(row[4],list)
+                    for row,key in zip(sizes,expected)))
+
+
+def valid_frame(v):
+    if not isinstance(v,dict):
+        return False
+    env, size = v.get('environment'), v.get('size')
+    if (not isinstance(env,list) or len(env)!=8 or not isinstance(env[0],str)
+        or not re.fullmatch(r'\d{1,5}(?:\.\d{1,5}){3}',env[0])
+        or not all(type(n) in (int,float) and math.isfinite(n) and n>=0 for n in env[1:])
+        or min(env[1:5]+env[7:])<=0 or env[5]>env[3]
+        or not isinstance(size,list) or len(size)!=2 or any(type(n)!=int or n<=0 for n in size)):
+        return False
+    drift=v.get('drift')
+    if v.get('decision') in ('MISSING','ENV DIFF'):
+        return drift is None
+    if v.get('decision') not in ('MATCH','REVIEW') or type(drift) not in (int,float) or not 0<=drift<=100:
+        return False
+    return v['decision']!='MATCH' or drift<=3
+
+
 def validate(ref):
     from native import SCENES
-    from recovery import REQUIRED
+    from recovery import REQUIRED, CLIPBOARD
     if not isinstance(ref,dict) or not isinstance(ref['checks'],dict):
         raise ValueError('bad reference')
-    if (not REQUIRED<=ref['checks'].keys() or any(s not in ('PASS','NOT RUN','FAIL') for s in ref['checks'].values())
+    if (not REQUIRED<=ref['checks'].keys() or CLIPBOARD not in ref['checks']
+        or any(s not in ('PASS','NOT RUN') for s in ref['checks'].values())
+        or any(ref['checks'][k]!='PASS' for k in REQUIRED)
         or ref['status'] not in ('PASS','REVIEW') or ref['count']!=32
         or not isinstance(ref['sizes'],list) or any(type(i)!=int or not 0<=i<32 for i in ref['sizes'])
-        or set(ref['views'])!=VIEWS or set(ref['native'])!=set(SCENES)
+        or not isinstance(ref['views'],dict) or set(ref['views'])!=VIEWS
+        or not isinstance(ref['native'],dict) or set(ref['native'])!=set(SCENES)
         or not re.fullmatch('[PRN]{200}',ref['items'])):
         raise ValueError('incomplete reference')
     if any(type(d) not in (int,float) or not 0<=d<=100 for d in ref['views'].values()):
         raise ValueError('invalid screen drift')
     for v in ref['native'].values():
-        if not isinstance(v,dict) or not v.get('environment') or v['decision'] not in ('MATCH','MISSING','ENV DIFF','REVIEW'):
+        if not valid_frame(v):
             raise ValueError('incomplete frame')
-        if not all(type(n) in (int,float) and math.isfinite(n) for n in v['environment'][1:]):
-            raise ValueError('bad native dimensions')
+    reopen=ref['native']['reopen']
+    repeat=reopen.get('repeat')
+    if not (repeat is None and reopen['decision']=='ENV DIFF') and (
+            type(repeat) not in (int,float) or not 0<=repeat<=100):
+        raise ValueError('bad reopen measurement')
     return ref
 
 
 def load_reference(meta, path, auto=False):
     from recovery import projection
-    from visual import SIZES
     if 'ODMS_CI_REFERENCE' in os.environ:
         encoded=os.environ['ODMS_CI_REFERENCE']
         if len(encoded)>32000:
@@ -123,7 +157,6 @@ def load_reference(meta, path, auto=False):
     else:
         return None,'NONE'
     ids=[v['name'] for v in doc['checks']]
-    if (len(set(ids))!=len(ids) or [v['id'] for v in doc['rows']] != [f'D{i:02}' for i in range(1,201)]
-        or [v[:4] for v in doc['sizes']]!=[[*size,k] for size in SIZES for k in ('s1','s2','s0','generator')]):
+    if len(set(ids))!=len(ids) or not valid_inventory(doc['rows'],doc['sizes']):
         raise ValueError('incomplete or duplicate evidence')
     return validate(projection(doc)), source

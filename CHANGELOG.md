@@ -1,5 +1,12 @@
 # Change history
 
+## 3.1.0-rc.28.2 — Acceptance and Visual Baseline Review (2026-12-31)
+
+- 將剪貼簿保護略過、原生環境差異、測試結果差異分開判定。保留 NOT RUN，缺少必要證據或有失敗時阻止放行。
+- 針對 6 個 WebUI 及 8 個 WebView2 場景覆核正式基準來源、環境與差異。保留原基準及 3% 門檻，未新增或自動核准畫面。
+- 統一驗收報告、摘要與 CMD 顯示的合併待辦。完整驗收、獨立實機驗證與正式發佈分開處理。
+- 沿用 RC28.1 功能、走查範圍、偏好、DEV/UAT 唯讀政策及 Direct Execution / Commit 禁用限制。
+
 ## 3.1.0-rc.28.1 — Acceptance and Merge Review (2026-12-31)
 
 - 2J.101–130 · 一鍵驗收核對相同提交的 push CI、來源、範圍及完整性。支援內附摘要、JSON、ZIP 與 GitHub CLI。
