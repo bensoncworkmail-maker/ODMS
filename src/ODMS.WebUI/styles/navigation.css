@@ -949,3 +949,20 @@ dialog.tools28.checks28{width:min(950px,96vw)}
 .reviewRows28 .cmInfo{flex-basis:320px}
 .reviewRows28 input{min-width:100px;max-width:100%}
 @media(max-width:720px){.cmBox,.cmHelp,dialog.tools28{padding:12px}.cmItem{gap:8px}.cmItem .cmRow{width:100%}}
+#ui .cmBox>.cmRow>select,dialog.checks28 .cmRow>select{width:auto;max-width:100%}
+dialog.checks28 .cmRow>input{width:auto;flex:1 1 190px}
+dialog.checks28 .cmRow>input[aria-invalid=true]{border-color:#b74b36}
+@media(max-height:760px){
+ #ui #side{gap:2px;padding-bottom:6px}
+ #ui #side .brand{height:48px;min-height:48px}
+ #ui #side .groupLabel{margin:4px 10px 1px}
+ #ui #side button{padding-block:5px;min-height:33px}
+ #ui #side .version{padding-block:3px}
+ .connectionCenter{gap:12px}
+ .connectionCenter .cmItem{padding-top:13px}
+ .connectionCenter .cmItem:not(:last-child){padding-bottom:13px}
+}
+@media(max-height:610px){
+ #ui #side .groupLabel{display:none}
+ #ui #side .version{padding:0 10px}
+}

@@ -57,7 +57,7 @@ window.startWorkbench((dev, routeBase, screen) => {
       timer,
       handlers = new Map(),
       counter = 0;
-    const names = Object.fromEntries(all('#side [data-go]').map(x => [x.dataset.go, x.title])),
+    const names = {evidence:'驗收中心',visual:'視覺基準',...Object.fromEntries(all('#side [data-go]').map(x => [x.dataset.go, x.title]))},
       sp = '<span class="sp"></span>',
       r = (...x) => '<div class="r">' + x.join('') + '</div>',
       card = x => '<section class="card">' + x + '</section>',
@@ -1262,7 +1262,7 @@ window.startWorkbench((dev, routeBase, screen) => {
     function exportWalk() {
       if (confirm('確認備註不含敏感資料並有權匯出？')) saveFile('ODMS_2I.json', JSON.stringify({
         schema: 'ODMS.v18',
-        version: '3.1.0-rc.27.1',
+        version: $('aboutDialog').dataset.version,
         records: review16
       }, null, 2));
     }

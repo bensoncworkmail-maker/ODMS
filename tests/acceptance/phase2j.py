@@ -1,10 +1,6 @@
 """Desktop workflow regression. Synthetic data only; no Windows host, DB or clipboard."""
-import re
-import io
-import json
 import sys
 from pathlib import Path
-from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -35,7 +31,9 @@ def exercise():
         page.route('**/*',route)
         page.goto('https://odms.local/index.html')
         ev=page.evaluate
-        page.set_default_timeout(4500)
+        def capture(label):
+            if len(sys.argv)==2:
+                page.screenshot(path=str(Path(sys.argv[1])/('2j-'+label+'.png')))
         def click(label,scope='body'):
             page.locator(scope).get_by_role('button',name=label,exact=True).click()
         def go(k):
@@ -47,6 +45,10 @@ def exercise():
         ev("responses.profiles.push({...responses.profiles[0],id:'UAT_READ',label:'Test two',owners:['ABC'],environment:'UAT'})")
         go('connection')
         expect(page.locator('.cmItem')).to_have_count(2)
+        page.set_viewport_size({'width':1184,'height':636})
+        capture('connections')
+        assert ev("document.querySelector('#tools28').getBoundingClientRect().bottom<=innerHeight")
+        page.set_viewport_size({'width':1440,'height':900})
         page.select_option('[aria-label=連線環境]','UAT')
         expect(page.locator('.cmItem')).to_have_count(1)
         page.fill('[aria-label=搜尋連線]','absent')
@@ -90,13 +92,23 @@ def exercise():
         assert 'REMOTE_TYPE' not in page.locator('.reviewSpace').inner_text()
         ev("compare28('second')")
         expect(page.locator('.reviewSpace')).to_contain_text('REMOTE_TYPE')
+        capture('compare')
         assert '匯出審閱' not in page.locator('.reviewSpace').inner_text()
         ev("announce()")
         expect(page.locator('.reviewSpace')).not_to_contain_text('REMOTE_TYPE')
+        ev('''announce('HR.T · TABLE / columns');compare28('second');
+            reviewWorkspace.capture({owner:'HR',name:'OTHER',section:'columns'},
+            {rows:[['PERSON_ID','NUMBER']],metadataTicket:'unrelated'},'DEV_READ',false)''')
+        expect(page.locator('.reviewSpace')).to_contain_text('REMOTE_TYPE')
+        click('快照管理','.reviewSpace')
+        page.get_by_role('button',name='設為 A',exact=True).last.click()
+        expect(page.locator('.reviewSpace')).not_to_contain_text('REMOTE_TYPE')
+        expect(page.locator('select[aria-label="來源 B"]')).to_have_value('')
         print('PASS 2J profiles, search, environment, workspace selection, compare, stale lease and withdrawal')
         menu('settings')
         page.locator('#menu28 select').nth(0).select_option(label='SQL 編輯器')
         click('連線管理上移','#menu28')
+        capture('settings')
         click('套用','#menu28')
         assert ev("document.querySelector('#side [data-go]').dataset.go")=='connection'
         assert sorted(ev("JSON.parse(localStorage.getItem('odms.preferences.v28'))"))==['density','layout','order','start','version']
@@ -109,11 +121,14 @@ def exercise():
         page.click('#tools28')
         click('Phase 2J 走查','#menu28')
         assert page.locator('.reviewRows28 .cmRow').count()==100
+        capture('walk')
         assert ev("new Set(phase2j.map(x=>x[1])).size") == 100
         page.select_option('[aria-label="2J.1 結果"]','FAIL')
         expect(page.locator('#checks28>small')).to_contain_text('1 項待補原因')
         page.fill('[aria-label="2J.1 紀錄"]','test')
         expect(page.locator('#checks28>small')).to_contain_text('1 / 100')
+        page.fill('#checks28 input[type=search]','2J.1')
+        assert page.locator('.reviewRows28 .cmRow').count()==1
         page.fill('#checks28 input[type=search]','2J.100')
         assert page.locator('.reviewRows28 .cmRow').count()==1
         click('關閉','#checks28')

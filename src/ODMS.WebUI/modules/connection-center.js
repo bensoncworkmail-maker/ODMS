@@ -20,7 +20,7 @@ window.installCenter28=function(api){
         if(!r.ok)throw Error((await r.json()).error);
         return true
     }catch(e){alert(explain(e.message));return false}
-    finally{working=false;if(stale)queueMicrotask(refresh)}
+    finally{working=false;draw();if(stale)queueMicrotask(refresh)}
  }
  function refresh(){
     if(!selected||working||api.busy()||nativePending.size){stale=true;return}
@@ -68,7 +68,7 @@ window.installCenter28=function(api){
     list.replaceChildren();
     if(!rows.length&&!api.busy())list.append(el('p',all.length?'沒有符合的連線。':'尚無可用連線。可新增草稿或匯入已核准的設定。','cmHint'));
     for(const p of rows){
-        const peer=slots.find(x=>x.profile===p.id),here=current===p.id;
+        const peer=slots.find(x=>x.slot!==slot&&x.profile===p.id),here=current===p.id;
         const state=here?'本區已連線':peer?'已在工作區 '+peer.slot:'未連線';
         const info=box('cmInfo',el('strong',p.label),el('small',p.id+'　·　'+p.transport+'　·　'+(p.owners?.join(', ')||'依政策取得 Schema')));
         const open=btn(here?'目前連線':peer?'切換工作區':current?'在新工作區開啟':'連線',()=>use(p),'go');
@@ -92,7 +92,7 @@ window.installCenter28=function(api){
     if(m?.profilesChanged){stale=true;queueMicrotask(refresh)}
     if(m?.comparison28){
         const v=m.comparison28,peer=slots.find(x=>x.slot===v.slot);
-        if(!selected||!v.lease||!v.peer||live()?.lease!==v.lease||peer?.lease!==v.peer||!peer.shared||api.current()!==live().profile)return;
+        if(!selected||!v.lease||!v.peer||live()?.lease!==v.lease||peer?.lease!==v.peer||peer.shared!==v.title||peer.profile!==v.source||api.current()!==live().profile)return;
         reviewWorkspace.receive?.(v)
     }
     if(['settings','dev','about','lab','evidence','visual','connection'].includes(m?.openPage)){
@@ -132,8 +132,9 @@ window.openChecks28=(()=>{
     list.replaceChildren();
     phase2j.forEach(([g,title,step],i)=>{
         const id='2J.'+(i+1),n=notes[i];
-        if(groups.selectedIndex&&g!==groups.value||filter.selectedIndex&&n.result!==filter.value||
-           ![id,g,title,step,n.note].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))return;
+        const term=search.value.trim().toLowerCase();
+        const match=/^(?:2j\.)?\d+$/.test(term)?Number(term.replace('2j.',''))===i+1:[id,g,title,step,n.note].join(' ').toLowerCase().includes(term);
+        if(groups.selectedIndex&&g!==groups.value||filter.selectedIndex&&n.result!==filter.value||!match)return;
         const status=selector(id+' 結果',results),reason=el('input'),info=el('div',undefined,'cmInfo');
         info.append(el('b',id+'　'+title),el('small',g+' · '+step));status.value=n.result;
         reason.setAttribute('aria-label',id+' 紀錄');reason.placeholder='觀察或原因';reason.maxLength=500;reason.value=n.note;

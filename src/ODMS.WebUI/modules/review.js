@@ -132,6 +132,12 @@ const reviewWorkspace=(()=>{
     update();return div('rvResults',metrics,div('rvPanel',controls,body))
  }
  function render(){
+    // A cross-workspace grant is for the confirmed pair only, in either direction.
+    if(foreign&&(!remote()||(left===foreign?right:left)?.ticket!==foreign.local)){
+        if(right===foreign)right=null;
+        if(left===foreign)left=null;
+        foreign=null;compared=false;blank()
+    }
     root.replaceChildren(row(el('h1','比較與快照'),space(),btn('從 Explorer 加入',()=>route('explore')),btn('匯入快照',file),btn('進階物件清單',()=>route('classic'))),
        row(...['物件比較','快照管理','比較紀錄'].map((name,i)=>btn(name,()=>tab(i),mode===i?'active':''))));
     if(mode===1){
@@ -160,7 +166,10 @@ const reviewWorkspace=(()=>{
     }
     const run=btn('開始比較',()=>{
         const out=diff(left,right);
-        if(!remote())records.unshift({a:left,b:right,count:out.filter(x=>x.state!==4).length,time:new Date().toLocaleTimeString()});records.length=Math.min(30,records.length);
+        if(!remote()){
+            records.unshift({a:left,b:right,count:out.filter(x=>x.state!==4).length,time:new Date().toLocaleTimeString()});
+            records.length=Math.min(30,records.length)
+        }
         blank();compared=true;render()
     },'go');
     root.append(div('rvPair',selector(left,'A'),selector(right,'B')),row(btn('交換來源',()=>{[left,right]=[right,left];tab(0)}),el('small','B → A · 新增僅在 A，刪除僅在 B'),space(),run));
@@ -188,7 +197,7 @@ const reviewWorkspace=(()=>{
     const a=items.find(x=>x.ticket===v.local);
     if(!a||a.partial||v.section!==a.section||!Array.isArray(v.rows)||!root.isConnected)return;
     const text=v.rows.map(r=>v.section==='source'?String(r[1]??'').replace(/[\r\n]+$/,''):v.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
-    const b={id:0,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title};
+    const b={id:0,local:v.local,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title};
     if(text.length>2000000||lines(b).length>10000)return alert('內容超出比較上限。');
     if(a.kind==='columns')columnMap(b);
     left=a;right=foreign=b;tab(0,true)

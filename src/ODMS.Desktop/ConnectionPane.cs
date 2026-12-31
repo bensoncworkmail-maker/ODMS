@@ -235,7 +235,13 @@ internal sealed class ConnectionPane {
         try{
             object result;
             bool definition=false;
-            if(request.Command=="profiles")result=await Task.Run(()=>currentService.List(request.Payload),cts.Token);
+            if(request.Command=="profiles"){
+                result=await Task.Run(()=>currentService.List(request.Payload),cts.Token);
+                if(Verified is Profile active){
+                    try{session.Verify(currentService.Find(active.Id));}
+                    catch{ClearSession(true);throw;}
+                }
+            }
             else{
                 var typed=currentService.Parse(request.Command!,request.Payload);
                 definition=typed is StructureRequest {Section:"ddl"};

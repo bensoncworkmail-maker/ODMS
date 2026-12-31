@@ -245,7 +245,7 @@ if(desktopMode){
         const bar=el('div',undefined,'cmRow cmDialog');
         bar.append(action('＋ 新增連線',()=>window.odms28.run('newDraft')),
            action('匯入核准檔案',()=>window.odms28.run('import')),
-           action('連線管理',()=>{dialog.close();document.dispatchEvent(new CustomEvent('odms-route',{detail:'connection'}))}));
+           action('連線管理',()=>{if(!busy){dialog.addEventListener('close',()=>document.dispatchEvent(new CustomEvent('odms-route',{detail:'connection'})),{once:true});dialog.close()}}));
         card.prepend(bar)
     }
     details.id='connectionAdvanced';details.append(el('summary','進階連線資訊'),...card.querySelectorAll(':scope > p.hint'),$('dbProfiles'),jumpInside,finder,launchView);
@@ -254,7 +254,7 @@ if(desktopMode){
         $('dbProfiles').textContent='重新整理';
         card.querySelector('.cmDialog').append($('dbProfiles'));
         const compareArgs=action('參數加入比較',()=>{
-            if(!verified||!argsTicket||!routine||busy)return;
+            if(!verified||!argsTicket||busy)return;
             if(reviewWorkspace.capture({name:[argsTicket.item.objectName,argsTicket.item.procedureName].filter(Boolean).join('.'),owner:argsTicket.item.owner,section:'arguments'},
                 {rows:argsTicket.rows,metadataTicket:argsTicket.key},active.environment+' · '+active.id)){
                 dialog.close();document.dispatchEvent(new CustomEvent('odms-route',{detail:'browse'}))
@@ -492,7 +492,7 @@ if(desktopMode){
                     centerError='核准設定已變動。請重新驗證連線。'
                 }
                 profiles=data;
-                active=existing||profiles.find(p=>p.id===wanted)||profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||(profiles.length===1?profiles[0]:null);
+                active=(!verified&&wanted&&profiles.find(p=>p.id===wanted))||existing||profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||(profiles.length===1?profiles[0]:null);
                 profileFilter.value='';$('dbProfile').value='';renderProfiles();buttons();
                 if(wanted){
                     const found=wanted===active?.id;wanted='';

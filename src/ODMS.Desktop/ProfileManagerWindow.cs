@@ -15,7 +15,7 @@ internal sealed class ProfileManagerWindow : Window {
     readonly Dictionary<string,TextBox> fields=new(StringComparer.Ordinal);
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,4)};
     readonly Button save=new(){Content="儲存草稿",Padding=new Thickness(12,6,12,6),Margin=new Thickness(0,0,6,0)};
-    bool changing,dirty;
+    bool changing,dirty,creating;
     int current=-1;
     static readonly (string Key,string Label)[] FieldDefinitions=[
         ("id","Profile ID"),("label","顯示名稱"),("environment","環境（DEV / UAT）"),("host","Host / IP"),("port","Port"),
@@ -90,29 +90,69 @@ internal sealed class ProfileManagerWindow : Window {
     static JsonObject Node(Profile p)=>JsonSerializer.SerializeToNode(p,ReadOnlyOperations.StrictJson)!.AsObject();
     static Profile FromNode(JsonObject n,bool enabled){n["enabled"]=enabled;return n.Deserialize<Profile>(ReadOnlyOperations.StrictJson)??throw new PolicyException("INVALID_PROFILE");}
     static Profile Disabled(Profile p)=>FromNode(Node(p),false);
-    void Select(int index){changing=true;current=index;var n=index>=0?Node(drafts[index]):new JsonObject();foreach(var (k,field) in fields){var v=n[k];field.IsEnabled=index>=0;field.Text=k=="owners"&&index>=0?string.Join(", ",drafts[index].Owners):v is JsonValue j&&j.TryGetValue<string>(out var s)?(s??""):v?.ToJsonString(OutputJson)??"";}changing=false;dirty=false;}
+    void Select(int index,Profile? fresh=null){
+        changing=true;
+        current=index;
+        creating=fresh!=null;
+        var item=index>=0?drafts[index]:fresh;
+        var n=item!=null?Node(item):new JsonObject();
+        foreach(var (k,field) in fields){
+            var v=n[k];
+            field.IsEnabled=item!=null;
+            field.Text=k=="owners"&&item!=null?string.Join(", ",item.Owners??[]):
+                v is JsonValue j&&j.TryGetValue<string>(out var value)?value??"":v?.ToJsonString(OutputJson)??"";
+        }
+        changing=false;
+        dirty=false;
+    }
     void Reload(int index){changing=true;list.Items.Clear();foreach(var p in drafts)list.Items.Add(p.Id+" · "+p.Label);list.SelectedIndex=index;changing=false;Select(index);}
     string FreshId(string stem){stem=stem.Length>22?stem[..22]:stem;for(int i=1;i<=99;i++){var s=stem+"_"+i;if(drafts.All(p=>p.Id!=s))return s;}throw new PolicyException("DRAFT_ID_EXHAUSTED");}
-    void NewDraft(){if(!CanDiscard())return;Try(()=>{var id=FreshId("DEV_DRAFT");var p=new Profile{Id=id,Label="New connection",Environment="DEV",Transport="TCP_NNE",Port=1521,PasswordEnv="ODMS_"+id+"_PASSWORD",Owners=[]};Add(p);});}
+    void NewDraft(){
+        if(!CanDiscard())return;
+        Try(()=>{
+            if(drafts.Count>=20)throw new PolicyException("PROFILE_LIST_INVALID");
+            var id=FreshId("DEV_DRAFT");
+            var p=new Profile{Id=id,Label="New connection",Environment="DEV",Transport="TCP_NNE",
+                Port=1521,PasswordEnv="ODMS_"+id+"_PASSWORD",Owners=[]};
+            changing=true;
+            list.SelectedIndex=-1;
+            Select(-1,p);
+            status.Text="新增連線 · 尚未儲存。填妥基本資料後請展開進階設定核對資料庫身分。";
+        });
+    }
     void Duplicate(){if(current<0||!CanDiscard())return;Try(()=>{var n=Node(drafts[current]);var id=FreshId(drafts[current].Id);n["id"]=id;n["passwordEnv"]="ODMS_"+id[..Math.Min(id.Length,25)]+"_PASSWORD";Add(FromNode(n,false));});}
     void Add(Profile p){var all=drafts.Append(Disabled(p)).ToArray();Persist(all);drafts.Add(all[^1]);Reload(drafts.Count-1);status.Text="已新增停用草稿。";}
     void Remove(){if(current<0||!CanDiscard()||MessageBox.Show(this,"移除所選草稿？不影響正式連線。","ODMS",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;Try(()=>{var all=drafts.Where((_,i)=>i!=current).ToArray();Persist(all);drafts.Clear();drafts.AddRange(all);Reload(Math.Min(current,drafts.Count-1));status.Text="已移除草稿。";});}
-    Profile ReadForm(bool enabled){if(current<0)throw new PolicyException("SELECT_DRAFT_FIRST");var n=new JsonObject();foreach(var (key,f) in fields){if(key=="port"){if(!int.TryParse(f.Text,out int port))throw new PolicyException("INVALID_PORT");n[key]=port;}else if(key=="owners"&&!f.Text.TrimStart().StartsWith('['))
+    Profile ReadForm(bool enabled){if(current<0&&!creating)throw new PolicyException("SELECT_DRAFT_FIRST");var n=new JsonObject();foreach(var (key,f) in fields){if(key=="port"){if(!int.TryParse(f.Text,out int port))throw new PolicyException("INVALID_PORT");n[key]=port;}else if(key=="owners"&&!f.Text.TrimStart().StartsWith('['))
             n[key]=JsonSerializer.SerializeToNode(f.Text.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries));
         else if(key is "owners" or "views")n[key]=JsonNode.Parse(f.Text);else n[key]=f.Text.Trim();}return FromNode(n,enabled);}
-    void SaveDraft(){if(current<0)return;Try(()=>{var p=ReadForm(false);var all=drafts.ToArray();all[current]=p;Persist(all);drafts[current]=p;Reload(current);status.Text="已儲存停用草稿；請執行驗證並交管理員核准。";});}
+    void StoreCurrent(Profile draft){
+        var all=creating?drafts.Append(draft).ToArray():drafts.ToArray();
+        int target=creating?all.Length-1:current;
+        all[target]=draft;
+        Persist(all);
+        drafts.Clear();drafts.AddRange(all);
+        Reload(target);
+    }
+    void SaveDraft(){
+        if(current<0&&!creating)return;
+        Try(()=>{
+            StoreCurrent(ReadForm(false));
+            status.Text="已儲存停用草稿；請執行驗證並交管理員核准。";
+        });
+    }
     void ValidateDraft()=>Try(()=>{var candidate=ReadForm(true);Policy.Validate([candidate]);status.Text="基本欄位規則通過。尚未驗證政策組合、DBA 核准、Oracle 認證、加密或實際權限。";});
     void RequestApproval(){
-        if(!save.IsEnabled||current<0)return;
+        if(!save.IsEnabled||current<0&&!creating)return;
         Try(()=>{
             var candidate=ReadForm(true);
             Policy.Validate([candidate]);
             var draft=Disabled(candidate);
-            var all=drafts.ToArray();all[current]=draft;Policy.Validate(all);
             var dialog=new SaveFileDialog{FileName=draft.Id+".draft.json",Filter="停用草稿 (*.draft.json)|*.draft.json",DefaultExt=".draft.json",OverwritePrompt=true};
             if(dialog.ShowDialog(this)!=true)return;
             if(!dialog.FileName.EndsWith(".draft.json",StringComparison.OrdinalIgnoreCase))throw new PolicyException("DRAFT_EXTENSION_REQUIRED");
-            Persist(all);drafts[current]=draft;Reload(current);Write(dialog.FileName,[draft]);
+            StoreCurrent(draft);
+            Write(dialog.FileName,[draft]);
             status.Text="已儲存並匯出停用草稿。請手動交管理員審核，核准前無法連線。";
         });
     }

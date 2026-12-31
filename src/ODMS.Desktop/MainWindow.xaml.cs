@@ -49,9 +49,11 @@ public partial class MainWindow : Window {
             plus.Click+=NewPane;
             Tabs.Children.Add(plus);
         }
-        var state=panes.Select(p=>new {slot=p.Number,profile=p.Verified?.Id,environment=p.Verified?.Environment,
-            lease=p.Lease,shared=p.Snapshot?.Title}).ToArray();
-        foreach(var pane in panes) pane.Post(new{workspaceState=state,slot=pane.Number,selected=pane==Current});
+        foreach(var pane in panes){
+            var state=panes.Select(p=>new {slot=p.Number,profile=p.Verified?.Id,environment=p.Verified?.Environment,
+                lease=pane.Verified==null?null:p.Lease,shared=pane.Verified==null?null:p.Snapshot?.Title}).ToArray();
+            pane.Post(new{workspaceState=state,slot=pane.Number,selected=pane==Current});
+        }
     }
     internal bool CanInteract(ConnectionPane pane)=>!closing&&!checkingDrafts&&!importing&&Current==pane;
     internal bool Taken(string id,ConnectionPane owner)=>panes.Any(p=>p!=owner&&(p.Verified?.Id==id||p.Connecting==id));

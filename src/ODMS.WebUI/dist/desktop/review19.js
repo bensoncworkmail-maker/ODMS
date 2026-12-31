@@ -780,6 +780,12 @@ const reviewWorkspace=(()=>{
     update();return div('rvResults',metrics,div('rvPanel',controls,body))
  }
  function render(){
+    // A cross-workspace grant is for the confirmed pair only, in either direction.
+    if(foreign&&(!remote()||(left===foreign?right:left)?.ticket!==foreign.local)){
+        if(right===foreign)right=null;
+        if(left===foreign)left=null;
+        foreign=null;compared=false;blank()
+    }
     root.replaceChildren(row(el('h1','比較與快照'),space(),btn('從 Explorer 加入',()=>route('explore')),btn('匯入快照',file),btn('進階物件清單',()=>route('classic'))),
        row(...['物件比較','快照管理','比較紀錄'].map((name,i)=>btn(name,()=>tab(i),mode===i?'active':''))));
     if(mode===1){
@@ -808,7 +814,10 @@ const reviewWorkspace=(()=>{
     }
     const run=btn('開始比較',()=>{
         const out=diff(left,right);
-        if(!remote())records.unshift({a:left,b:right,count:out.filter(x=>x.state!==4).length,time:new Date().toLocaleTimeString()});records.length=Math.min(30,records.length);
+        if(!remote()){
+            records.unshift({a:left,b:right,count:out.filter(x=>x.state!==4).length,time:new Date().toLocaleTimeString()});
+            records.length=Math.min(30,records.length)
+        }
         blank();compared=true;render()
     },'go');
     root.append(div('rvPair',selector(left,'A'),selector(right,'B')),row(btn('交換來源',()=>{[left,right]=[right,left];tab(0)}),el('small','B → A · 新增僅在 A，刪除僅在 B'),space(),run));
@@ -836,7 +845,7 @@ const reviewWorkspace=(()=>{
     const a=items.find(x=>x.ticket===v.local);
     if(!a||a.partial||v.section!==a.section||!Array.isArray(v.rows)||!root.isConnected)return;
     const text=v.rows.map(r=>v.section==='source'?String(r[1]??'').replace(/[\r\n]+$/,''):v.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
-    const b={id:0,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title};
+    const b={id:0,local:v.local,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title};
     if(text.length>2000000||lines(b).length>10000)return alert('內容超出比較上限。');
     if(a.kind==='columns')columnMap(b);
     left=a;right=foreign=b;tab(0,true)
@@ -2358,7 +2367,7 @@ if(desktopMode){
         const bar=el('div',undefined,'cmRow cmDialog');
         bar.append(action('＋ 新增連線',()=>window.odms28.run('newDraft')),
            action('匯入核准檔案',()=>window.odms28.run('import')),
-           action('連線管理',()=>{dialog.close();document.dispatchEvent(new CustomEvent('odms-route',{detail:'connection'}))}));
+           action('連線管理',()=>{if(!busy){dialog.addEventListener('close',()=>document.dispatchEvent(new CustomEvent('odms-route',{detail:'connection'})),{once:true});dialog.close()}}));
         card.prepend(bar)
     }
     details.id='connectionAdvanced';details.append(el('summary','進階連線資訊'),...card.querySelectorAll(':scope > p.hint'),$('dbProfiles'),jumpInside,finder,launchView);
@@ -2367,7 +2376,7 @@ if(desktopMode){
         $('dbProfiles').textContent='重新整理';
         card.querySelector('.cmDialog').append($('dbProfiles'));
         const compareArgs=action('參數加入比較',()=>{
-            if(!verified||!argsTicket||!routine||busy)return;
+            if(!verified||!argsTicket||busy)return;
             if(reviewWorkspace.capture({name:[argsTicket.item.objectName,argsTicket.item.procedureName].filter(Boolean).join('.'),owner:argsTicket.item.owner,section:'arguments'},
                 {rows:argsTicket.rows,metadataTicket:argsTicket.key},active.environment+' · '+active.id)){
                 dialog.close();document.dispatchEvent(new CustomEvent('odms-route',{detail:'browse'}))
@@ -2605,7 +2614,7 @@ if(desktopMode){
                     centerError='核准設定已變動。請重新驗證連線。'
                 }
                 profiles=data;
-                active=existing||profiles.find(p=>p.id===wanted)||profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||(profiles.length===1?profiles[0]:null);
+                active=(!verified&&wanted&&profiles.find(p=>p.id===wanted))||existing||profiles.find(p=>lastScope&&p.bookmarkScope===lastScope)||(profiles.length===1?profiles[0]:null);
                 profileFilter.value='';$('dbProfile').value='';renderProfiles();buttons();
                 if(wanted){
                     const found=wanted===active?.id;wanted='';
@@ -3781,14 +3790,14 @@ const acceptanceDesk=(()=>{
  const legacy=checklist(phase2g,'2G'),walk=checklist(phase2h,'2H');
  function simulate(root,n){
     const path=el('pre'),steps=box('wfSteps'),run=btn('開始演練',()=>show(true),'go');
-    const source=select(['PR #3 · 固定 RC27.1','PR #3 · 最新預覽','main · 唯讀預覽'],0,()=>show());
+    const source=select(['PR #3 · 固定 RC28','PR #3 · 最新預覽','main · 唯讀預覽'],0,()=>show());
     const mode=select(['F　完整驗收','僅預覽','R　重試失敗項目'],n===92?1:n===99?2:0,()=>show());
     const env=select(['乾淨工作目錄','版本不符','有未提交修改','剪貼簿已有內容','多螢幕 DPI 待驗','相同提交有可重試失敗','提交已變更'],
         ({94:1,95:2,96:3,97:4,99:5})[n]||0,()=>show());
     const reset=()=>{source.selectedIndex=mode.selectedIndex=env.selectedIndex=0;show()};
     function show(start=false){
         const e=env.selectedIndex,m=mode.selectedIndex,s=source.selectedIndex;
-        path.textContent='%LOCALAPPDATA%\\ODMS-'+(s?'Preview\\'+(s===1?'PR-3':'main'):'Acceptance\\RC27.1-'+build())+
+        path.textContent='%LOCALAPPDATA%\\ODMS-'+(s?'Preview\\'+(s===1?'PR-3':'main'):'Acceptance\\RC28-'+build())+
             '\n'+(s?'啟動前取回並核對版本':version()+' · '+build())+' · 隔離設定';
         const block=e===1?'版本不符，請重新取得指定版本。':e===2?'保留既有修改，改用新目錄。':
             e===6?'提交已變更，請重新完整驗收。':s&&m!==1?'此來源只開放預覽。':
@@ -5503,7 +5512,7 @@ function sidebar28(){
  const side=get('side');
  side.innerHTML='<div class="brand">'+icon('db')+'<span>ODMS</span></div>';
  order28.forEach((key,i)=>{
-    if([1,4,7,10].includes(i))side.append(el('div',order28.every((v,n)=>standard28[n]===v)?({1:'資料庫',4:'SQL 開發',7:'資料維護',10:'資源管理'})[i]:'','groupLabel'));
+    if([1,4,7,10].includes(i)&&order28.every((v,n)=>standard28[n]===v))side.append(el('div',({1:'資料庫',4:'SQL 開發',7:'資料維護',10:'資源管理'})[i],'groupLabel'));
     const b=el('button'),x=sections.find(a=>a[0]===key);
     b.dataset.go=key;b.title=x[1];b.innerHTML=icon(x[2]);b.append(el('span',x[1]));
     b.setAttribute('aria-label',b.title);side.append(b)
@@ -5900,7 +5909,7 @@ window.startWorkbench((dev, routeBase, screen) => {
       timer,
       handlers = new Map(),
       counter = 0;
-    const names = Object.fromEntries(all('#side [data-go]').map(x => [x.dataset.go, x.title])),
+    const names = {evidence:'驗收中心',visual:'視覺基準',...Object.fromEntries(all('#side [data-go]').map(x => [x.dataset.go, x.title]))},
       sp = '<span class="sp"></span>',
       r = (...x) => '<div class="r">' + x.join('') + '</div>',
       card = x => '<section class="card">' + x + '</section>',
@@ -7352,7 +7361,7 @@ function scene(n) {
     function exportWalk() {
       if (confirm('確認備註不含敏感資料並有權匯出？')) saveFile('ODMS_2I.json', JSON.stringify({
         schema: 'ODMS.v18',
-        version: '3.1.0-rc.27.1',
+        version: $('aboutDialog').dataset.version,
         records: review16
       }, null, 2));
     }

@@ -331,6 +331,12 @@ internal static class Program
             }
             if(attempt==1){
                 Mark("workspace-isolation");
+                var draft=new ProfileManagerWindow(folder,window,true);
+                draft.Show();
+                await Task.Yield();
+                draft.Close();
+                if(File.Exists(Path.Combine(folder,"profile-drafts.json"))||File.Exists(Path.Combine(folder,"profiles.json")))
+                    throw new InvalidOperationException("Opening the draft form must not write profiles");
                 var first=window.Current;
                 var renderers=new HashSet<object>{first.View};
                 for(int n=2;n<=3;n++){

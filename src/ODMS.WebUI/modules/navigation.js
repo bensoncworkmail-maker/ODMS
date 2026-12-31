@@ -100,7 +100,7 @@ function sidebar28(){
  const side=get('side');
  side.innerHTML='<div class="brand">'+icon('db')+'<span>ODMS</span></div>';
  order28.forEach((key,i)=>{
-    if([1,4,7,10].includes(i))side.append(el('div',order28.every((v,n)=>standard28[n]===v)?({1:'資料庫',4:'SQL 開發',7:'資料維護',10:'資源管理'})[i]:'','groupLabel'));
+    if([1,4,7,10].includes(i)&&order28.every((v,n)=>standard28[n]===v))side.append(el('div',({1:'資料庫',4:'SQL 開發',7:'資料維護',10:'資源管理'})[i],'groupLabel'));
     const b=el('button'),x=sections.find(a=>a[0]===key);
     b.dataset.go=key;b.title=x[1];b.innerHTML=icon(x[2]);b.append(el('span',x[1]));
     b.setAttribute('aria-label',b.title);side.append(b)
