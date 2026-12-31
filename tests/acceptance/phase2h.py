@@ -36,7 +36,11 @@ def exercise():
         page.goto('https://odms.local/index.html')
         ev=page.evaluate
         def visit(key):
-            page.locator('#side [data-go='+key+']').evaluate('e=>e.click()')
+            if key in ('visual','evidence','lab','dev','settings','view','about'):
+                page.locator('#tools28').evaluate('e=>e.click()')
+                page.locator('#menu28 [data-page='+key+']').evaluate('e=>e.click()')
+            else:
+                page.locator('#side [data-go='+key+']').evaluate('e=>e.click()')
         def hit(text):
             page.get_by_role('button',name=text,exact=True).first.click()
         def shot(name):

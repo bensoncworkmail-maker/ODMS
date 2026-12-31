@@ -1,0 +1,129 @@
+"""Desktop workflow regression. Synthetic data only; no Windows host, DB or clipboard."""
+import re
+import io
+import json
+import sys
+from pathlib import Path
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from browser_test_support import launch_chromium
+from desktop_fixture import mock
+
+root=Path(__file__).resolve().parents[2]/'src/ODMS.WebUI/dist/desktop'
+
+
+def exercise():
+    with sync_playwright() as pw:
+        browser=launch_chromium(pw)
+        page=browser.new_page(viewport={'width':1440,'height':900})
+        errors=[]
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('dialog', lambda dialog: dialog.accept('review'))
+        page.set_default_timeout(12000)
+        page.add_init_script(mock)
+
+        def route(r):
+            path=r.request.url.removeprefix('https://odms.local/')
+            if path not in [p.name for p in root.iterdir() if p.is_file()]:
+                errors.append('external request')
+                r.abort()
+                return
+            r.fulfill(path=root/path,content_type={'js':'text/javascript','html':'text/html','css':'text/css'}[path.split('.')[-1]])
+
+        page.route('**/*',route)
+        page.goto('https://odms.local/index.html')
+        ev=page.evaluate
+        page.set_default_timeout(4500)
+        def click(label,scope='body'):
+            page.locator(scope).get_by_role('button',name=label,exact=True).click()
+        def go(k):
+            page.locator('#side [data-go='+k+']').evaluate('e=>e.click()')
+        def menu(k):
+            page.click('#tools28')
+            page.click('#menu28 [data-page='+k+']')
+        assert page.locator('#side [data-go]').count()==11
+        ev("responses.profiles.push({...responses.profiles[0],id:'UAT_READ',label:'Test two',owners:['ABC'],environment:'UAT'})")
+        go('connection')
+        expect(page.locator('.cmItem')).to_have_count(2)
+        page.select_option('[aria-label=連線環境]','UAT')
+        expect(page.locator('.cmItem')).to_have_count(1)
+        page.fill('[aria-label=搜尋連線]','absent')
+        expect(page.locator('.cmItem')).to_have_count(0)
+        page.fill('[aria-label=搜尋連線]','abc')
+        expect(page.locator('.cmItem')).to_contain_text('UAT_READ')
+        click('＋ 新增連線','.connectionCenter')
+        assert ev("requests.at(-1).payload.action")=='newDraft'
+        click('匯入已核准 Profile','.connectionCenter')
+        assert ev("requests.at(-1).payload.action")=='import'
+        click('在新工作區開啟','.cmItem')
+        assert ev('requests.at(-1).payload')==dict(action='new',key='UAT_READ',slot=0)
+        assert not ev("requests.some(x=>x.command==='test')")
+        ev("""window.announce=(shared=null,lease='second')=>chrome.webview.emitVersion({
+          workspaceState:[{slot:1,profile:'DEV_READ',environment:'DEV',lease:'first'},
+             {slot:2,profile:'UAT_READ',environment:'UAT',lease,shared},{slot:3}],
+             selected:true,slot:1});chrome.webview.emitVersion({workspaceState:[{slot:1},{slot:2,profile:'UAT_READ',environment:'UAT',lease:'second'},{slot:3}],selected:true,slot:1})""")
+        expect(page.get_by_role('button',name='新工作區',exact=True)).to_be_disabled()
+        click('切換工作區','.cmItem')
+        assert ev("requests.at(-1).payload.action==='select'&&requests.at(-1).payload.slot===2")
+        page.select_option('[aria-label=連線環境]','DEV')
+        page.fill('[aria-label=搜尋連線]','dev_read')
+        click('連線','.cmItem')
+        expect(page.locator('#dbProfile')).to_have_value('DEV_READ')
+        page.click('#dbTest')
+        page.click('#dbClose')
+        click('重新整理','.connectionCenter')
+        expect(page.locator('.cmItem')).to_contain_text('本區已連線')
+        assert not ev("requests.some(x=>x.command==='disconnect')")
+        ev("""announce();reviewWorkspace.capture({owner:'HR',name:'T',section:'columns'},
+            {rows:[['PERSON_ID','NUMBER']],metadataTicket:'test-ticket'},'DEV_READ');
+            announce('HR.T · TABLE / columns')""")
+        go('browse')
+        click('分享 A 至其他工作區')
+        assert ev("requests.at(-1).payload.action==='publish'")
+        click('比對 UAT_READ · HR.T · TABLE / columns')
+        assert ev("requests.at(-1).payload.action==='compare'&&requests.at(-1).payload.slot===2")
+        ev("""window.compare28=peer=>chrome.webview.emitVersion({comparison28:{peer,slot:2,source:'UAT_READ',
+          local:'test-ticket',section:'columns',lease:'first',rows:[['PERSON_ID','REMOTE_TYPE']],title:'HR.T · TABLE / columns'}});
+          compare28('stale')""")
+        assert 'REMOTE_TYPE' not in page.locator('.reviewSpace').inner_text()
+        ev("compare28('second')")
+        expect(page.locator('.reviewSpace')).to_contain_text('REMOTE_TYPE')
+        assert '匯出審閱' not in page.locator('.reviewSpace').inner_text()
+        ev("announce()")
+        expect(page.locator('.reviewSpace')).not_to_contain_text('REMOTE_TYPE')
+        print('PASS 2J profiles, search, environment, workspace selection, compare, stale lease and withdrawal')
+        menu('settings')
+        page.locator('#menu28 select').nth(0).select_option(label='SQL 編輯器')
+        click('連線管理上移','#menu28')
+        click('套用','#menu28')
+        assert ev("document.querySelector('#side [data-go]').dataset.go")=='connection'
+        assert sorted(ev("JSON.parse(localStorage.getItem('odms.preferences.v28'))"))==['density','layout','order','start','version']
+        page.reload()
+        expect(page.locator('#crumb')).to_have_text('SQL 編輯器')
+        menu('settings')
+        click('還原預設','#menu28')
+        click('套用','#menu28')
+        assert ev("document.querySelector('#side [data-go]').dataset.go")=='start'
+        page.click('#tools28')
+        click('Phase 2J 走查','#menu28')
+        assert page.locator('.reviewRows28 .cmRow').count()==100
+        assert ev("new Set(phase2j.map(x=>x[1])).size") == 100
+        page.select_option('[aria-label="2J.1 結果"]','FAIL')
+        expect(page.locator('#checks28>small')).to_contain_text('1 項待補原因')
+        page.fill('[aria-label="2J.1 紀錄"]','test')
+        expect(page.locator('#checks28>small')).to_contain_text('1 / 100')
+        page.fill('#checks28 input[type=search]','2J.100')
+        assert page.locator('.reviewRows28 .cmRow').count()==1
+        click('關閉','#checks28')
+        page.set_viewport_size({'width':780,'height':540})
+        go('connection')
+        assert ev('document.documentElement.scrollWidth<=innerWidth')
+        assert not errors,errors
+        browser.close()
+        print('PASS 2J settings, navigation, persistence, compact layout and 100 manual review entries')
+
+
+if __name__=='__main__':
+    exercise()

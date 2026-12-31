@@ -53,6 +53,19 @@ try {
     var backup=Directory.GetFiles(importDir,"profiles.*.backup.json").Single();
     Check(importedService.LoadProfiles().Count==2&&File.ReadAllBytes(backup).SequenceEqual(importOriginal),"successful import preserves existing and creates original backup");
     // Synthetic secret only. No Oracle or Windows UI needed for session state tests.
+    var shelf=new MetadataShelf();
+    var row=new {owner="HR",item=new[]{"T","TABLE"},section="columns",offset=0,hasMore=false,limitReached=false,rows=new[]{new[]{"ID","NUMBER"}}};
+    var key28=shelf.Remember("structure",row)!;
+    Check(shelf.Get(key28).Compatible(shelf.Get(key28)),"authorized metadata round trip");
+    Check(!shelf.Get(key28).Compatible(shelf.Get(key28) with {ObjectName="OTHER"}),"different object mismatch");
+    Check(!shelf.Get(key28).Compatible(shelf.Get(key28) with {Section="indexes"}),"different section mismatch");
+    Check(shelf.Remember("read",row)==null&&shelf.Remember("structure",row with {section="grants"})==null,"no query rows or unsupported metadata");
+    Check(shelf.Remember("structure",row with {offset=200})==null&&shelf.Remember("structure",row with {hasMore=true})==null&&shelf.Remember("structure",row with {limitReached=true})==null,"no partial metadata");
+    for(int i=0;i<8;i++)shelf.Remember("structure",row);
+    RejectCode(()=>shelf.Get(key28),"METADATA_EXPIRED","bounded native shelf");
+    var latest=shelf.Remember("structure",row)!;
+    shelf.Clear();
+    RejectCode(()=>shelf.Get(latest),"METADATA_EXPIRED","scope reset discards metadata");
     var clock=new SessionTestClock();
     using(var lease=new ReadOnlySession(clock))using(var secret=new System.Security.SecureString()){
         foreach(var c in "test-only")secret.AppendChar(c);
@@ -72,7 +85,12 @@ try {
         clock.Advance(TimeSpan.FromMinutes(8));
         Check(lease.Expired,"activity cannot extend absolute 2-hour deadline");
         RejectCode(()=>lease.Acquire(p),"SESSION_EXPIRED_OR_DISCONNECTED","absolute deadline blocks acquire");
-        lease.Start(p,secret);lease.Clear();Check(!lease.HasSession,"explicit disconnect clears lease");
+        using var other=new ReadOnlySession(clock);
+        other.Start(Make("DEV_OTHER","ODMS_READ"),secret);
+        lease.Start(p,secret);lease.Clear();
+        other.Verify(Make("DEV_OTHER","ODMS_READ"));
+        Check(other.HasSession,"disconnect affects one workspace");
+        Check(!lease.HasSession,"explicit disconnect clears lease");
     }
     var json=ReadOnlyOperations.StrictJson;var profiles=Path.Combine(dir,"profiles.json");
     File.WriteAllText(profiles,JsonSerializer.Serialize(new[]{Make("DEV_READ","ODMS_READ"),Make("DEV_EXEC","ODMS_EXEC_TEST")},json));

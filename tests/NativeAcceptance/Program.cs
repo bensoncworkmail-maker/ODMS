@@ -329,6 +329,19 @@ internal static class Program
                 Mark("close-paste");
                 await Check("document.querySelector('.devModal').close(),!window.odmsHasDrafts()");
             }
+            if(attempt==1){
+                Mark("workspace-isolation");
+                var first=window.Current;
+                var renderers=new HashSet<object>{first.View};
+                for(int n=2;n<=3;n++){
+                    if(!window.CreatePane(null)||window.PaneCount!=n||!renderers.Add(window.Current.View))throw new InvalidOperationException("Workspace allocation");
+                    for(int i=0;i<150&&!window.Current.Ready&&!window.Current.Failed;i++)await Task.Delay(100);
+                    if(!window.Current.Ready||first.View.Visibility!=Visibility.Collapsed||
+                       await window.Current.View.CoreWebView2.ExecuteScriptAsync("!!window.odms28 && !window.odmsHasDrafts()")!="true")
+                        throw new InvalidOperationException("Workspace state");
+                }
+                if(window.CreatePane(null)||window.PaneCount!=3)throw new InvalidOperationException("Workspace limit");
+            }
             Mark("close-window");
             trustedView=null;
             var closed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -81,7 +81,11 @@ def exercise(out):
         p.route('**/*',route)
         p.goto('https://odms.local/index.html')
         def visit(key):
-            p.locator('#side [data-go='+key+']').evaluate('e=>e.click()')
+            if key in ('visual','evidence','lab','dev','settings','view','about'):
+                p.locator('#tools28').evaluate('e=>e.click()')
+                p.locator('#menu28 [data-page='+key+']').evaluate('e=>e.click()')
+            else:
+                p.locator('#side [data-go='+key+']').evaluate('e=>e.click()')
         def snap(key):
             compare(key,p,out['screens'])
         def passed(key):

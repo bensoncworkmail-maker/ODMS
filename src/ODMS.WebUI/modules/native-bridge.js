@@ -11,6 +11,7 @@ if(nativeHost)nativeHost.addEventListener('message',event=>{
   if(ddlDownloads.has(reply?.downloadUri))ddlDownloads.get(reply.downloadUri)(reply.downloadState);
   if(!p||!Number.isInteger(reply.status)||reply.status<200||reply.status>599)return;
   if(reply.status===200&&reply.data?.ddlStatus==='collected'&&typeof reply.ticket==='string')reply.data.ddlTicket=reply.ticket;
+  if(reply.status===200&&typeof reply.metadataTicket==='string'&&reply.data)reply.data.metadataTicket=reply.metadataTicket;
   p.finish(null,{ok:reply.status===200,status:reply.status,json:async()=>reply.data});
 });
 function odmsNativeRequest(command,payload,signal){
@@ -22,7 +23,7 @@ function copyNativeDefinitions(tickets,controller=new AbortController()){
   return sendNativeMessage('copyDdl',{tickets},controller.signal).finally(()=>clearTimeout(timer))
 }
 function sendNativeMessage(command,payload,signal){
-  if(!nativeCommands.has(command)&&command!=='copyDdl')return Promise.reject(Error('COMMAND_NOT_ALLOWED'));
+  if(!nativeCommands.has(command)&&command!=='copyDdl'&&command!=='workspace')return Promise.reject(Error('COMMAND_NOT_ALLOWED'));
   if(signal?.aborted)return Promise.reject(new Error('TIMEOUT_OR_CANCELLED'));
   if(nativePending.size)return Promise.resolve({ok:false,status:429,json:async()=>({error:'BUSY'})});
   return new Promise((resolve,reject)=>{

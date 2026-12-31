@@ -1085,6 +1085,42 @@ dialog.new17{max-width:94vw;max-height:94vh;width:1200px}
 dialog.new17.full15{width:98vw;max-width:98vw;max-height:98vh}
 dialog.new17 img{width:100%;max-height:none}
 
+/* Connection management and settings use the existing desktop controls. */
+.connectionCenter,.tools28{color:#143347;line-height:1.55;text-align:left;overflow-wrap:anywhere}
+.connectionCenter{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.connectionCenter h2,.tools28 h2{margin:0;font-size:1.55em}
+.connectionCenter p,.tools28 p,.tools28 h3{margin:0}
+.cmRow,.cmItem{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.cmRow>.spacer{flex:1}
+.cmBox,.cmHelp{background:white;border:1px solid #dbe3e6;border-radius:14px;padding:18px}
+.cmHelp{background:#edf8f6;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.cmHelp p{flex:1 1 300px}
+.cmBox input[type=search]{flex:1 1 220px;max-width:450px;min-width:120px}
+.cmItem{padding:16px 0;border-top:1px solid #e3e9eb;gap:15px}
+.cmItem:last-child{padding-bottom:0}
+.cmInfo{display:grid;gap:4px;flex:1 1 210px;min-width:0}
+.cmHint,.cmInfo small,.cmHelp p,.tools28 p{color:#4d6976}
+.cmOnline{color:#087665;font-weight:600}
+.cmList{margin-top:14px}
+.cmDev,.cmUat{font-size:.9em;letter-spacing:.04em;min-width:52px;text-align:center;padding:4px 8px;border-radius:6px}
+.cmDev,.connectionCenter button.cmActive{background:#dff4ee;color:#075b52;opacity:1;border-color:#8ac8ba}
+.cmUat{background:#fff1d8;color:#894400}
+.cmDialog{margin:0 0 12px}
+.cmFeedback:not(:empty){color:#92441b;margin-top:12px}
+dialog.tools28{width:min(650px,94vw);max-height:92vh;padding:22px;border-radius:14px}
+dialog.tools28[open]{display:flex;flex-direction:column;gap:16px;overflow:auto}
+dialog.tools28>*{flex-shrink:0}
+.tools28 label{display:grid;gap:5px;flex:1;min-width:120px}
+.tools28 .order28{max-height:min(35vh,340px);overflow:auto;border:1px solid #dbe3e6;border-radius:10px;padding:0 12px}
+.order28>.cmRow{padding:6px 0;border-bottom:1px solid #ecf1f2}
+.order28 .cmRow button{padding:4px 10px;font-size:.9em}
+dialog.tools28.checks28{width:min(950px,96vw)}
+.checks28 .reviewRows28{min-height:175px;overflow:auto;flex:1 1 450px}
+.reviewRows28 .cmRow{border-top:1px solid #dbe3e6;padding:12px 2px}
+.reviewRows28 .cmInfo{flex-basis:320px}
+.reviewRows28 input{min-width:100px;max-width:100%}
+@media(max-width:720px){.cmBox,.cmHelp,dialog.tools28{padding:12px}.cmItem{gap:8px}.cmItem .cmRow{width:100%}}
+
 #intro:empty{display:none}
 #stage:has(.x18){display:block;padding:0;width:100%;max-width:none}
 #ui .x18,.x18{--line:#d9e4e7;--green:#08766d;display:block;width:100%;min-width:0;color:#143343;font-size:14px;line-height:1.55;text-align:left;container-type:inline-size}

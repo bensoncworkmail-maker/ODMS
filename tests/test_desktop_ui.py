@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         print('NOTE mock inline harness; production origin/CSP and external asset loading NOT RUN')
     else:
         page.goto('https://odms.local/index.html')
-    page.click('#side [data-go=about]')
+    page.click('#tools28');page.click('#menu28 [data-page=about]')
     expect(page.locator('#releaseHistory')).to_be_visible()
     page.click('#aboutClose')
     page.evaluate("""()=>window.chrome.webview.emitVersion({buildRevision:'abc123456def',
@@ -107,8 +107,9 @@ with sync_playwright() as pw:
     expect(page.locator('#side')).to_be_hidden()
     page.set_viewport_size({'width':1440,'height':900})
     expect(page.locator('#stage')).to_contain_text('比對前後 CSV')
-    page.click('#side [data-go=settings]')
-    expect(page.locator('#stage')).to_contain_text('Profile Manager')
+    page.click('#tools28');page.click('#menu28 [data-page=settings]')
+    expect(page.locator('#menu28')).to_contain_text('Profile Manager')
+    page.keyboard.press('Escape')
     page.keyboard.press('Control+k')
     page.fill('#findCommand','匯入與選取')
     page.press('#findCommand','Enter')
@@ -181,7 +182,7 @@ with sync_playwright() as pw:
           headers:['Column'],rows:p.section==='source'?[[String(p.offset+1),'PROCEDURE SAMPLE IS'],[String(p.offset+2),'-- <img> SAMPLE']]:[['STAFF_ID']]};
       };
     }""")
-    page.click('#side [data-go=dev]');page.click('#stage [data-go=explore]')
+    page.click('#tools28');page.click('#menu28 [data-page=dev]');page.get_by_role('button',name='開啟物件樹',exact=True).click()
     db=page.locator('#databaseWorkspace')
     # Delay a synthetic catalog response and verify local feedback and cancellation.
     view=db.locator('summary').filter(has_text='VIEW').first
@@ -199,7 +200,7 @@ with sync_playwright() as pw:
     expect(db.locator('.tree-loading')).to_have_count(0)
     assert page.evaluate("requests.at(-1).command==='cancel'")
     page.evaluate('window.hold=false')
-    page.click('#stage [data-go=explore]')
+    page.click('#tools28');page.click('#menu28 [data-page=dev]');page.get_by_role('button',name='開啟物件樹',exact=True).click()
     db.locator('.tree-retry').click()
     expect(db.locator('.tree-loading,.tree-retry,[aria-busy=true]')).to_have_count(0)
     # Hold the next host message until the indicator has actually been observed.
@@ -329,14 +330,14 @@ with sync_playwright() as pw:
     db.get_by_text('重開分頁').click()
     expect(db.locator('.tab')).to_have_count(2)
     db.locator('#help').click()
-    page.click('#side [data-go=dev]');page.click('#stage [data-go=explore]')
+    page.click('#tools28');page.click('#menu28 [data-page=dev]');page.get_by_role('button',name='開啟物件樹',exact=True).click()
     expect(db.locator('.tab')).to_have_count(2)
     page.evaluate('window.delayNext=true')
     db.locator('#results button').click()
     expect(db.locator('#viewStatus')).to_be_visible()
     db.locator('#help').click()
     page.evaluate('window.releaseRead()')
-    page.click('#stage [data-go=explore]')
+    page.click('#tools28');page.click('#menu28 [data-page=dev]');page.get_by_role('button',name='開啟物件樹',exact=True).click()
     expect(db.locator('.tree-loading,[aria-busy=true]')).to_have_count(0)
     expect(db.locator('#results button')).to_have_count(1)
     expect(db.locator('#page')).to_contain_text('STAFF_ID')
@@ -839,7 +840,7 @@ with sync_playwright() as pw:
     expect(page.locator('#proc')).to_have_value('HR_SCHEMA.P_DEMO')
     assert page.evaluate("S.params.length===1 && S.params[0].name==='P_ID' && S.params[0].type==='NUMBER'")
     print('PASS RC18 verified argument mapping and unnumbered routine headings')
-    page.click('#side [data-go=view]')
+    page.click('#tools28');page.click('#menu28 [data-page=view]')
     page.select_option('#dbView','APPROVED')
     page.fill('#dbKeys','DEMO_01')
     expect(page.locator('#dbRead')).to_be_disabled()

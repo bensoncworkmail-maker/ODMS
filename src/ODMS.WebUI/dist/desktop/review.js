@@ -10,11 +10,12 @@ const reviewWorkspace=(()=>{
  const space=()=>el('span',undefined,'spacer');
  const btn=(name,fn,cls='')=>{const n=el('button',name,cls);n.type='button';n.onclick=fn;return n};
  const route=key=>document.dispatchEvent(new CustomEvent('odms-route',{detail:key}));
- let compared=false;
+ let compared=false,foreign=null,peers='';
+ const remote=()=>foreign&&(foreign===left||foreign===right);
  const blank=()=>{filter=0;query=''};
  const tab=(n,ready=false)=>{mode=n;compared=ready;blank();render()};
  function reset(){
-    epoch++;items=[];records=[];left=right=null;mode=0;compared=false;blank();dialog.close();dialog.replaceChildren();
+    epoch++;foreign=null;items=[];records=[];left=right=null;mode=0;compared=false;blank();dialog.close();dialog.replaceChildren();
     root.replaceChildren();if(root.isConnected)render()
  }
  function add(s){
@@ -26,7 +27,7 @@ const reviewWorkspace=(()=>{
     const source=t.section==='source',columns=t.section==='columns';
     const text=d.rows.map(r=>source?String(r[1]??'').replace(/[\r\n]+$/,''):t.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
     const partial=!!(t.offset||d.hasMore||d.limitReached);
-    const item={title:label+' · '+t.owner+'.'+t.name+' / '+t.section,kind:columns?'columns':source?'source':'lines',text,partial,offset:t.offset||0};
+    const item={ticket:d.metadataTicket,section:t.section,title:label+' · '+t.owner+'.'+t.name+' / '+t.section,kind:columns?'columns':source?'source':'lines',text,partial,offset:t.offset||0};
     if(!add(item))return false;
     if(open){right=left?.kind===item.kind?left:items.find(x=>x!==item&&x.kind===item.kind);left=item;mode=0;compared=false;blank()}
     return true
@@ -94,6 +95,7 @@ const reviewWorkspace=(()=>{
     const select=el('select');select.setAttribute('aria-label','來源 '+side);
     select.add(new Option('選擇快照',''));
     for(const x of items)select.add(new Option('#'+x.id+' '+x.title,x.id));
+    if(s&&s===foreign)select.add(new Option(s.title,'0'));
     select.value=s?.id??'';
     select.onchange=()=>{const x=items.find(v=>v.id===+select.value);if(side==='A')left=x;else right=x;tab(0)};
     return div('rvSource',el('strong','來源 '+side),select,el('small',s?s.kind+' · '+lines(s).length+' 行'+(s.partial?' · 部分或未核實範圍':''):'從 Explorer 加入或匯入本機快照'))
@@ -126,13 +128,14 @@ const reviewWorkspace=(()=>{
     search.oninput=()=>{query=search.value;page=0;update()};select.onchange=()=>{filter=+select.value;page=0;update()};
     controls.append(el('h2',left.kind==='source'?'原始碼差異':'結構差異'),space(),search,select,btn('清除篩選',()=>{blank();search.value='';page=0;update()}),
       btn('匯出審閱',()=>review('ODMS-comparison.json',JSON.stringify({A:left.title,B:right.title,partial:left.partial||right.partial,direction:'B → A',rows:shown().map(x=>({...x,state:names[x.state]}))},null,2))));
+    if(remote())controls.lastElementChild.remove();
     update();return div('rvResults',metrics,div('rvPanel',controls,body))
  }
  function render(){
     root.replaceChildren(row(el('h1','比較與快照'),space(),btn('從 Explorer 加入',()=>route('explore')),btn('匯入快照',file),btn('進階物件清單',()=>route('classic'))),
        row(...['物件比較','快照管理','比較紀錄'].map((name,i)=>btn(name,()=>tab(i),mode===i?'active':''))));
     if(mode===1){
-        root.append(el('p','快照僅保留至切換環境或中斷連線。跨環境請先審閱並下載，再於另一環境匯入。'));
+        root.append(el('p','快照僅保留至切換環境或中斷連線。完整的中繼資料可在物件比較中分享。也可先審閱並下載，再於另一環境匯入。'));
         for(const x of items)root.append(div('rvPanel',row(el('b','#'+x.id+' '+x.title),space(),
             el('small',x.created),btn('重新命名',()=>{const title=prompt('快照名稱',x.title)?.trim();if(title&&title.length<=150){x.title=title;render()}}),
             btn('設為 A',()=>{left=x;tab(0)}),btn('設為 B',()=>{right=x;tab(0)}),
@@ -145,9 +148,19 @@ const reviewWorkspace=(()=>{
         for(const r of records)root.append(div('rvPanel',row(el('b',r.time+' · '+r.count+' 項差異'),el('span',r.a.title+' ↔ '+r.b.title),space(),btn('重看',()=>{left=r.a;right=r.b;tab(0,true)}))));
         return
     }
+    if(window.odms28){
+        const host=window.odms28,shared=host.current()?.shared,tools=row();
+        if(shared)tools.append(el('small','正在分享 '+shared),btn('撤回分享',()=>host.run('withdraw')));
+        if(left?.ticket&&!left.partial){
+            tools.append(btn('分享 A 至其他工作區',()=>host.run('publish',left.ticket)));
+            for(const x of host.peers())tools.append(btn('比對 '+x.profile+' · '+x.shared,()=>host.run('compare',left.ticket,x.slot)));
+        }else if(left)tools.append(el('small','跨區分享限本次驗證後從 Explorer 取得的完整中繼資料或程序參數。'));
+        if(remote())tools.append(el('small','跨區內容僅供本次檢視，不納入比較紀錄及匯出。'),btn('結束跨區比較',()=>discard()));
+        if(tools.childNodes.length)root.append(tools);
+    }
     const run=btn('開始比較',()=>{
         const out=diff(left,right);
-        records.unshift({a:left,b:right,count:out.filter(x=>x.state!==4).length,time:new Date().toLocaleTimeString()});records.length=Math.min(30,records.length);
+        if(!remote())records.unshift({a:left,b:right,count:out.filter(x=>x.state!==4).length,time:new Date().toLocaleTimeString()});records.length=Math.min(30,records.length);
         blank();compared=true;render()
     },'go');
     root.append(div('rvPair',selector(left,'A'),selector(right,'B')),row(btn('交換來源',()=>{[left,right]=[right,left];tab(0)}),el('small','B → A · 新增僅在 A，刪除僅在 B'),space(),run));
@@ -155,8 +168,30 @@ const reviewWorkspace=(()=>{
     if(run.disabled){root.append(div('rvPanel',el('p',left&&right?(left===right?'請選擇兩份不同快照。':'兩側類型不同，請選擇相同類型。'):'在 Database Explorer 開啟物件，選擇欄位或原始碼，按「加入比較」。也可匯入兩份快照。')));return}
     if(left.partial||right.partial)root.append(el('p','部分內容或未核實範圍，只比較已載入部分。','rvWarning'));
     if(left.kind!=='columns')root.append(el('small','文字依行對齊，向前搜尋最多 24 行。大量插入或重複行請人工覆核。'));
-    root.append(row(btn('並排比較',()=>workflow.compare(right.text,left.text,left.title+' / '+right.title))));
+    if(!remote())root.append(row(btn('並排比較',()=>workflow.compare(right.text,left.text,left.title+' / '+right.title))));
     if(compared)root.append(results(diff(left,right)))
  }
- return {reset,capture,mount(stage){stage.append(root);render()},get dirty(){return !!items.length}}
+ function discard(){
+    if(foreign===right)right=null;
+    if(foreign===left)left=null;
+    foreign=null;compared=false;blank();root.replaceChildren();
+    if(root.isConnected)render()
+ }
+ function revoke(slots){
+    const signature=JSON.stringify(slots.map(x=>[x.slot,x.shared,x.lease]));
+    if(peers===signature)return;
+    peers=signature;
+    if(foreign&&!slots.some(x=>x.slot===foreign.slot&&x.lease===foreign.peer&&x.shared===foreign.shared))discard();
+    else if(root.isConnected)render()
+ }
+ function receive(v){
+    const a=items.find(x=>x.ticket===v.local);
+    if(!a||a.partial||v.section!==a.section||!Array.isArray(v.rows)||!root.isConnected)return;
+    const text=v.rows.map(r=>v.section==='source'?String(r[1]??'').replace(/[\r\n]+$/,''):v.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
+    const b={id:0,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title};
+    if(text.length>2000000||lines(b).length>10000)return alert('內容超出比較上限。');
+    if(a.kind==='columns')columnMap(b);
+    left=a;right=foreign=b;tab(0,true)
+ }
+ return {reset,capture,receive,revoke,mount(stage){stage.append(root);render()},get dirty(){return !!items.length}}
 })();

@@ -12,7 +12,7 @@ window.startWorkbench((dev, routeBase, screen) => {
   const toggle = document.createElement('button');
   toggle.id = 'rc27Toggle';
   toggle.title = '方案 C 工作區與 2I 走查';
-  toggle.textContent = 'RC27.1';
+  toggle.textContent = '工作區工具';
   $('look').before(toggle);
   function baseGo(k) {
     bypass = true;
@@ -25,7 +25,7 @@ window.startWorkbench((dev, routeBase, screen) => {
   function setMode(desk, k = 'start') {
     enabled = !!desk;
     activeDesk = desk;
-    toggle.textContent = desk ? '原版' : 'RC27.1';
+    toggle.textContent = desk ? '返回工作區' : '工作區工具';
     toggle.setAttribute('aria-pressed', String(enabled));
     if (desk) desk.go(k);else baseGo(k);
   }
@@ -179,7 +179,7 @@ window.startWorkbench((dev, routeBase, screen) => {
         baseGo(k);
         return;
       }
-      baseGo('settings');
+      baseGo('surface');
       $('intro').replaceChildren();
       $('crumb').textContent = names[k];
       all('#side [data-go]').forEach(x => {
@@ -230,7 +230,7 @@ window.startWorkbench((dev, routeBase, screen) => {
         star = star.includes(k) ? star.filter(t => t !== k) : [...star, k];
         home();
       }), b(names[k], () => go(k), 'sp'), b('→', () => go(k)));
-      paint('<div class="hero18 card">' + r(tag('RC27.1　／　方案 C'), sp, b('自訂首頁', custom)) + '' + (demo ? '<h2>繼續處理員工資料</h2><p>DEMO.T_STAFF　·　' + rows.length + ' 列　·　' + fields.length + ' 欄　·　只產生草稿</p>' : '<h2>工作首頁</h2><p>從目前批次繼續，或建立 SQL 草稿。</p>') + r(b('繼續批次 →', () => go('batch'), 'pri'), b('＋ 建立 SQL', () => newDoc('新查詢', '')), b('貼上資料', openPaste), b('搜尋工作區', search)) + '</div>' + h('常用操作') + '<div class="tiles">' + star.map((k, i) => b(['◫　', '〈 〉　', '▤　', '☷　'][i % 4] + names[k] + '　↗', () => go(k))).join('') + '</div><div class="cols even27"><div>' + (homeFlags[0] ? card(h('最近使用') + recent.map(item).join('')) : '') + '</div><div>' + (homeFlags[1] ? card(r(h('最近草稿'), sp, sub('本次工作階段')) + docs.map((d, i) => b(d.name + '　·　' + d.text.split('\n')[0].slice(0, 36), () => {
+      paint('<div class="hero18 card">' + r(tag('工作區工具'), sp, b('自訂首頁', custom)) + '' + (demo ? '<h2>繼續處理員工資料</h2><p>DEMO.T_STAFF　·　' + rows.length + ' 列　·　' + fields.length + ' 欄　·　只產生草稿</p>' : '<h2>工作首頁</h2><p>從目前批次繼續，或建立 SQL 草稿。</p>') + r(b('繼續批次 →', () => go('batch'), 'pri'), b('＋ 建立 SQL', () => newDoc('新查詢', '')), b('貼上資料', openPaste), b('搜尋工作區', search)) + '</div>' + h('常用操作') + '<div class="tiles">' + star.map((k, i) => b(['◫　', '〈 〉　', '▤　', '☷　'][i % 4] + names[k] + '　↗', () => go(k))).join('') + '</div><div class="cols even27"><div>' + (homeFlags[0] ? card(h('最近使用') + recent.map(item).join('')) : '') + '</div><div>' + (homeFlags[1] ? card(r(h('最近草稿'), sp, sub('本次工作階段')) + docs.map((d, i) => b(d.name + '　·　' + d.text.split('\n')[0].slice(0, 36), () => {
         di = i;
         go('editor');
       }, 'list')).join('')) : '') + (homeFlags[2] ? card(r(h('範本捷徑'), sp, b('範本庫', () => go('templates'))) + (demo ? b('依鍵查詢　·　DEMO.T_STAFF', () => newDoc('依鍵查詢', sql0), 'list') : b('開啟範本', () => go('templates'), 'list'))) : '') + '</div></div>');

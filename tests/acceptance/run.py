@@ -1,4 +1,4 @@
-"""Phase 2H. A fresh report per run, no authority to publish or contact Oracle."""
+"""Phase 2J. A fresh report per run, no authority to publish or contact Oracle."""
 import argparse
 import datetime
 import json
@@ -168,6 +168,7 @@ def main():
     test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
     test('Phase 2I',[PY,'tests/acceptance/phase2i.py',str(out)])
+    test('Phase 2J',[PY,'tests/acceptance/phase2j.py'])
     test('Explorer',[PY,'tests/test_explorer_ui.py'])
     ok,log=test('Desktop',[PY,'tests/test_desktop_ui.py'])
     if ok:
@@ -265,7 +266,7 @@ def main():
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### RC27.1 · Phase 2I · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### RC28 · Phase 2J · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

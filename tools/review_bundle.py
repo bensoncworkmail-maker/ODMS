@@ -20,7 +20,7 @@ def review_bundle(ui, desktop, scripts, write, target):
     for name,source in scripts:
         if name=='batch-studio.js':
             source=change(source,'window.batchStudio=', 'const batchStudio=window.batchStudio=')
-        if name=='rehearsal.js':
+        if name in ('connection-center.js','rehearsal.js'):
             continue
         if name=='acceptance.js':
             source=module('acceptance-review.js')+'\n'+module('acceptance.js').replace('return {mount(host,key,openDemo)','return {launch,mount(host,key,openDemo)')
