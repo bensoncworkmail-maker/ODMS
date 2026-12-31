@@ -2,6 +2,7 @@
 from collections import Counter
 from html import escape
 import json
+import re
 from pathlib import Path
 
 
@@ -69,7 +70,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC28.3 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC28.4 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -106,7 +107,11 @@ def render(meta, screens, folder=None, data=None):
     audit=meta['evidenceAudit']
     proof='　·　'.join(name+' '+('一致' if audit[key] else '未通過') for key,name in
                        [('web','WebUI 網格'),('native','原生 PNG 與重開量測'),('diagnostics','視窗與剪貼簿診斷')])
-    intro=f"""<header><div><span>ODMS　 /　 RC28.3 · PHASE 2J　 /　 v{h(meta['version'])}</span>
+    env_rows=[(h(scene),h(field),h(value),h(reference))
+              for scene,changes in meta.get('environmentDetails',{}).items()
+              for field,value,reference in changes]
+    comparison=table('場景|差異欄位|本輪實測|Push CI',env_rows) if env_rows else ''
+    intro=f"""<header><div><span>ODMS　 /　 RC28.4 · PHASE 2J　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
@@ -114,7 +119,7 @@ def render(meta, screens, folder=None, data=None):
     <main><div class="cards">{info}</div>
     <p>必要測試 {meta['requiredPassed']} / {meta['requiredTotal']}　·　CI {h(meta['comparison'])}　·　剪貼簿保護 {h(meta['clipboardGuard'] or '—')}。
     保護略過仍是 NOT RUN。若需補驗，請在獨立空白工作階段執行 F。環境不符的場景不計算原生畫面漂移。</p>
-    <p>本輪證據　{proof}</p>
+    <p>本輪證據　{proof}</p>{comparison}
     <p>正式基準 {h(meta['baselineReview']['build'][:12])}　·　{'原檔一致' if meta['baselineReview']['intact'] else '檔案不符，停止放行'}
    　·　WebUI 待覆核 {len(meta['baselineReview']['webReview'])} / 6　·　原生待覆核 {len(meta['baselineReview']['nativeReview'])} / 8。</p>
     <aside><strong>發佈仍需覆核</strong>　未執行項目包括 {h('、'.join(manual))}。先檢查 FAIL，再看 REVIEW 與 NOT RUN。這份報告不會授權合併或執行 SQL。</aside>
@@ -194,6 +199,9 @@ def render(meta, screens, folder=None, data=None):
     tasks_i=json.loads((Path(__file__).resolve().parents[2]/"src/ODMS.WebUI/phase2i.json").read_text(encoding="utf-8"))
     payload=dict(meta,report=report,phase2j=tasks_j,phase2i=tasks_i,phase2h=tasks_h,phase2g=tasks,spec=json.loads(Path(__file__).with_name('phase2f.json').read_text(encoding='utf-8')))
     template=Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
+    # Version only the shell's title/footer/export label, before adding any data.
+    if re.fullmatch(r'3\.1\.0-rc\.[0-9]+(?:\.[0-9]+)?',meta['version']):
+        template=template.replace('RC28.3','RC'+meta['version'].split('rc.')[1])
     helper=(Path(__file__).resolve().parents[2]/'src/ODMS.WebUI/modules/review-2j.js').read_text(encoding='utf-8')
     template=template.replace('__READ_REVIEW_2J__',helper)
     return template.replace('__RESULT__',json.dumps(payload,ensure_ascii=False).replace('<',r'\u003c'))

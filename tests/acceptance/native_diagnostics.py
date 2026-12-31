@@ -25,7 +25,7 @@ def parse(log):
     d=dict(runtime='unknown',stage='runtime',steps=[],views=[],captures=[],clipboard='NOT RUN')
     for line in log.splitlines():
         if line in CLIP:
-            d['clipboard']=CLIP[line]
+            d['clipboard']=CLIP[line] if d['clipboard']=='NOT RUN' else 'INVALID'
         elif line=='RUNTIME_MISSING':
             d['missing']=True
         elif line=='TimeoutExpired':
@@ -37,7 +37,7 @@ def parse(log):
         elif len(line)>240:
             continue
         elif m:=re.fullmatch(r'Runtime (\d{1,5}(?:\.\d{1,5}){3})(?: (?:beta|dev|canary))?',line):
-            d['runtime']=m[1]
+            d['runtime']=m[1] if d['runtime']=='unknown' and line=='Runtime '+m[1] else 'INVALID'
         elif m:=re.fullmatch(r'STEP ([a-z0-9-]+) (\d{1,8})',line):
             if m[1] in STEPS and len(d['steps'])<96:
                 d['stage']=m[1]

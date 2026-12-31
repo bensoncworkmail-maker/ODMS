@@ -60,13 +60,20 @@ def gate(checks, rows, screens, sizes):
     return 'PASS'
 
 
-def execute(name, args, timeout=300, optional=False):
+def execute(name, args, timeout=300, optional=False, build=None):
     start=time.monotonic()
     print('CHECK',name,flush=True)
     env={**os.environ,'PYTHONUTF8':'1'}
     # Never pass pwsh's module search path to Windows PowerShell or vice versa.
     if args[0] in ENGINES.values():
         env={k:v for k,v in env.items() if k.lower()!='psmodulepath'}
+    if build is not None:
+        from windows_session import native_environment
+        try:
+            env=native_environment(env,*build)
+        except (KeyError,TypeError,ValueError,OSError,subprocess.SubprocessError,RecursionError):
+            print("Fixed Version verification failed. Use S for system or provision the isolated VM.",flush=True)
+            return dict(name=name,status='FAIL',seconds=0,detail='Fixed Version 驗證未通過，已停止原生驗收。'), ''
     try:
         result=subprocess.run(args,cwd=ROOT,capture_output=True,encoding='utf-8',
                               errors='replace',timeout=timeout,env=env)
@@ -85,7 +92,7 @@ def execute(name, args, timeout=300, optional=False):
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
-        if name in ('RC28.3 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
+        if name in ('RC28.4 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
             # Emit only line numbers for the known test, never paths, argument values or output.
             source=Path(args[1]).name
             where=re.findall(r'File "[^"\n]*[\\/]'+re.escape(source)+r'", line ([0-9]{1,5}),',log)
@@ -173,7 +180,7 @@ def main():
                     checks[-1]['detail']+=' · '+probe[0]
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
-    test('RC28.3 evidence',[PY,'tests/acceptance/test_evidence.py'])
+    test('RC28.4 evidence',[PY,'tests/acceptance/test_evidence.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
     test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
@@ -203,12 +210,12 @@ def main():
     from native_diagnostics import save,parse
     native_log=''
     if built and (not selected or 'WPF / WebView2' in selected):
-        ok,native_log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110)
+        ok,native_log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110,build=(revision,version))
         if ok:
             from native import collect, inspect_frames
             try:
                 d=parse(native_log)
-                if d['stage']!='complete' or 'exception' in d or d['clipboard']=='NOT RUN':
+                if d['stage']!='complete' or 'exception' in d or d['clipboard'] not in ('PASS','OCCUPIED','CHANGED'):
                     raise ValueError('Missing final marker')
                 native=collect(native_log,out,digests)
                 if any(not v['environment'] for v in native.values()):
@@ -278,12 +285,13 @@ def main():
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json',opts.ci_auto))
     meta['rc28Comparison']=advisory(meta,out)
     meta['nextSteps'].extend(tasks(meta))
+    meta['clipboardStatus']=diag['clipboard']
     print('Required:',str(meta['requiredPassed'])+'/'+str(meta['requiredTotal']),
           'Clipboard guard:',meta['clipboardGuard'] or '-',
           'Comparison:',meta['comparison'],meta['ciSource'],'PR:',meta['readiness'],'Stable:',meta['stable'],flush=True)
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
-    summary_keys=('revision status readiness version stable nextSteps ciSource comparison differences '
-                  'checkChanges nativeChanges incomplete releasePending baselineReview evidenceAudit clipboardGuard '
+    summary_keys=('mode clipboardStatus revision status readiness version stable nextSteps ciSource comparison differences '
+                  'checkChanges nativeChanges environmentDetails incomplete releasePending baselineReview evidenceAudit clipboardGuard '
                   'requiredPassed requiredTotal inventoryValid').split()
     (out/'summary.json').write_text(json.dumps({k:meta[k] for k in summary_keys},
         ensure_ascii=False,indent=2),encoding='utf-8')
@@ -294,7 +302,7 @@ def main():
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
             review=meta['baselineReview']
-            f.write(f"### RC28.3 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
+            f.write(f"### RC28.4 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
                     f"{meta['requiredPassed']}/{meta['requiredTotal']} required groups · "
                     f"{sum(r['status']=='PASS' for r in rows)}/200 requirements · "
                     f"{len(review['webReview'])} web and {len(review['nativeReview'])} native scenes to review. "

@@ -1,18 +1,18 @@
-# Oracle Data Maintenance Studio · v3.1.0-rc.28.3
+# Oracle Data Maintenance Studio · v3.1.0-rc.28.4
 
 Windows Desktop **unsigned release candidate**, based on the verified dev.1 full source plus Hotfix 1, dev.2 and RC1–RC7 changes. This is source, not an approved Stable or production release. The previous dev.1 build/start was reported successful; RC Windows and Oracle verification are still required. Direct Execution/Commit remain disabled in both hosts.
 
-RC28.3 · 在「工具與說明 → Phase 2J 走查」核對 200 項。核對正式基準的來源及完整性，逐一驗證 6 個 WebUI 與 8 個原生場景。比較與快照保留 RC19，其餘 5 個 WebUI 場景改用 RC28.2。原生畫面依 20 組精確環境基準判定。維持 3% 門檻。僅在相同執行環境和同一提交下比對本機與 CI。詳見[驗收與回退說明](docs/RELEASE_GATE_v3.1.0-rc.28.3.md)。
+RC28.4 · Final Merge Readiness。完整驗收保留同提交與實際環境比對，剪貼簿已有內容時可保留並略過。無須降級系統 WebView2。在「工具與說明 → Phase 2J 走查」核對 200 項。核對正式基準的來源及完整性，逐一驗證 6 個 WebUI 與 8 個原生場景。比較與快照保留 RC19，其餘 5 個 WebUI 場景沿用 RC28.2。原生畫面依 20 組精確環境基準判定。維持 3% 門檻。僅在相同執行環境和同一提交下比對本機與 CI。詳見[驗收與回退說明](docs/RELEASE_GATE_v3.1.0-rc.28.4.md)。
 
 RC28 · 從連線管理新增草稿、匯入核准設定或切換最多三個獨立的唯讀工作區。「工具與說明」收納偏好設定、核准 View、驗收、診斷、指南與更新歷史。跨區比較限兩端授權及確認的完整中繼資料。
 
 Desktop 上方選擇 **工作區工具** 開啟方案 C，按 **2I.101–200** 進入 v19 的 200 項走查，或按 **2I 走查** 使用舊版清單。演練和實際文件分開，按返回工作區可沿用原有工具。工作階段副本不寫入磁碟。
 
-## Automated acceptance (RC28.3)
+## Automated acceptance (RC28.4)
 
-Run `ODMS-Auto-Acceptance.cmd` from the reviewed checkout. See [Phase 2J gates](docs/RELEASE_GATE_v3.1.0-rc.28.3.md) for prerequisites, evidence and manual exceptions.
+Run `ODMS-Auto-Acceptance.cmd` from the reviewed checkout. See [Phase 2J gates](docs/RELEASE_GATE_v3.1.0-rc.28.4.md) for prerequisites, evidence and manual exceptions.
 
-The pinned RC28.3 launcher includes a compact push CI reference. In a checkout, the runner can use a local reference or an authenticated GitHub CLI. Set ODMS_CI_FETCH=0 to disable online CI lookup. Manual observations never change approval status.
+The pinned RC28.4 launcher includes a compact push CI reference. In a checkout, the runner can use a local reference or an authenticated GitHub CLI. Set ODMS_CI_FETCH=0 to disable online CI lookup. Manual observations never change approval status.
 
 ## Batch Studio v7 (RC15)
 
@@ -66,7 +66,7 @@ Tools in the Windows menu continue to own profile files and external utilities.
 
 Desktop Database Explorer uses the existing verified session. Expand a schema and type, or use Ctrl+Shift+F to search loaded schemas. Ctrl+F searches loaded source and Ctrl+G jumps to a line. Tabs and stars are session-only. The classic browser remains available.
 
-See docs/RELEASE_GATE_v3.1.0-rc.28.3.md for additional checks.
+See docs/RELEASE_GATE_v3.1.0-rc.28.4.md for additional checks.
 
 ## Before updating an existing checkout
 
@@ -178,7 +178,7 @@ OpenSSL is needed for signature tests. The suite validates generated assets, .NE
 .\tools\Publish-Desktop.ps1
 ```
 
-Or double-click `Publish-Desktop.cmd`. Generates an unsigned self-contained Windows x64 folder, ZIP and outer ZIP SHA-256 file under `artifacts/ODMS_Desktop_3.1.0-rc.28.3_win-x64*`. Uses a new staging directory, rejects sensitive/unexpected configuration files, checks the published UI and verifies the manifest before and after ZIP extraction. Existing outputs are not overwritten. On failure a staging folder may remain for inspection; archive or remove only that failed staging folder after closing the publisher. No Python or SDK is needed on the target machine, but WebView2 Evergreen Runtime is required. Extract the complete ZIP and launch `ODMS.Desktop.exe`; verify the ZIP hash against a trusted separately obtained value before extraction. `Verify-Portable.ps1` checks the extracted folder, not the identity of its publisher. No actual EXE or signed installer is delivered in the source patch.
+Or double-click `Publish-Desktop.cmd`. Generates an unsigned self-contained Windows x64 folder, ZIP and outer ZIP SHA-256 file under `artifacts/ODMS_Desktop_3.1.0-rc.28.4_win-x64*`. Uses a new staging directory, rejects sensitive/unexpected configuration files, checks the published UI and verifies the manifest before and after ZIP extraction. Existing outputs are not overwritten. On failure a staging folder may remain for inspection; archive or remove only that failed staging folder after closing the publisher. No Python or SDK is needed on the target machine, but WebView2 Evergreen Runtime is required. Extract the complete ZIP and launch `ODMS.Desktop.exe`; verify the ZIP hash against a trusted separately obtained value before extraction. `Verify-Portable.ps1` checks the extracted folder, not the identity of its publisher. No actual EXE or signed installer is delivered in the source patch.
 
 The native Tools menu opens packaged offline HTML in the Windows default browser. The About menu identifies the RC and safety limits. On Windows, run `Test-Desktop.cmd` (includes synthetic portable tamper/missing/extra/path tests) and the manual acceptance matrix. See `docs/RELEASE_GATE_v3.1.0-rc.6.md` for promotion criteria. Stable promotion, signing, installer and enterprise/write capability are separate gates, not enabled by publishing an RC.
 

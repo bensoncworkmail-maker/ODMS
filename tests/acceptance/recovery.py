@@ -17,7 +17,7 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.3 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.4 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
 CLIPBOARD = 'Windows DDL Clipboard'
 
 
@@ -109,11 +109,12 @@ def compare(meta, reference):
 
 def decide(meta, path, auto=False):
     from ci_reference import load_reference, valid_inventory, valid_frame, VIEWS
-    from review_evidence import env_diff, baseline_review, audit_ok
+    from review_evidence import env_diff, baseline_review, audit_ok, ENV_FIELDS
     source="ACTIONS"
     native_changes={}
     check_changes=[]
     state,delta='CI ONLY',[]
+    environments={}
     if meta['mode']=='local':
         try:
             ref,source=load_reference(meta,path,auto)
@@ -121,6 +122,12 @@ def decide(meta, path, auto=False):
             if state in ('DIFF','ENV DIFF','PROTECTED SKIP','MATCH'):
                 native_changes={k:fields for k,v in meta.get('native',{}).items()
                     if (fields:=env_diff(v,ref['native'][k]))}
+                for k,fields in native_changes.items():
+                    def display(frame):
+                        return dict(zip(['size',*ENV_FIELDS],[frame.get('size'),*(frame.get('environment') or [])]))
+                    actual=display(meta['native'][k])
+                    expected=display(ref['native'][k])
+                    environments[k]=[[f,actual.get(f),expected.get(f)] for f in fields]
                 check_changes=[[c['name'],c['status'],ref['checks'].get(c['name'],'MISSING')]
                     for c in meta['checks'] if c['status']!=ref['checks'].get(c['name'])]
         except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError,OverflowError,
@@ -158,5 +165,5 @@ def decide(meta, path, auto=False):
     return dict(readiness=ready,stable=stable,releasePending=pending,baselineReview=baselines,
                 requiredPassed=len(REQUIRED)-len(missing),requiredTotal=len(REQUIRED),
                 clipboardGuard=protected_clipboard(meta,checks),inventoryValid=inventory,
-                ciSource=source,nativeChanges=native_changes,checkChanges=check_changes,
+                ciSource=source,environmentDetails=environments,nativeChanges=native_changes,checkChanges=check_changes,
                 comparison=state,differences=delta,incomplete=missing)

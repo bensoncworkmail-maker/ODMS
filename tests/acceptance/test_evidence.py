@@ -30,7 +30,7 @@ def package(doc, names=('20261231T020917312272Z/acceptance.json',)):
 
 
 def fixture():
-    return dict(revision=SHA,version='3.1.0-rc.28.3',dirty=False,mode='ci',status='REVIEW',
+    return dict(revision=SHA,version='3.1.0-rc.28.4',dirty=False,mode='ci',status='REVIEW',
         evidenceAudit=dict(reference=reference_id(),web=True,native=True,diagnostics=True),
         checks=[dict(name=k,status='PASS') for k in sorted(REQUIRED|{'Windows DDL Clipboard'})],
         rows=[dict(id=f'D{i:02}',status='PASS') for i in range(1,201)],
@@ -312,7 +312,14 @@ class Evidence(unittest.TestCase):
         with patch.dict(diag,clipboard='OCCUPIED'):
             check=next(c for c in doc['checks'] if c['name']=='Windows DDL Clipboard')
             with patch.dict(check,status='NOT RUN'):
-                self.assertTrue(valid())
+                self.assertFalse(valid())  # occupied cannot also have attempted the write
+                with patch.dict(diag,steps=[s for s in diag['steps'] if s[0]!='clipboard-roundtrip']):
+                    self.assertTrue(valid())
+                with patch.dict(diag,clipboard='CHANGED'):
+                    self.assertTrue(valid())
+        for steps in (diag['steps']+[diag['steps'][3]], list(reversed(diag['steps'][:-1]))+diag['steps'][-1:]):
+            with patch.dict(diag,steps=steps):
+                self.assertFalse(valid())
         image.paste('white',(0,0,260,636))
         image.save(folder/'reopen.png')
         self.assertFalse(valid())
@@ -379,10 +386,82 @@ class Evidence(unittest.TestCase):
         import subprocess
         trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
         with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
-            check,_=execute('RC28.3 evidence',[PY,'tests/acceptance/test_evidence.py'])
+            check,_=execute('RC28.4 evidence',[PY,'tests/acceptance/test_evidence.py'])
         self.assertIn('test_evidence.py:34',check['detail'])
         self.assertNotIn('private',check['detail'])
         self.assertNotIn('testdata',check['detail'])
+
+    def test_clipboard_probe_never_opens_data_or_resets_content(self):
+        from windows_session import prepare_clipboard
+        from unittest.mock import Mock
+        user=Mock(spec=['OpenClipboard','CountClipboardFormats','CloseClipboard'])
+        user.OpenClipboard.side_effect=[False,True,True]
+        user.CloseClipboard.return_value=True
+        user.CountClipboardFormats.side_effect=[3,0]
+        with patch('sys.stdout',io.StringIO()):
+            self.assertTrue(prepare_clipboard(user,Mock(side_effect=[2,2])))
+            self.assertEqual(user.CloseClipboard.call_count,2)
+            user.OpenClipboard.side_effect=None
+            user.CountClipboardFormats.side_effect=None
+            user.CountClipboardFormats.return_value=1
+            self.assertFalse(prepare_clipboard(user,lambda:3))
+            self.assertTrue(prepare_clipboard(user,lambda:1))
+            user.CloseClipboard.return_value=False
+            with self.assertRaises(OSError):
+                prepare_clipboard(user,lambda:1)
+
+    def test_isolated_renderer(self):
+        from windows_session import native_environment, expected_runtime, WIDTHS, fixed_folder
+        for runtime,width in WIDTHS.items():
+            ref=projection(self.ci)
+            for k,v in ref['native'].items():
+                w=944 if k in ('narrow','reopen') else width
+                v.update(size=[w,636],environment=[runtime,96,1,w,636,212 if w==1184 else 66,0,1])
+            self.assertEqual(expected_runtime(ref),runtime)
+            os.environ.update(ODMS_ACCEPTANCE_FIXED='1',
+                ODMS_CI_REFERENCE=base64.b64encode(json.dumps(ref).encode()).decode())
+            args=[dict(os.environ),SHA,self.ci['version']]
+            with patch('windows_session.fixed_folder',return_value='verified') as folder:
+                actual=native_environment(*args)
+                self.assertEqual(actual['WEBVIEW2_BROWSER_EXECUTABLE_FOLDER'],'verified')
+                self.assertEqual(actual['ODMS_EXPECT_RUNTIME'],runtime)
+                folder.assert_called_once_with(runtime)
+                self.assertNotIn('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER',os.environ)
+                for extra in (dict(GITHUB_ACTIONS='true'),dict(WEBVIEW2_BROWSER_EXECUTABLE_FOLDER='foo')):
+                    with self.assertRaises(ValueError):
+                        native_environment(dict(args[0],**extra),*args[1:])
+                for rev,ver in (('b'*40,args[2]),(SHA,'old')):
+                    with self.assertRaises(ValueError):
+                        native_environment(args[0],rev,ver)
+                self.assertEqual(native_environment({},*args[1:]),{})
+            with patch('subprocess.run') as ps:
+                ps.return_value.stdout=b''
+                ps.return_value.returncode=1
+                with self.assertRaises(ValueError):
+                    fixed_folder(runtime)
+                with self.assertRaises(ValueError):
+                    fixed_folder('../anything')
+                ps.assert_called_once()
+            ref['native']['paste']['environment'][1]=120
+            with self.assertRaises(ValueError):
+                expected_runtime(ref)
+
+    def test_actual_and_expected_values_are_distinct(self):
+        self.local['native']['home']['environment'][0]='159.0.4402.78'
+        state=self.write()
+        self.assertEqual(state['environmentDetails']['home'],[['WebView2','159.0.4402.78','158.0.0.0']])
+        self.assertEqual((state['readiness'],state['comparison']),('REVIEW','ENV DIFF'))
+        self.local['native']=deepcopy(self.ci['native'])
+        self.assertEqual(self.write()['environmentDetails'],{})
+        self.local['mode']='ci'
+        self.assertEqual(self.write()['readiness'],'REVIEW')
+
+    def test_duplicate_signals_rejected(self):
+        from native_diagnostics import parse
+        log='WPF Clipboard NOT RUN (occupied)\nWPF Clipboard PASS (5 synthetic definitions)'
+        self.assertEqual(parse(log)['clipboard'],'INVALID')
+        self.assertEqual(parse('Runtime 158.0.0.0\nRuntime 159.0.0.0')['runtime'],'INVALID')
+        self.assertEqual(parse('Runtime 158.0.0.0 beta')['runtime'],'INVALID')
 
     def test_catalog(self):
         root=Path(__file__).resolve().parents[2]

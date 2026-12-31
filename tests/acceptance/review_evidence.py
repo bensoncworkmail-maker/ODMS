@@ -82,8 +82,13 @@ def verify_measurements(meta, folder):
         checks={c['name']:c['status'] for c in meta['checks']}
         steps=[step for step,_ in d['steps']]
         clip=d['clipboard']
+        clip_steps=[k for k in steps if k.startswith('clipboard-')]
+        expected=['clipboard-policy','clipboard-guard']
+        if clip=='PASS':
+            expected+=['clipboard-roundtrip']
         result['diagnostics']=(
             d['stage']=='complete' and steps[-1]=='complete' and d['status']==d['category']=='PASS'
+            and (clip_steps==expected or (clip=='CHANGED' and clip_steps==expected+['clipboard-roundtrip']))
             and not any(f in d for f in ('exception','timeout','missing'))
             and all(d[k]==meta[k] for k in ('mode','version','revision'))
             and {'host-policy','draft-guard','clipboard-policy','clipboard-guard',
@@ -227,7 +232,9 @@ def tasks(meta):
         state=meta['comparison']
         detail={
             'PROTECTED SKIP':'已保留剪貼簿。完整讀回需在獨立空白工作階段重測。',
-            'ENV DIFF':'在相同 WebView2、視窗尺寸及縮放下再比對。保留現有設定。',
+            'ENV DIFF':('請在已備妥相同版本的獨立 Windows 環境選 F。使用固定版 CMD 時可在專用 VM 選 V，無須降級系統 WebView2。'
+                        if any('WebView2' in fields for fields in meta['nativeChanges'].values())
+                        else '請核對實際視窗、側欄、密度、DPI、縮放及 DPR。請勿裁切或拉伸畫面。'),
             'DIFF':'先逐項檢查測試與畫面差異，環境變更不會排除其他差異。',
             'MISSING':'確認同一提交的成功 push 紀錄及存取權。',
         }.get(state,'停止放行。核對同一提交的 push 紀錄，請勿使用 PR 暫時合併的版本。')

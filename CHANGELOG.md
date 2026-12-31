@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.28.4 — Final Merge Readiness (2026-12-31)
+
+- 依實際 WebView2 Runtime 設定原生測試視窗，逐場景列出本輪與同提交 Windows push 的實際差異，維持完整環境配對及 3% 門檻。
+- 完整驗收前可重新檢查剪貼簿。合成 DDL 寫入前核對變更序號，保留原有內容。略過、未讀回及不一致的驗收紀錄均無法放行。
+- 沿用 RC28.3 正式基準、既有設定、DEV/UAT 唯讀政策、工作區隔離、撤回及 Direct Execution / Commit 禁用限制。維持功能凍結。
+
 ## 3.1.0-rc.28.3 — Final Acceptance & Merge Preparation (2026-12-31)
 
 - 依核准的 RC28.2 實測更新 5 個 WebUI 基準及兩套各 8 個原生場景。保留比較與快照、原有 4 個原生基準及 3% 門檻。

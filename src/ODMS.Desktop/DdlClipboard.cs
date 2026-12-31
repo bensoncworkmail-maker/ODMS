@@ -12,6 +12,10 @@ internal sealed class DdlClipboard {
     long generation;
     bool writing;
 
+    // The isolated desktop harness may veto a write, including each busy retry.
+    // This cannot grant permission, replace the writer or bypass the focus/ticket checks.
+    internal Func<bool>? VetoWrite { get; set; }
+
     internal void Clear(){entries.Clear();length=0;generation++;}
 
     internal string? Remember(JsonElement result){
@@ -55,6 +59,7 @@ internal sealed class DdlClipboard {
                     await Task.Delay(75);
                 }
                 try{
+                    if(VetoWrite?.Invoke()==true)return "CLIPBOARD_CHANGED";
                     if(writer is null)Clipboard.SetText(text,TextDataFormat.UnicodeText);
                     else writer(text);
                     return "COPIED";

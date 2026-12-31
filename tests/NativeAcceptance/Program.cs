@@ -38,7 +38,7 @@ internal static class Program
     [STAThread]
     static int Main()
     {
-        try { Console.WriteLine("Runtime " + CoreWebView2Environment.GetAvailableBrowserVersionString()); }
+        try { _ = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
         catch (WebView2RuntimeNotFoundException) { Console.WriteLine("RUNTIME_MISSING"); return 77; }
         var folder = Directory.CreateTempSubdirectory("odms-native-");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -73,6 +73,9 @@ internal static class Program
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern int CountClipboardFormats();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
 
     static string Stage(DdlClipboard cache,string text) =>
         cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="collected",rows=new[]{new[]{text}},hasMore=false,limitReached=false}))
@@ -118,6 +121,16 @@ internal static class Program
             throw new InvalidOperationException("Unavailable metadata");
         cache.Clear();
         if(await cache.Write(request,()=>null,Busy)!="DDL_EXPIRED"||calls!=3)throw new InvalidOperationException("Stale ticket");
+        var guarded=new DdlClipboard();
+        var guardedTicket=Stage(guarded,"CREATE TABLE TEST_1 (ID NUMBER)");
+        var guardedRequest=JsonSerializer.SerializeToElement(new{tickets=new[]{guardedTicket}});
+        int guardAttempts=0;
+        guarded.VetoWrite=()=>guardAttempts>0;
+        var changed=await guarded.Write(guardedRequest,()=>null,_=>{
+            guardAttempts++;
+            throw new System.Runtime.InteropServices.ExternalException();
+        });
+        if(changed!="CLIPBOARD_CHANGED" || guardAttempts!=1)throw new InvalidOperationException("Veto retry");
         Console.WriteLine("WPF Clipboard policy PASS");
     }
 
@@ -151,40 +164,52 @@ internal static class Program
             throw new InvalidOperationException("Focus not restored");
         Console.WriteLine("WPF DDL window switch PASS");
         Mark("clipboard-guard");
+        var sequence=GetClipboardSequenceNumber();
         if (CountClipboardFormats()!=0 || Clipboard.GetDataObject()?.GetFormats(false).Length>0)
         {
             Console.WriteLine("WPF Clipboard NOT RUN (occupied)");
             return;
         }
-        Mark("clipboard-roundtrip");
         var stamp=Guid.NewGuid().ToString("N");
         string expected=string.Join("\n\n",Enumerable.Range(1,5).Select(i=>$"-- {stamp} {i}\nCREATE TABLE TEST_{i} (ID NUMBER)"));
         var literal=JsonSerializer.Serialize(expected.Split("\n\n").Select(part=>Stage(window.Ddl,part)).ToArray());
-        if (CountClipboardFormats()!=0)
+        bool Changed()=>CountClipboardFormats()!=0 || GetClipboardSequenceNumber()!=sequence;
+        if (Changed())
         {
             Console.WriteLine("WPF Clipboard NOT RUN (changed)");
             return;
         }
-        await core.ExecuteScriptAsync($$"""
-            (()=>{
-                window.probeDDL='pending';
-                copyNativeDefinitions({{literal}}).then(r=>r.json()).then(data=>window.probeDDL=data.state)
-                    .catch(()=>window.probeDDL='error');
-            })()
-            """);
-        for (int i=0;i<50;i++)
+        Mark("clipboard-roundtrip");
+        window.Ddl.VetoWrite=Changed;
+        try
         {
-            await Task.Delay(100);
-            var result=await core.ExecuteScriptAsync("window.probeDDL");
-            if (result=="\"pending\"") continue;
-            if (result!="\"COPIED\"") throw new InvalidOperationException("DDL native write refused");
-            if (Clipboard.GetText().ReplaceLineEndings("\n")==expected)
+            await core.ExecuteScriptAsync($$"""
+                (()=>{
+                    window.probeDDL='pending';
+                    copyNativeDefinitions({{literal}}).then(r=>r.json()).then(data=>window.probeDDL=data.state)
+                        .catch(()=>window.probeDDL='error');
+                })()
+                """);
+            for (int i=0;i<50;i++)
             {
-                Console.WriteLine("WPF Clipboard PASS (5 synthetic definitions)");
-                return;
+                await Task.Delay(100);
+                var result=await core.ExecuteScriptAsync("window.probeDDL");
+                if (result=="\"pending\"") continue;
+                if (result=="\"CLIPBOARD_CHANGED\"")
+                {
+                    Console.WriteLine("WPF Clipboard NOT RUN (changed)");
+                    return;
+                }
+                if (result!="\"COPIED\"") throw new InvalidOperationException("DDL native write refused");
+                if (Clipboard.GetText().ReplaceLineEndings("\n")==expected)
+                {
+                    Console.WriteLine("WPF Clipboard PASS (5 synthetic definitions)");
+                    return;
+                }
+                break;
             }
-            break;
         }
+        finally { window.Ddl.VetoWrite=null; }
         throw new InvalidOperationException("Windows clipboard round trip failed");
     }
 
@@ -203,6 +228,7 @@ internal static class Program
         legacy.Close();
         Console.WriteLine("WPF legacy layout PASS");
         File.WriteAllText(preferences, "{invalid");
+        string? runtime=null;
         for (int attempt=0; attempt<2; attempt++)
         {
             Mark(attempt==0 ? "first-window" : "restore-settings");
@@ -226,6 +252,18 @@ internal static class Program
                 core.Settings.AreDevToolsEnabled || core.Settings.IsPasswordAutosaveEnabled ||
                 !window.HostStatus.Text.Contains("Direct Execution 禁用"))
                 throw new InvalidOperationException("Host policy");
+            // Use the renderer that actually opened the page, including on reopen.
+            var actual=core.Environment.BrowserVersionString;
+            if (Environment.GetEnvironmentVariable("ODMS_EXPECT_RUNTIME") is string required && actual!=required)
+                throw new InvalidOperationException("Unexpected fixed Runtime");
+            if (attempt==0)
+            {
+                runtime=actual;
+                Console.WriteLine("Runtime " + actual);
+            }
+            else if (actual!=runtime) throw new InvalidOperationException("Runtime changed");
+            // Request the approved client width. Capture always measures the actual result.
+            var normalWidth=actual=="158.0.4370.61" ? 1028 : 1184;
             trustedView = core;
             async Task Check(string script)
             {
@@ -265,7 +303,7 @@ internal static class Program
             }
             Mark("draft-guard");
             await Check("!window.odmsHasDrafts() && document.querySelector('#versionWarning').hidden");
-            await Fit(1184);
+            await Fit(normalWidth);
             if (attempt==0) await Capture("home");
             Mark("batch");
             await Check("document.querySelector('#side [data-go=batch]').click(),!!document.querySelector('#data').offsetWidth");
@@ -293,7 +331,7 @@ internal static class Program
             if (attempt==1)
             {
                 await ClipboardProbe(window,core);
-                await Fit(1184);
+                await Fit(normalWidth);
                 Mark("open-templates");
                 await Check("document.querySelector('#side [data-go=templates]').click(),!!document.querySelector('.v9Pair')");
                 await Capture("templates");
