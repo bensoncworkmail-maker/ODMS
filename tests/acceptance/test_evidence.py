@@ -29,12 +29,22 @@ def package(doc, names=('20261231T020917312272Z/acceptance.json',)):
     return buf.getvalue()
 
 
+def frames(runtime='158.0.4370.61'):
+    result={}
+    for k in SCENES:
+        w=944 if k in ('narrow','reopen') else (1028 if runtime=='158.0.4370.61' else 1184)
+        result[k]=dict(environment=[runtime,96,1,w,636,212 if w==1184 else 66,0,1],
+                       size=[w,636],decision='MATCH',drift=1)
+    result['reopen']['repeat']=0
+    return result
+
+
 def fixture():
-    return dict(revision=SHA,version='3.1.0-rc.28.4',dirty=False,mode='ci',status='REVIEW',
+    return dict(revision=SHA,version='3.1.0-rc.28.5',dirty=False,mode='ci',status='REVIEW',
         evidenceAudit=dict(reference=reference_id(),web=True,native=True,diagnostics=True),
         checks=[dict(name=k,status='PASS') for k in sorted(REQUIRED|{'Windows DDL Clipboard'})],
         rows=[dict(id=f'D{i:02}',status='PASS') for i in range(1,201)],
-        native={k:dict(environment=['158.0.0.0',96,1,944,636,66,0,1],size=[944,636],decision='MATCH',drift=1,repeat=0) for k in SCENES},
+        native=frames(),
         nativeAlerts=[],visual={k:dict(drift=3) for k in VIEWS},
         sizes=[[*size,k,[]] for size in SIZES for k in ('s1','s2','s0','generator')])
 
@@ -132,7 +142,10 @@ class Evidence(unittest.TestCase):
                 frame['environment'][3:6]=[1184,636,212]
                 frame['size']=[1184,636]
         d=self.write()
-        self.assertEqual(d['comparison'],'ENV DIFF')
+        self.assertEqual(d['comparison'],'PROTECTED SKIP')
+        self.assertEqual((d['functionalParity'],d['environmentStatus'],d['clipboardAcceptance']),
+                         ('MATCH','APPROVED VARIANT','NOT RUN'))
+        self.assertEqual(tasks(dict(self.local,**d))[0][-1],'B')
         self.assertEqual(d['clipboardGuard'],'OCCUPIED')
         self.assertEqual(d['nativeChanges']['home'],['size','WebView2','width','rail'])
         self.assertEqual(d['nativeChanges']['reopen'],['WebView2'])
@@ -147,6 +160,77 @@ class Evidence(unittest.TestCase):
         d=self.write()
         self.assertEqual((d['comparison'],d['readiness']),('DIFF','BLOCKED'))
         self.assertEqual(d['incomplete'],['Policy'])
+
+    def test_each_approved_pair_and_clipboard(self):
+        for src in ('158.0.4370.61','159.0.4402.78'):
+            for dst in ('158.0.4370.61','159.0.4402.78'):
+                self.ci=fixture()
+                self.ci['native']=frames(src)
+                self.local=dict(deepcopy(self.ci),mode='local',native=frames(dst))
+                if src!=dst:
+                    self.local['native']['mapping']['drift']=3
+                d=self.write()
+                self.assertEqual(d['comparison'],'MATCH' if src==dst else 'APPROVED VARIANT')
+                self.assertEqual(d['environmentStatus'],'APPROVED' if src==dst else 'APPROVED VARIANT')
+                self.assertEqual((d['functionalParity'],d['clipboardAcceptance'],d['ciClipboardAcceptance']),
+                                 ('MATCH','PASS','PASS'))
+                self.assertEqual((d['readiness'],d['stable']),('READY FOR REVIEW','BLOCKED'))
+                self.assertEqual(len(d['environmentDetails']),0 if src==dst else 8)
+                self.assertFalse(any(t[0]=='CI' for t in tasks(dict(self.local,**d))))
+                for why in ('CHANGED','OCCUPIED'):
+                    self.protect(why)
+                    blocked=self.write()
+                    self.assertEqual(blocked['environmentStatus'],d['environmentStatus'])
+                    self.assertEqual((blocked['functionalParity'],blocked['clipboardAcceptance'],
+                                      blocked['readiness']),('MATCH','NOT RUN','REVIEW'))
+                next(c for c in self.ci['checks'] if c['name']=='Windows DDL Clipboard')['status']='NOT RUN'
+                self.assertEqual(self.write()['readiness'],'REVIEW')
+                self.local=dict(deepcopy(self.ci),mode='local')
+                next(c for c in self.local['checks'] if c['name']=='Windows DDL Clipboard')['status']='PASS'
+                self.assertEqual(self.write()['readiness'],'REVIEW')
+
+    def test_simultaneous_differences(self):
+        self.local['native']=frames('159.0.4402.78')
+        self.protect('CHANGED')
+        self.local['rows'][10]['status']='REVIEW'
+        d=self.write()
+        self.assertEqual((d['functionalParity'],d['environmentStatus'],d['clipboardAcceptance']),
+                         ('DIFF','APPROVED VARIANT','NOT RUN'))
+        self.assertEqual(d['readiness'],'REVIEW')
+        for key in ('native environment','D11','Windows DDL Clipboard'):
+            self.assertIn(key,d['differences'])
+
+    def test_unapproved_even_when_both_sides_agree(self):
+        for idx,value in enumerate(['158.0.4370.62',120,1.25,1027,635,67,1,1.25]):
+            for side in (self.ci,self.local):
+                side['native']=frames()
+                side['native']['mapping']['environment'][idx]=value
+            d=self.write()
+            self.assertEqual((d['functionalParity'],d['environmentStatus'],d['readiness']),
+                             ('MATCH','UNAPPROVED','REVIEW'))
+        self.ci['native']=frames()
+        self.local['native']=frames('159.0.4402.78')
+        self.local['native']['mapping']=self.ci['native']['mapping']
+        self.assertEqual(self.write()['environmentStatus'],'UNAPPROVED')
+        self.local['native']=frames('159.0.4402.78')
+        self.local['native']['mapping']['drift']=3.01
+        self.assertEqual(self.write()['readiness'],'BLOCKED')
+        self.local['native']['mapping']['decision']='REVIEW'
+        self.assertEqual(self.write()['readiness'],'REVIEW')
+        self.local['native']=frames()
+        self.local['native']['mapping']['drift']=2
+        self.assertEqual(self.write()['comparison'],'DIFF')
+
+    def test_strict_clipboard_recheck(self):
+        from windows_session import prepare_clipboard, recheck
+        from unittest.mock import Mock
+        with patch('windows_session.clipboard_state',return_value='OCCUPIED'),patch('builtins.print'):
+            self.assertFalse(prepare_clipboard(None,lambda:1,True))
+            self.assertFalse(prepare_clipboard(None,lambda:3,True))
+        with patch('windows_session.clipboard_state',side_effect=['BUSY','OCCUPIED','EMPTY']),patch('builtins.print'):
+            self.assertTrue(prepare_clipboard(None,Mock(return_value=2),True))
+        with patch('subprocess.call',side_effect=[1,2,0,255]):
+            self.assertEqual([recheck() for _ in range(4)],[2,3,3,3])
 
     def test_changed_scene_not_masked_by_environment(self):
         self.local['native']['home']['environment'][0]='159.0.4402.78'
@@ -386,7 +470,7 @@ class Evidence(unittest.TestCase):
         import subprocess
         trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
         with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
-            check,_=execute('RC28.4 evidence',[PY,'tests/acceptance/test_evidence.py'])
+            check,_=execute('RC28.5 evidence',[PY,'tests/acceptance/test_evidence.py'])
         self.assertIn('test_evidence.py:34',check['detail'])
         self.assertNotIn('private',check['detail'])
         self.assertNotIn('testdata',check['detail'])
@@ -449,7 +533,7 @@ class Evidence(unittest.TestCase):
     def test_actual_and_expected_values_are_distinct(self):
         self.local['native']['home']['environment'][0]='159.0.4402.78'
         state=self.write()
-        self.assertEqual(state['environmentDetails']['home'],[['WebView2','159.0.4402.78','158.0.0.0']])
+        self.assertEqual(state['environmentDetails']['home'],[['WebView2','159.0.4402.78','158.0.4370.61']])
         self.assertEqual((state['readiness'],state['comparison']),('REVIEW','ENV DIFF'))
         self.local['native']=deepcopy(self.ci['native'])
         self.assertEqual(self.write()['environmentDetails'],{})

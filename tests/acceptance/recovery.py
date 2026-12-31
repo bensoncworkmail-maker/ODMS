@@ -17,7 +17,7 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.4 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.5 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
 CLIPBOARD = 'Windows DDL Clipboard'
 
 
@@ -64,6 +64,18 @@ def protected_clipboard(meta, checks):
     return None
 
 
+def functional_differences(here,reference):
+    # Do not count a protected clipboard or a native renderer change as an altered requirement.
+    differences=[k for k,v in here['checks'].items() if k!=CLIPBOARD and reference['checks'].get(k)!=v]
+    if reference['checks'].keys()-here['checks'].keys()-{CLIPBOARD}:
+        differences.append('CI 額外檢查')
+    differences.extend(f'D{i:02}' for i,(a,b) in enumerate(zip(here['items'],reference['items']),1) if a!=b)
+    if len(here['items'])!=200:
+        differences.append('inventory')
+    differences.extend(k for k in ('views','sizes','count') if reference.get(k)!=here[k])
+    return differences
+
+
 def compare(meta, reference):
     if not reference:
         return 'MISSING', []
@@ -73,15 +85,13 @@ def compare(meta, reference):
         return 'MISMATCH', []
     if not isinstance(reference.get('checks'),dict) or not isinstance(reference.get('items'),str):
         return 'INVALID', []
-    diff=[k for k,v in here['checks'].items() if reference['checks'].get(k)!=v]
-    if reference['checks'].keys()-here['checks'].keys():
-        diff.append('CI 額外檢查')
     if len(reference['items'])!=200:
         return 'INVALID', []
-    diff.extend(f'D{i:02}' for i,(a,b) in enumerate(zip(here['items'],reference['items']),1) if a!=b)
-    for key in ('views','sizes','count','status'):
-        if reference.get(key)!=here[key]:
-            diff.append(key)
+    diff=functional_differences(here,reference)
+    if reference['checks'].get(CLIPBOARD)!=here['checks'].get(CLIPBOARD):
+        diff.append(CLIPBOARD)
+    if reference.get('status')!=here['status']:
+        diff.append('status')
     # Evaluate each scene independently. A resized home must never hide a changed
     # mapping screen or a narrow/reopen consistency failure.
     other=reference.get('native',{})
@@ -103,7 +113,11 @@ def compare(meta, reference):
     if diff and not protected:
         return 'DIFF', diff+(['native environment'] if environment else [])
     if environment:
-        return 'ENV DIFF',diff+['native environment']
+        from windows_session import approved_runtime
+        diff.append('native environment')
+        if not (approved_runtime(here['native']) and approved_runtime(other)):
+            return 'ENV DIFF',diff
+        return ('PROTECTED SKIP' if protected else 'APPROVED VARIANT'),diff
     return ('PROTECTED SKIP',diff) if protected else ('MATCH',[])
 
 
@@ -115,11 +129,12 @@ def decide(meta, path, auto=False):
     check_changes=[]
     state,delta='CI ONLY',[]
     environments={}
+    ref=None
     if meta['mode']=='local':
         try:
             ref,source=load_reference(meta,path,auto)
             state,delta=compare(meta,ref)
-            if state in ('DIFF','ENV DIFF','PROTECTED SKIP','MATCH'):
+            if state in ('DIFF','ENV DIFF','PROTECTED SKIP','MATCH','APPROVED VARIANT'):
                 native_changes={k:fields for k,v in meta.get('native',{}).items()
                     if (fields:=env_diff(v,ref['native'][k]))}
                 for k,fields in native_changes.items():
@@ -157,12 +172,33 @@ def decide(meta, path, auto=False):
     clean_visual=(not meta.get('nativeAlerts') and not baselines['webReview']
                   and not baselines['nativeReview'] and frames_ok
                   and not env_diff(native['narrow'],native['reopen']))
-    eligible=(meta['mode']=='local' and state=='MATCH' and not blocked and clean_visual
-              and direct==200 and checks.get(CLIPBOARD)=='PASS')
+    from windows_session import approved_runtime
+    paired=state in ('MATCH','APPROVED VARIANT','PROTECTED SKIP','DIFF','ENV DIFF')
+    functional=state if not paired else ('DIFF' if functional_differences(projection(meta),ref) else 'MATCH')
+    if not inventory or missing or direct!=200 or any(x[-1] for x in sizes) or baselines['webReview']:
+        functional='INCOMPLETE' if functional!='DIFF' else 'DIFF'
+    local_runtime=approved_runtime(native) if baselines['intact'] and audit_ok(meta.get('evidenceAudit')) else None
+    ci_runtime=approved_runtime(ref['native']) if paired and baselines['intact'] else None
+    environment='APPROVED' if local_runtime else 'UNAPPROVED'
+    if paired:
+        if not local_runtime or not ci_runtime:
+            environment='UNAPPROVED'
+        elif local_runtime!=ci_runtime:
+            environment='APPROVED VARIANT'
+    clip=checks.get(CLIPBOARD,'NOT RUN')
+    if clip=='PASS' and not audit_ok(meta.get('evidenceAudit')):
+        clip='UNVERIFIED'
+    ci_clip=ref['checks'][CLIPBOARD] if paired else 'UNPAIRED'
+    eligible=(meta['mode']=='local' and state in ('MATCH','APPROVED VARIANT')
+              and not blocked and clean_visual and functional=='MATCH'
+              and local_runtime and ci_runtime and clip==ci_clip=='PASS' and direct==200)
     ready='BLOCKED' if blocked else ('READY FOR REVIEW' if eligible else 'REVIEW')
     pending=[k for k in ('Oracle 19c','Windows DPI','Stable') if checks.get(k)!='PASS']
     stable='BLOCKED' if pending or blocked or direct!=200 or not eligible else 'REVIEW'
     return dict(readiness=ready,stable=stable,releasePending=pending,baselineReview=baselines,
+                functionalParity=functional,environmentStatus=environment,
+                approvedWebView2=local_runtime,ciApprovedWebView2=ci_runtime,
+                clipboardAcceptance=clip,ciClipboardAcceptance=ci_clip,
                 requiredPassed=len(REQUIRED)-len(missing),requiredTotal=len(REQUIRED),
                 clipboardGuard=protected_clipboard(meta,checks),inventoryValid=inventory,
                 ciSource=source,environmentDetails=environments,nativeChanges=native_changes,checkChanges=check_changes,

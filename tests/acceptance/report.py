@@ -19,6 +19,16 @@ def table(head, rows):
         '<tr>'+''.join('<td>'+str(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
 
 
+def decision_panel(meta):
+    info='兩端分別通過已核准基準。保留環境差異，無須降級。' if meta['environmentStatus']=='APPROVED VARIANT' else '各場景須符合正式基準與 3% 門檻。'
+    return table('驗收項目|判定|依據',[
+        ['功能一致性',h(meta['functionalParity']),'同一提交的檢查、D01–D200、WebUI 與佈局'],
+        ['已核准環境',h(meta['environmentStatus']),info+' 本輪 '+h(meta['approvedWebView2'] or '—')+
+         '　Push CI '+h(meta['ciApprovedWebView2'] or '—')],
+        ['剪貼簿驗收',h(meta['clipboardAcceptance']),'本輪 '+h(meta['clipboardGuard'] or meta['clipboardAcceptance'])+
+         '　Push CI '+h(meta['ciClipboardAcceptance'])+'。略過不計通過。']])
+
+
 def native_panel(d):
     if not d:
         return ''
@@ -70,7 +80,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC28.4 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC28.5 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -110,15 +120,16 @@ def render(meta, screens, folder=None, data=None):
     env_rows=[(h(scene),h(field),h(value),h(reference))
               for scene,changes in meta.get('environmentDetails',{}).items()
               for field,value,reference in changes]
+    panel=decision_panel(meta)
     comparison=table('場景|差異欄位|本輪實測|Push CI',env_rows) if env_rows else ''
-    intro=f"""<header><div><span>ODMS　 /　 RC28.4 · PHASE 2J　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC28.5 · PHASE 2J　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
     <nav><a href="#phase">驗收總覽</a><a href="#metrics">UI 量測</a><a href="#workspaces">五個工作區</a><a href="#gates">驗收結果</a><a href="#cases">15 個情境</a><a href="#visual">畫面比較</a><a href="#native">原生截圖</a><a href="#sizes">視窗檢查</a><a href="#index">D01–D200</a></nav>
     <main><div class="cards">{info}</div>
-    <p>必要測試 {meta['requiredPassed']} / {meta['requiredTotal']}　·　CI {h(meta['comparison'])}　·　剪貼簿保護 {h(meta['clipboardGuard'] or '—')}。
-    保護略過仍是 NOT RUN。若需補驗，請在獨立空白工作階段執行 F。環境不符的場景不計算原生畫面漂移。</p>
+    {panel}<p>必要測試 {meta['requiredPassed']} / {meta['requiredTotal']}　·　CI {h(meta['comparison'])}　·　剪貼簿保護 {h(meta['clipboardGuard'] or '—')}。
+    保護略過仍是 NOT RUN。若需補驗，請在獨立空白工作階段選 B 完整重跑。環境不符的場景不計算原生畫面漂移。</p>
     <p>本輪證據　{proof}</p>{comparison}
     <p>正式基準 {h(meta['baselineReview']['build'][:12])}　·　{'原檔一致' if meta['baselineReview']['intact'] else '檔案不符，停止放行'}
    　·　WebUI 待覆核 {len(meta['baselineReview']['webReview'])} / 6　·　原生待覆核 {len(meta['baselineReview']['nativeReview'])} / 8。</p>
@@ -130,7 +141,7 @@ def render(meta, screens, folder=None, data=None):
     <ol><li>共用介面 D62、D122、D146–D148。切換首頁、連線、產生器與批次，核對按鈕、提示、字級及鍵盤焦點。實機跨螢幕測試請移至不同 DPI 螢幕，確認沒有裁切。</li>
     <li>D200。覆核本次差異及權限限制，保持直接執行停用。Oracle 19c 及 Stable 由獨立流程驗收。</li></ol>
     <p>本次需覆核的需求 · {h('、'.join(x['id'] for x in rows if x['status']!='PASS') or '無')}</p></details>
-    <p>ENV DIFF 代表執行環境有差異，需在相同條件下重測。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　來源 · {h(meta['ciSource'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
+    <p>APPROVED VARIANT 保留核准環境的差異。ENV DIFF 須核對環境並重新驗收。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　來源 · {h(meta['ciSource'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
     <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 可包括畫面漂移及原生視窗尺寸差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
     <p>若有失敗，請查看同目錄的 failures.json，按診斷建議選 F 或 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
     <details open><summary>Database Explorer · DE01–DE70</summary><p>Explorer 自動檢查組　{badge(next((x["status"] for x in tests if x["name"]=="Explorer"),"NOT RUN"))}</p><p>以合成 Metadata 驗證跨物件分頁、預覽、多選、欄位操作、摘要、比較及 SQL／ZIP 匯出。此狀態只代表測試組結果。實機權限與畫面仍需覆核。</p></details>
@@ -203,6 +214,11 @@ def render(meta, screens, folder=None, data=None):
     if re.fullmatch(r'3\.1\.0-rc\.[0-9]+(?:\.[0-9]+)?',meta['version']):
         template=template.replace('RC28.3','RC'+meta['version'].split('rc.')[1])
     helper=(Path(__file__).resolve().parents[2]/'src/ODMS.WebUI/modules/review-2j.js').read_text(encoding='utf-8')
+    # Share one escaped decision table between the offline summary and the full report.
+    template=template.replace('    pad(notes[e.comparison]', '    evidence.decisionPanel+pad(notes[e.comparison]')
+    template=template.replace("  'ENV DIFF':", "  'APPROVED VARIANT':'兩端分別符合正式基準。保留實測差異。',\n  'ENV DIFF':")
+    template=template.replace('在獨立空白工作階段選 F。','在獨立空白工作階段選 B 完整重跑。')
+    payload['decisionPanel']=panel
     template=template.replace('__READ_REVIEW_2J__',helper)
     return template.replace('__RESULT__',json.dumps(payload,ensure_ascii=False).replace('<',r'\u003c'))
 

@@ -20,7 +20,7 @@ def clipboard_state(user):
             raise OSError('Could not close clipboard')
 
 
-def prepare_clipboard(user,choice):
+def prepare_clipboard(user,choice,require_empty=False):
     while True:
         state=clipboard_state(user)
         print('Windows clipboard:',state,flush=True)
@@ -30,7 +30,7 @@ def prepare_clipboard(user,choice):
               'No contents are saved or cleared. The final guard runs inside the test.',flush=True)
         action=choice()
         if action==1:
-            return True
+            return not require_empty
         if action!=2:
             return False
 
@@ -40,20 +40,36 @@ def choice():
         'C continue with protection, R recheck clipboard, Q stop'])
 
 
-def expected_runtime(reference):
-    from ci_reference import validate
+def recheck():
+    action=subprocess.call(['choice.exe','/C','RQ','/M','R recheck clipboard, Q stop'])
+    return 2 if action==1 else 3
+
+
+def approved_runtime(frames):
+    """Require one complete approved environment. Never combine scenes across profiles."""
+    from ci_reference import valid_frame
     from native import SCENES
-    validate(reference)
-    runtime=reference['native']['home']['environment'][0]
-    if runtime not in WIDTHS or reference['mode']!='ci' or reference['dirty'] is not False:
-        raise ValueError('Not an approved session')
-    for name in SCENES:
-        v=reference['native'][name]
+    if not isinstance(frames,dict) or set(frames)!=set(SCENES) or not all(map(valid_frame,frames.values())):
+        return None
+    runtime=frames['home']['environment'][0]
+    repeat=frames['reopen'].get('repeat')
+    if runtime not in WIDTHS or type(repeat) not in (int,float) or not 0<=repeat<=3:
+        return None
+    for name,v in frames.items():
         w=944 if name in ('narrow','reopen') else WIDTHS[runtime]
         rail=212 if w==1184 else 66
         if (v['decision']!='MATCH' or v['size']!=[w,636] or
             v['environment']!=[runtime,96,1,w,636,rail,0,1]):
-            raise ValueError('Unexpected CI viewport')
+            return None
+    return runtime
+
+
+def expected_runtime(reference):
+    from ci_reference import validate
+    validate(reference)
+    runtime=approved_runtime(reference['native'])
+    if not runtime or reference['mode']!='ci' or reference['dirty'] is not False:
+        raise ValueError('Not an approved session')
     return runtime
 
 
@@ -104,5 +120,7 @@ def native_environment(env,revision,version):
 
 
 if __name__=='__main__':
-    if os.name!='nt' or not prepare_clipboard(ctypes.windll.user32,choice):
+    strict=sys.argv[1:]==['--require-empty']
+    if (os.name!='nt' or (sys.argv[1:] and not strict)
+            or not prepare_clipboard(ctypes.windll.user32,recheck if strict else choice,strict)):
         sys.exit(1)

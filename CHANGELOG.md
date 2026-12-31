@@ -1,5 +1,11 @@
 # Change history
 
+## 3.1.0-rc.28.5 — Final Merge Readiness · Plan C (2026-12-31)
+
+- 分列同提交功能一致性、精確環境核准與 Windows 剪貼簿讀回。兩端分別通過八場景核准基準時保留 APPROVED VARIANT 及實際差異。未知或混合環境仍須覆核。
+- 保護略過維持 NOT RUN。B 先確認剪貼簿空白，再完整重跑。禁止拼接證據。保留重開一致性檢查、正式基準與 3% 門檻。
+- 功能凍結。沿用 DEV/UAT 唯讀政策、工作區隔離、使用者設定和系統 WebView2，Direct Execution 與 Commit 維持禁用。
+
 ## 3.1.0-rc.28.4 — Final Merge Readiness (2026-12-31)
 
 - 依實際 WebView2 Runtime 設定原生測試視窗，逐場景列出本輪與同提交 Windows push 的實際差異，維持完整環境配對及 3% 門檻。

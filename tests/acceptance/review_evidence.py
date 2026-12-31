@@ -228,11 +228,12 @@ def tasks(meta):
         result.append(['正式基準','BLOCKED','檔案與已覆核版本不同，請核對原始基準及批准紀錄。','人工'])
     if not meta['inventoryValid']:
         result.append(['驗收清單','BLOCKED','核對 D01–D200 的編號、順序和 32 組畫面尺寸。','F'])
-    if meta['mode']=='local' and meta['comparison']!='MATCH':
+    if meta.get('clipboardGuard'):
+        result.append(['剪貼簿','NOT RUN','已保護原有內容。請在獨立、空白的 Windows 工作階段選 B 完整補驗。','B'])
+    if meta['mode']=='local' and meta['comparison'] not in ('MATCH','APPROVED VARIANT','PROTECTED SKIP'):
         state=meta['comparison']
         detail={
-            'PROTECTED SKIP':'已保留剪貼簿。完整讀回需在獨立空白工作階段重測。',
-            'ENV DIFF':('請在已備妥相同版本的獨立 Windows 環境選 F。使用固定版 CMD 時可在專用 VM 選 V，無須降級系統 WebView2。'
+            'ENV DIFF':('請用符合完整核准條件的 Windows 環境選 F。使用固定版 CMD 時可在專用 VM 選 V，無須降級系統 WebView2。'
                         if any('WebView2' in fields for fields in meta['nativeChanges'].values())
                         else '請核對實際視窗、側欄、密度、DPI、縮放及 DPR。請勿裁切或拉伸畫面。'),
             'DIFF':'先逐項檢查測試與畫面差異，環境變更不會排除其他差異。',

@@ -92,7 +92,7 @@ def execute(name, args, timeout=300, optional=False, build=None):
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
-        if name in ('RC28.4 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
+        if name in ('RC28.5 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
             # Emit only line numbers for the known test, never paths, argument values or output.
             source=Path(args[1]).name
             where=re.findall(r'File "[^"\n]*[\\/]'+re.escape(source)+r'", line ([0-9]{1,5}),',log)
@@ -180,7 +180,7 @@ def main():
                     checks[-1]['detail']+=' · '+probe[0]
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
-    test('RC28.4 evidence',[PY,'tests/acceptance/test_evidence.py'])
+    test('RC28.5 evidence',[PY,'tests/acceptance/test_evidence.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
     test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
@@ -287,11 +287,13 @@ def main():
     meta['nextSteps'].extend(tasks(meta))
     meta['clipboardStatus']=diag['clipboard']
     print('Required:',str(meta['requiredPassed'])+'/'+str(meta['requiredTotal']),
-          'Clipboard guard:',meta['clipboardGuard'] or '-',
+          'Functional:',meta['functionalParity'],'Environment:',meta['environmentStatus'],
+          'Clipboard:',meta['clipboardAcceptance'],'Guard:',meta['clipboardGuard'] or '-',
           'Comparison:',meta['comparison'],meta['ciSource'],'PR:',meta['readiness'],'Stable:',meta['stable'],flush=True)
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
     summary_keys=('mode clipboardStatus revision status readiness version stable nextSteps ciSource comparison differences '
                   'checkChanges nativeChanges environmentDetails incomplete releasePending baselineReview evidenceAudit clipboardGuard '
+                  'functionalParity environmentStatus approvedWebView2 ciApprovedWebView2 clipboardAcceptance ciClipboardAcceptance '
                   'requiredPassed requiredTotal inventoryValid').split()
     (out/'summary.json').write_text(json.dumps({k:meta[k] for k in summary_keys},
         ensure_ascii=False,indent=2),encoding='utf-8')
@@ -302,10 +304,12 @@ def main():
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
             review=meta['baselineReview']
-            f.write(f"### RC28.4 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
+            f.write(f"### RC28.5 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
                     f"{meta['requiredPassed']}/{meta['requiredTotal']} required groups · "
                     f"{sum(r['status']=='PASS' for r in rows)}/200 requirements · "
                     f"{len(review['webReview'])} web and {len(review['nativeReview'])} native scenes to review. "
+                    f"Functional {meta['functionalParity']} · Environment {meta['environmentStatus']} · "
+                    f"Clipboard {meta['clipboardAcceptance']} · "
                     f"PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
