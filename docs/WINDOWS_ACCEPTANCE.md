@@ -62,3 +62,29 @@ The supplied Oracle SQL probe (`tests/oracle/phase6a_readonly_probe.sql`) is for
 - C64: Open source/DDL in SQL editor, edit, search, wrap, compare, restore, cancel, copy/save after review; disconnect/expiry clears editor even when open. No execution route or SQL autosave; test large source, line cap, 100/125/150% DPI.
 - C65: Create/load/overwrite/delete multiple named AI sets, restart to verify persistence; inspect WebView2 preferences for categories/name only and old format compatibility. Changing template invalidates preview/ack.
 - C66: Windows build with warnings-as-errors, .NET policy suites, HTTP smoke, NuGet audit, publish portable, validate manifest/extract, clean VM and signing/installer requirements still apply.
+
+## RC10 additional gate
+
+Run the [Unified Workspace walkthroughs](RELEASE_GATE_v3.1.0-rc.10.md) with existing
+settings and a clean test user. Confirm the close prompt defaults to No, dismissal
+leaves the session intact and confirmed close still cancels outstanding requests.
+
+## RC11 SQL Generator v5
+
+Run the [seven SQL Generator scenarios](RELEASE_GATE_v3.1.0-rc.11.md) after the RC10 walkthroughs. Record the About version, build revision, WebView2 runtime and display scale with the outcome. Do not execute generated SQL.
+
+## RC12 date and grid regression
+
+Run the [D101–D112 checks](RELEASE_GATE_v3.1.0-rc.12.md). Record display scaling, WebView2 version and the build revision. Confirm ISO offset handling, pinned columns and 54-row validation scope with synthetic values only.
+
+## RC13 · Unified Workspace v6
+
+Run the [ten RC13 acceptance cases](RELEASE_GATE_v3.1.0-rc.13.md) in addition to the previous gates. Record the About build revision, Windows and WebView2 versions, scaling, outcomes and redacted failures. Use approved synthetic fixtures only.
+
+## RC14 · Explorer and clipboard
+
+Run the [RC14 checks](RELEASE_GATE_v3.1.0-rc.14.md) alongside previous gates. Include permitted and denied clipboard read paths using synthetic data and record the build revision.
+
+## RC15 · Batch Studio v7
+
+Complete [all 15 scenarios](RELEASE_GATE_v3.1.0-rc.15.md) on the exact PR Build. Record native visual checks separately from Chromium mock runs.

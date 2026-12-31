@@ -2,6 +2,10 @@
   <DockPanel>
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="設定">
+        <MenuItem Header="偏好設定" Click="OpenPage" Tag="settings"/>
+        <MenuItem Header="連線管理" Click="OpenPage" Tag="connection"/>
+        <MenuItem Header="新連線工作區" Click="NewPane"/>
+        <Separator/>
         <MenuItem Header="Connection Profile Manager（草稿）" Click="OpenProfileManager"/>
         <MenuItem Header="匯入已核准新 Profile…" Click="ImportApprovedProfiles"/>
         <MenuItem Header="開啟設定資料夾" Click="OpenConfigurationFolder"/>
@@ -9,13 +13,26 @@
         <MenuItem Header="檢查 Profile 草稿（不匯入）" Click="ValidateProfileDraft"/>
       </MenuItem>
       <MenuItem Header="工具">
+        <MenuItem Header="驗收中心" Click="OpenPage" Tag="evidence"/>
+        <MenuItem Header="視覺基準" Click="OpenPage" Tag="visual"/>
+        <MenuItem Header="測試實驗室" Click="OpenPage" Tag="lab"/>
+        <Separator/>
         <MenuItem Header="離線 SQL Studio" Click="OpenOfflineStudio"/>
         <MenuItem Header="Connection Profile Generator" Click="OpenProfileGenerator"/>
         <MenuItem Header="Execution Journal Viewer" Click="OpenJournalViewer"/>
       </MenuItem>
-      <MenuItem Header="說明"><MenuItem Header="關於 ODMS" Click="ShowAbout"/></MenuItem>
+      <MenuItem Header="說明">
+        <MenuItem Header="使用指南與快捷鍵" Click="OpenPage" Tag="dev"/>
+        <MenuItem Header="更新歷史" Click="OpenPage" Tag="about"/>
+        <MenuItem Header="關於 ODMS" Click="ShowAbout"/></MenuItem>
     </Menu>
-    <Border DockPanel.Dock="Bottom" Background="#F4F6F8" BorderBrush="#D5DCE4" BorderThickness="0,1,0,0" Padding="12,6"><TextBlock x:Name="HostStatus" Foreground="#435365" Text="正在初始化 Desktop · 唯讀開發版" TextWrapping="Wrap"/></Border>
-    <Grid><wv:WebView2 x:Name="Browser"/><TextBlock x:Name="StartupMessage" Text="正在載入本機工作區…" FontSize="18" TextWrapping="Wrap" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid>
+    <Border DockPanel.Dock="Bottom" Background="#F4F6F8" BorderBrush="#D5DCE4" BorderThickness="0,1,0,0" Padding="12,6"><TextBlock x:Name="HostStatus" Foreground="#435365" Text="正在初始化 Desktop · 唯讀候選版" TextWrapping="Wrap"/></Border>
+    <Border x:Name="Strip" DockPanel.Dock="Top" Padding="8,4" Background="#102E3E" Visibility="Collapsed">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="關閉工作區" Padding="9,4" Click="ClosePane"/>
+        <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+      </DockPanel>
+    </Border>
+    <Grid x:Name="Surface"><wv:WebView2 x:Name="Browser"/><TextBlock x:Name="StartupMessage" Text="正在載入本機工作區…" FontSize="18" TextWrapping="Wrap" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid>
   </DockPanel>
 </Window>

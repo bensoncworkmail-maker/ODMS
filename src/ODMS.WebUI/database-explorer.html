@@ -1,0 +1,112 @@
+<template id="databaseTemplate">
+<style>
+*{box-sizing:border-box}#shell{margin:0;font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif;color:#24384c;--line:#dae2eb;--blue:#155fc2;--tree:296px;--panel:224px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:60px 1fr 28px;height:100vh;height:100dvh;overflow:hidden;background:white}button,input,select{font:inherit;color:inherit;border-radius:6px;min-width:0}input,select{padding:6px 9px;border:1px solid #cbd6e2;background:white}button{border:0;background:transparent;cursor:pointer;padding:6px 9px;white-space:nowrap}button:hover{background:#e5edf7}button:disabled{opacity:.45;cursor:default}button.on,.on{background:#e1efff;color:#1157b0}button:focus-visible,input:focus,select:focus{outline:2px solid #5799e4;outline-offset:-1px}svg{vertical-align:-4px;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}header,footer,.bar,.row,.tab,.tools{display:flex;align-items:center;gap:7px}header{background:#132b42;color:white;padding:0 16px;gap:14px}header strong{font-size:20px;letter-spacing:1px}header button:hover{background:#30506e}header .logo{color:#7de1ce}header .logo svg{width:30px;height:30px}header small{font-weight:600;letter-spacing:.6px;color:#abc0d6}.grow{flex:1}.tag,kbd{font:12px system-ui;border:1px solid #ffffff40;padding:2px 7px;border-radius:5px}#quick{background:#243e58;border:1px solid #40596f;display:flex;align-items:center;gap:9px;width:min(34vw,420px);color:#e3edf8;text-align:left;padding:7px 11px}.sim{color:#9ce6d8;font-size:13px}footer{background:#173858;color:#edf6ff;font-size:12px;padding:0 14px;gap:18px;white-space:nowrap;overflow:hidden}
+main{min-width:0;display:grid;grid-template-columns:var(--tree) 5px 1fr;min-height:0}aside,section,#viewer,#bottom{min-height:0;min-width:0;display:flex;flex-direction:column}aside{background:#f6f8fb;padding:12px 8px 6px;gap:8px}.bar{padding:0 5px}.bar b{font-size:15px}#tree,#results,#page,#outline{overflow:auto;min-height:0}#tree{flex:1}.node{width:100%;display:flex;align-items:center;gap:6px;text-align:left;height:32px;padding-left:var(--indent,6px);font-size:13px}.node span,.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node svg{flex:none;width:16px}.node small{color:#647992;margin-left:auto}.star{color:#a56200}.bad{color:#ba3840}.group{font-weight:600;color:#3d5369}.grip{background:#f0f3f7;border:1px solid var(--line);border-width:0 1px;cursor:col-resize;touch-action:none}.grip:hover,.grip:focus{background:#80b8fa}#y{cursor:row-resize;height:5px;flex:none;border-width:1px 0}
+#tabs{display:flex;background:#edf2f7;overflow:auto;min-height:42px;border-bottom:1px solid var(--line);flex:none}.tab{gap:0;border-right:1px solid var(--line);border-top:3px solid transparent;padding:0 4px}.tab.active{border-top-color:#2074d8;background:white;color:#105bb5}.tab button{font-size:13px;padding:6px}.tab svg{width:15px}#viewer{flex:1}.row{padding:10px 14px;flex-wrap:wrap}.row h2{margin:0;font-size:18px;letter-spacing:.15px;overflow-wrap:anywhere}.muted{color:#60758a;font-size:13px}.good{color:#087360;background:#e2f5ef;font-size:11px;border-radius:20px;padding:3px 9px;font-weight:650}.tools{padding:0 14px;border-bottom:1px solid var(--line);overflow:auto;flex:none;gap:5px;min-height:43px}.tools button{border-radius:0;border-bottom:2px solid transparent;padding:9px}.tools button.on{background:none;border-color:var(--blue);font-weight:650}.body{display:flex;flex:1;min-height:0}#page{flex:1;min-width:0}#outline{width:200px;border-left:1px solid var(--line);padding:12px 8px;background:#fafbfd}#outline b{display:block;padding:4px 8px 10px}#outline button{display:block;width:100%;text-align:left;font:13px/1.7 Consolas,monospace;white-space:normal;overflow-wrap:anywhere}#code{font:14px/1.72 Consolas,"Liberation Mono",monospace;min-width:100%;width:max-content;padding:10px 0}.line{display:flex;min-height:24px;white-space:pre;padding-right:20px}.line:hover{background:#f1f6fb}.line.sel{background:#fff4ce;box-shadow:inset 3px 0 #e3a11c}.ln{flex:none;width:54px;text-align:right;color:#8496a9;margin-right:16px;border-right:1px solid #e3e9ef;padding-right:12px;user-select:none;cursor:pointer}#code.wrap{width:100%}.wrap .line{white-space:pre-wrap;overflow-wrap:anywhere}.kw{color:#2759b3;font-weight:600}.str{color:#ac4832}.com{color:#14806a}.num{color:#7e44b2}mark{background:#ffe28c;color:#5e3f00;border-radius:2px}#find{padding:6px 12px;background:#eff5fc;display:flex;gap:5px;align-items:center;flex-wrap:wrap}#find input{width:155px}#find #go{width:78px}
+#bottom{height:min(var(--panel),36vh);flex:none}#bottom.closed{height:41px}#bottom.closed #results,#bottom.closed #searchbar{display:none}#dock{padding:3px 12px;min-height:40px;gap:8px}#searchbar{padding:0 14px 9px;display:flex;gap:6px;flex-wrap:wrap}#q{flex:1;min-width:100px}.primary{background:var(--blue);color:white}.primary:hover{background:#104c9c}table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;text-align:left;font-size:13px}th,td{padding:7px 15px;border-bottom:1px solid #e6edf4}th{background:#f3f6fa;color:#516a82;font-weight:600;position:sticky;top:0;z-index:1}td code{font:13px Consolas,monospace}tbody tr:hover{background:#f0f6ff}tr[data-hit]{cursor:pointer}td button{padding:0;color:var(--blue);text-align:left}.empty{padding:24px;text-align:center;color:#60758a}#toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);z-index:10;background:#12314a;color:white;padding:10px 18px;border-radius:8px}dialog{max-width:min(480px,95%);color:inherit;border:none;box-shadow:0 8px 50px #172c4340;border-radius:14px;padding:24px}dialog::backdrop{background:#19344955}dialog textarea{width:100%;height:120px}#shell.hide main{grid-template-columns:minmax(0,1fr)}#shell.hide aside,#shell.hide #x{display:none}[hidden]{display:none!important}
+@media(max-width:1020px){#outline{display:none}#shell{--tree:245px}.wide{display:none}.row{padding:6px 10px}.row h2{font-size:16px}}
+@media(max-width:760px){main{display:block;position:relative;width:100%}aside{position:absolute;inset:0 auto 0 0;z-index:5;width:min(320px,94vw);box-shadow:0 6px 20px #19344940}section{height:100%}#x,.mini,header small,.sim{display:none}header{gap:6px;padding:0 6px}#quick{width:auto}#searchbar select{max-width:103px}#code{font-size:13px}.ln{width:35px;margin-right:7px}#dock{gap:3px}#dock b{font-size:13px}footer{gap:7px}.row{gap:4px}.tools{padding:0 5px}.row h2{font-size:14px}}
+.tools,#find,.row{overflow:auto;flex:none}.tools button,.row button{flex:none;white-space:nowrap}#tree details{padding-left:12px}summary{cursor:pointer;padding:5px}summary:hover,tr.target{background:#e4f0ff}#tree button{overflow-wrap:anywhere}#shell .line.target{background:#fff1c4}#shell{height:100dvh}#profile{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#treeInfo{flex-wrap:wrap}
+.tree-loading{display:inline-flex;align-items:center;gap:5px;margin-left:7px;color:#086c63;font-size:13px;white-space:nowrap}
+.tree-loading::before{content:"";width:11px;height:11px;border:2px solid #bddbd6;border-top-color:#086c63;border-radius:50%;animation:tree-spin .8s linear infinite}
+.tree-retry{color:#155fc2}
+@keyframes tree-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.tree-loading::before{animation:none}}
+#viewFrame{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;flex:1}
+#viewStatus{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;max-width:94%;margin:0;padding:7px 12px;gap:8px;border-radius:8px;background:#effaf7;border:1px solid #addacf;box-shadow:0 2px 8px #17324c17;pointer-events:none}
+#viewStatus::before,#count::before{flex:none}
+#viewStatus span,#count span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#count{min-width:0}
+#dock b,#toggle{flex:none}
+#shell{--blue:#086c63;position:relative}
+:host-context(.inWorkspace) #shell{height:calc(100dvh - 56px);grid-template-rows:45px minmax(0,1fr) 26px}
+header .logo,header strong,header small,header .tag,header .sim{display:none}
+header{background:#fff;color:#173c4b;border-bottom:1px solid var(--line);gap:5px}
+header button,header #quick,header #menu,header #help{background:#f3f8fa;color:#173c4b;border:1px solid var(--line)}
+header #quick{min-width:80px;flex:1;max-width:390px}
+.pop{position:absolute;z-index:15;top:52px;right:12px;max-height:calc(100% - 80px);max-width:95%;min-width:min(300px,90%);padding:12px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 40px #1234}
+.pop>.bar{position:sticky;top:0;background:white;z-index:6}
+.pop>button,.branches>button{display:block;text-align:left;width:100%;margin:4px 0}
+.pop td{white-space:pre-wrap;overflow-wrap:anywhere;min-width:60px}
+.pop tr.diff td{background:#fff0d8}
+.resize{display:block;resize:horizontal;overflow:auto;min-width:65px}
+#page th:first-child,#page td:first-child{position:sticky;left:0;background:#f4f8fa}
+#page th:first-child{z-index:4}
+#find,.row,header{overflow:auto}
+#find button,.row button{flex:none}
+@media(max-width:680px){header{padding:0 3px}header .grow{display:none}header button{padding:4px}}
+#outline{max-width:52%;flex:none}
+#outline input,#outline select{width:100%;margin-bottom:7px}
+#outline .symbol{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#outline .symbol strong{color:#6755ad;background:#efedff;border-radius:5px;padding:1px 5px}
+#outline .symbol span{flex:1;overflow:hidden;text-overflow:ellipsis}
+#outline .symbol.on{background:#dcf3ef;color:#08685f}
+#outline .outlineActions{position:sticky;bottom:0;background:#fafbfd;display:flex;flex-wrap:wrap;padding-top:7px}
+#outline .outlineActions button{width:auto;font:13px system-ui;padding:7px;color:#07695f}
+#outlineGrip{flex:none;width:8px;cursor:ew-resize;touch-action:none;background:#dce7ee}
+#outlineGrip:hover{background:#75c7b6}
+@media(max-width:1000px){#viewer .body:has(#outline:not([hidden])){flex-direction:column}#outline:not([hidden]){display:block;width:100%!important;max-width:none;max-height:38%}#outlineGrip{display:none}}
+#tabs .tab{max-width:270px;border-radius:8px;background:#f7fafb;margin:3px}
+#tabs .tab.active{background:white;border-top-color:transparent;box-shadow:inset 0 -3px #08766c;color:#075e58}
+#tabs .tab button:first-child{max-width:224px;text-overflow:ellipsis;overflow:hidden}
+#shell{--blue:#076f66}#shell aside{background:white}#shell .node{height:34px;border-radius:5px}
+.node.deMarked,#page tr.deMarked td{background:#e3f5ef;color:#055e57}
+#shell .node.on{box-shadow:inset 3px 0 #078778;color:#086c63}
+#shell .node:focus-visible,#page tr:focus-visible{outline:2px solid #3583c7;outline-offset:-2px}
+#shell .tab.active{box-shadow:inset 0 3px #0b8a7c}#tabs .tab{flex:none}
+#shell .row{padding:14px;gap:6px}#shell .row h2{font-size:21px}
+#shell .row button,.deFilters button,#deSelection button,.deTable button{border:1px solid var(--line);padding:6px 9px;border-radius:7px}
+#shell .tools button.on{border-color:#078778;color:#076f66}
+#shell .deFilters{display:flex;gap:5px;flex-wrap:wrap}#shell .deFilters input{width:100%}
+#shell .deConditions{width:100%;padding:0}
+#shell .deFilters select{min-width:0;flex:1 1 26%;max-width:100%;padding:5px;font-size:12px}
+.deFilters .on,#shell .row button:hover{background:#e3f5ef;color:#076f66}
+#deSelection{flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0;font-size:12px}
+.deTable{padding:10px 14px;flex-wrap:wrap}.deTable input{width:min(180px,100%)}
+.pop{max-width:min(94%,960px);overflow-wrap:anywhere}.pop label{display:block;padding:6px}
+.pop progress{width:100%;accent-color:#076f66}.pop>button{padding:7px;border-radius:6px}
+.pop pre{white-space:pre-wrap}.pop select{max-width:100%}
+#page tr[tabindex]{cursor:pointer}#shell.dense .node{height:28px}#shell.dense td{padding:5px 10px}
+@media(max-width:760px){#shell .row h2{font-size:16px}#shell .row{padding:6px;max-height:140px}#shell aside{overflow:auto}#tree{min-height:110px}}
+#shell aside{padding:12px;gap:10px}#tree details{padding-left:8px}
+#shell .node svg{color:#48859b;flex:none}
+#shell .node span{flex:1;min-width:0}
+#shell .deTable{background:white;padding:10px 14px}
+#shell #page{margin:10px;border:1px solid var(--line);border-radius:10px;background:white}
+#shell .body{background:#f4f7f9}
+#shell #page:has(#code){margin:0;border:none;border-radius:0}
+#shell .row .grow{min-width:min(165px,100%)}
+#shell .tools{gap:7px}#shell th{background:#eef4f7}
+#shell .pop>button:hover{background:#e3f5ef;color:var(--blue)}
+#shell .pop{overscroll-behavior:contain}
+#shell .pop label[hidden]{display:none}
+#shell .ddlPreview{display:block;width:100%;height:32vh;white-space:pre;font-family:monospace}
+#shell .ddlNotice{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:8px;color:white;background:#07675e;z-index:999;pointer-events:none}
+@media(max-height:590px){#shell aside{overflow:auto}#tree{min-height:96px}}
+.objectHeading .objectIdentity{display:flex;align-items:center;flex:1 0 100%;gap:7px;min-width:0;max-width:100%}
+.objectIdentity .grow{min-width:0;overflow-wrap:anywhere}
+.objectIdentity h2{white-space:normal;overflow-wrap:anywhere}
+#shell .objectHeading{padding:8px 14px;gap:6px}
+#shell .objectHeading .objectIdentity{padding-bottom:6px;border-bottom:1px solid var(--line)}
+#shell .objectHeading .objectIdentity h2{font-size:18px;line-height:1.35}
+#shell .objectHeading .objectIdentity+button{color:#07635d;background:#e6f5f2;border-color:#b7dcd7}
+#shell .objectHeading{padding-block:7px}
+#shell .objectHeading .objectIdentity{gap:8px;flex-wrap:wrap}
+#shell .objectIdentity .grow{flex:1 1 180px;min-width:0}
+#shell .objectIdentity h2{word-break:break-word}
+#shell .tools{scrollbar-width:thin;overscroll-behavior-x:contain}
+#shell .tools button.on{font-weight:650;background:#eaf7f4;border-radius:6px 6px 0 0}
+#shell .objectHeading button:focus-visible,#shell .tools button:focus-visible{outline-offset:-2px}
+</style><div id="shell">
+<header><button id="menu" title="切換物件樹" aria-expanded="true" aria-label="切換物件樹" data-i="menu"></button><span class="logo" data-i="db"></span><strong>ODMS</strong><small>Database Explorer</small><span class="tag mini">唯讀</span><div class="grow"></div><button id="quick"><span data-i="search"></span>全域搜尋<span class="grow"></span><kbd class="mini">Ctrl Shift F</kbd></button><div class="grow"></div><span class="sim">●　已驗證</span><button id="dePrefs">偏好設定</button><button id="help" title="返回工作區">返回</button></header>
+<main><aside><div class="bar"><b class="grow">物件瀏覽器</b><button id="fav" title="只顯示收藏" data-i="star"></button><button id="fold" title="全部收合" data-i="fold"></button></div><div class="bar"><span data-i="db"></span><b id="profile"></b><span class="muted">Oracle</span></div><input id="filter" maxlength="128" aria-label="物件名稱篩選" placeholder="查詢 DB 名稱後按 Enter…"><div class="deFilters">
+<input type="search" id="localQuery" maxlength="128" aria-label="篩選已載入物件" placeholder="篩選已載入物件 · F_*_LOG">
+<button id="allView">全部</button><button id="selectedView">已選取</button><button id="localReset">重設篩選</button>
+<div class="bar deConditions"><select id="localMode" aria-label="配對"><option>包含</option><option>開頭</option><option>結尾</option></select><select id="localType" aria-label="類型"><option value="">所有類型</option></select><select id="localStatus" aria-label="狀態"><option value="">全部狀態</option><option>VALID</option><option>INVALID</option></select></div></div>
+<div id="tree"></div><div id="deSelection" class="bar"><span class="grow" id="deSelCount" aria-live="polite"></span><button id="summaryAction">摘要</button><button class="primary" id="selActions">操作 ▴</button></div><div class="bar muted" id="treeInfo"></div></aside>
+<div class="grip" id="x" tabindex="0" role="separator" aria-label="物件樹寬度"></div>
+<section><div id="tabs"></div><div id="viewFrame"><div id="viewStatus" role="status" hidden></div><div id="viewer"></div></div><div id="y" tabindex="0" class="grip" role="separator" aria-label="搜尋面板高度"></div>
+<div id="bottom"><div class="bar" id="dock"><span data-i="search"></span><b>全域搜尋</b><span id="count" class="muted" aria-live="polite"></span><span class="grow"></span><button class="muted mini" id="more" hidden>下一批</button><button id="toggle" title="收合搜尋">收合</button></div>
+<form id="searchbar"><input type="search" id="q" aria-label="全域搜尋" maxlength="128" required placeholder="物件、欄位、PL/SQL 或錯誤碼"><select id="scope" aria-label="Schema"><option value="">全部 Schema</option></select><select id="kind" aria-label="搜尋類型"><option value="">所有類型</option><option>物件</option><option>欄位</option><option>原始碼</option><option>狀態</option></select><button class="primary">搜尋</button></form><div id="results"></div></div></section></main>
+<footer><span>Desktop ／ 唯讀</span><span class="grow cut" id="path"></span><span id="pos"></span><span class="mini">僅限已授權的中繼資料</span></footer>
+</div></template>

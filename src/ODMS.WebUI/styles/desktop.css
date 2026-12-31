@@ -140,3 +140,6 @@
 @media(max-width:1100px){.desktop .object-diff-grid{grid-template-columns:minmax(0,1fr)}}
 
 .desktop .object-sql-editor{width:min(1050px,calc(100vw - 40px));max-height:calc(100vh - 48px);padding:18px;overflow:auto;border:1px solid #cbd5df;border-radius:8px;background:#fff;color:#26394b}.desktop .object-sql-editor h3{margin:0 0 6px}.desktop .object-sql-editor textarea{width:100%;min-height:260px;height:44vh;resize:vertical;box-sizing:border-box;background:#fafbfc;color:#26394b;font:13px/1.6 Consolas,monospace;tab-size:4;overflow:auto}.desktop .object-sql-editor .object-bar{flex-wrap:wrap}.desktop .object-sql-editor .object-bar input{width:auto;flex:1 1 130px;min-width:0}.desktop .object-sql-editor::backdrop{background:rgba(37,54,72,.25)}
+
+.desktop-rail .rail-foot{padding:3px}
+.desktop-rail #railHistory{padding:5px 0;white-space:normal;overflow-wrap:anywhere;color:var(--accent);font-size:12px}

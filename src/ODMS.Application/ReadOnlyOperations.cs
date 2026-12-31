@@ -9,7 +9,8 @@ public static class ReadOnlyOperations {
     await Db.VerifyOwner(db,p,r.Owner,ct);
     var q = r.Query?.Trim().ToUpperInvariant() ?? "";
     if (q.Length > 128 || q.Any(c => char.IsControl(c))) throw new PolicyException("INVALID_SEARCH");
-    var rows = await Db.Search(db,p,r.Owner!,q,ct);
+    if (r.Offset < 0 || r.Offset > 10000 || r.Offset % 200 != 0) throw new PolicyException("INVALID_SEARCH");
+    var rows = await Db.Search(db,p,r.Owner!,q,r.Offset,ct);
     return new { identity=i, rows=rows.Take(200), truncated=rows.Count>200 };
 }
     public static async Task<object> Arguments(ArgumentsRequest r, Profile p, OracleConnection db, DbIdentity i, CancellationToken ct) {

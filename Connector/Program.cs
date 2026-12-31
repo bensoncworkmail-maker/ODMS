@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Security.Cryptography;
@@ -10,8 +9,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Oracle.ManagedDataAccess.Client;
 
 // Phase 6A: fixed loopback, no arbitrary SQL; direct execution remains blocked pending independent acceptance.
-var productVersion = Assembly.GetExecutingAssembly()
-    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+var productVersion = BuildIdentity.Version;
 const int port = 18765;
 const string origin = "http://127.0.0.1:18765";
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false };
@@ -70,6 +68,7 @@ try {
     if (!html.Contains("connect-src 'none'", StringComparison.Ordinal)) throw new InvalidOperationException();
 } catch { Console.Error.WriteLine("UI_ASSET_INVALID; no listener started."); Environment.ExitCode = 2; return; }
 html = html.Replace("connect-src 'none'", "connect-src 'self'", StringComparison.Ordinal);
+html = html.Replace("__ODMS_HOST_REVISION__", BuildIdentity.Revision, StringComparison.Ordinal);
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 var tokenBytes = Encoding.ASCII.GetBytes(token);
 using var slot = new SemaphoreSlim(1, 1);
@@ -161,6 +160,6 @@ async Task<IResult> PilotRequest<T>(HttpContext ctx,Func<Profile,T,EnterpriseAct
 }
 app.MapPost("/api/pilot/prepare",(Func<HttpContext,Task<IResult>>)(ctx=>PilotRequest<PilotPrepare>(ctx,pilot.Prepare,r=>r.ProfileId)));
 app.MapPost("/api/pilot/run",(Func<HttpContext,Task<IResult>>)(ctx=>PilotRequest<PilotRun>(ctx,pilot.Run,r=>r.ProfileId)));
-app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Open locally (private launch link): {origin}/#odms={token}\nODMS v{productVersion} | Metadata/read-only; enterprise {(enterprise.Enabled?"ENABLED":"DISABLED")}; rollback pilot {(pilot.Enabled?"ENABLED":"DISABLED")}; commit pilot {(pilot.CommitEnabled?"ENABLED":"DISABLED")}; {active.Count} enabled profiles. Ctrl+C stops connector."));
+app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Open locally (private launch link): {origin}/#odms={token}\nODMS v{productVersion} | Build {BuildIdentity.Revision} | Metadata/read-only; enterprise {(enterprise.Enabled?"ENABLED":"DISABLED")}; rollback pilot {(pilot.Enabled?"ENABLED":"DISABLED")}; commit pilot {(pilot.CommitEnabled?"ENABLED":"DISABLED")}; {active.Count} enabled profiles. Ctrl+C stops connector."));
 await app.RunAsync();
 

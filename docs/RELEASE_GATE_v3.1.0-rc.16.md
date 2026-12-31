@@ -1,0 +1,19 @@
+# v3.1.0-rc.16 · Phase 2A
+
+Run **ODMS-Auto-Acceptance.cmd** in a trusted current PR checkout with ODMS closed. A separately downloaded launcher falls back to C:\Tools\ODMS-Preview. Update using the existing preview launcher (3) first. The acceptance command checks the current checkout. It never fetches, resets, publishes, merges or starts Oracle acceptance.
+
+Use Windows 10/11 x64 with an interactive desktop, Git, .NET 10 SDK, Python 3.12 with pip/venv, PowerShell, OpenSSL, WebView2 Evergreen and network access for NuGet, pip and Playwright Chromium. Use an approved local PowerShell policy. Dependencies install under artifacts/acceptance-venv and the Playwright cache. Each run creates artifacts/acceptance/<UTC>/ODMS_Acceptance.html and acceptance.json. The launcher opens the new report. Dependency failures before Python starts are printed in the console. CI retains the reports for 14 days. No real settings, profile data, credentials or external screenshots belong in test fixtures.
+
+## Gates
+
+1. **2A.1** tests/acceptance/catalog.json maps D01–70, D71–100, D113–150 and D166–200 to the v4–v7 indexes. D101–112 follow the RC12 guide. D151–165 are working labels derived from the grouped RC14 release checks. Requirements share test checkpoints, not 200 independent end-to-end runs. Partial items require review.
+2. **2A.2** Test-Desktop.ps1 retains the full regression suite. The report separately collects the Desktop test's PASS markers only on successful process exit. Additional synthetic fixtures exercise the RC15 flows, including a pasted 53-row batch, multi-input, old templates and result labels. Treat every scenario as a linked set of checks. See the RC15 guide for manual business acceptance.
+3. **2A.3** visual.py compares six rendered views with static synthetic reference images (v4–v7). prototypes.json includes source SHA-256 and scene selection. Navigation and fixture data differ by design. layout.json independently holds the initial RC16 Chromium 143 Linux desktop grid, 64 × 40 grayscale per screen. Review when more than 3% of cells change by over 22. A designer must inspect the images before accepting any new baseline. Never rewrite baselines in CI. Eight viewport/scale combinations × four workspaces simulate available CSS space, not device DPI.
+4. **2A.4** NativeAcceptance uses the real WPF window, WebView2, bundled assets and a unique temporary settings directory. Checks policy, navigation, resize, bad preference recovery and reopening. No production launch switch or new bridge commands. An absent Runtime is NOT RUN (77). An unexpected startup, guard, layout or timeout failure blocks automation.
+5. **2A.5** Run the CMD above or python tests/acceptance/run.py with dependencies prepared. Linux runs portable Python checks and records Windows gates as NOT RUN.
+6. **2A.6** The report includes status, Git revision, scenario links, reference and rendered views, heatmaps and searchable evidence. Windows Actions uses a synthetic PR merge SHA for pull_request. Use the push run to inspect the exact branch head.
+7. **2A.7** FAIL blocks CI for a failed required suite, missing mapping/evidence, missing baseline, page overflow or tested button overlap. REVIEW means automation completed with outstanding checks. Exit 0 includes REVIEW and never permits release by itself. The workflow dispatch publish step is still manual. Windows acceptance, monitor transitions, actual clipboard, clean-machine packaging, signing, independent UI approval and authorized Oracle 19c tests stay separate. No automatic production approval.
+
+## Remaining manual checks
+
+Use WINDOWS_ACCEPTANCE.md W01–W14 and record the actual Build. Focus first on changed screens, clipped controls, template upgrades, profile switching, database overload selection, SQL semantics and transaction safeguards. Never treat a mock or a synthetic result as a database receipt.

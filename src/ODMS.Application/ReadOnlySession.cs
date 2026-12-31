@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Text.Json;
 
-// One verified profile per desktop window. Called only on the WPF dispatcher.
+// One verified profile per desktop workspace. Called only on the WPF dispatcher.
 // This is a short-lived credential lease, not an open Oracle connection.
 public sealed class ReadOnlySession(TimeProvider? clock = null) : IDisposable {
     readonly TimeProvider time = clock ?? TimeProvider.System;
@@ -20,12 +20,19 @@ public sealed class ReadOnlySession(TimeProvider? clock = null) : IDisposable {
         secret = password.Copy(); secret.MakeReadOnly();
         started = lastUsed = time.GetTimestamp();
     }
-    public string Acquire(Profile profile) {
+    public void Verify(Profile profile) {
         if (!HasSession || Expired) { Clear(); throw new PolicyException("SESSION_EXPIRED_OR_DISCONNECTED"); }
         if (!string.Equals(fingerprint, Fingerprint(profile), StringComparison.Ordinal)) { Clear(); throw new PolicyException("PROFILE_CHANGED_RETRY_REQUIRED"); }
+    }
+    public string Acquire(Profile profile) {
+        Verify(profile);
         return Reveal(secret!);
     }
-    public void Touch() { if (HasSession) lastUsed = time.GetTimestamp(); }
+    public void Touch() {
+        // A late response must not renew an already expired lease between dispatcher ticks.
+        if (Expired) { Clear(); throw new PolicyException("SESSION_EXPIRED_OR_DISCONNECTED"); }
+        if (HasSession) lastUsed = time.GetTimestamp();
+    }
     public static string Reveal(SecureString value) {
         var ptr = Marshal.SecureStringToGlobalAllocUnicode(value);
         try { return Marshal.PtrToStringUni(ptr, value.Length) ?? string.Empty; }
