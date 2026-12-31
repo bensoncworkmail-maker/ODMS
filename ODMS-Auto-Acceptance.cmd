@@ -3,11 +3,11 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "ROOT=%~dp0"
 if not exist "%ROOT%tests\acceptance\run.py" set "ROOT=C:\Tools\ODMS-Preview\"
 if not exist "%ROOT%tests\acceptance\run.py" (
- echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.28.6 checkout.
+ echo Run your PR preview CMD with 3 first, or place this CMD in your ODMS rc.28.7 checkout.
  goto fail
 )
 pushd "%ROOT%" || goto fail
-findstr /L /C:"3.1.0-rc.28.6<" Version.props >nul || (echo Expected RC28.6. Update PR 3 preview first. & goto stop)
+findstr /L /C:"3.1.0-rc.28.7<" Version.props >nul || (echo Expected RC28.7. Update PR 3 preview first. & goto stop)
 echo Testing the CURRENT local checkout, without fetching or changing branches.
 echo %CD%
 git rev-parse --short=12 HEAD || goto stop
@@ -49,7 +49,7 @@ if errorlevel 4 (
  "%PY%" tests\acceptance\clipboard_retest.py || goto stop
  goto finished
 )
-"%PY%" -I -m pip install playwright openpyxl Pillow || goto stop
+"%PY%" -I -m pip install -r tests\acceptance\requirements.txt || goto stop
 "%PY%" -I -m playwright install chromium || goto stop
 if defined FLAGS if "%FLAGS%"=="--retry-failed" goto execute
 if not defined ODMS_CI_REFERENCE goto execute

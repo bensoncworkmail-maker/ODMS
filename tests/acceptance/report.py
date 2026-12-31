@@ -80,7 +80,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC28.6 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC28.7 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -127,7 +127,7 @@ def render(meta, screens, folder=None, data=None):
             [[h(stage),h(state),'有' if changed else '—'] for stage,state,changed in trace['events']])
         panel+='<p>只記錄階段、狀態與變動，不記錄內容。B 只接受同一固定版最近一次符合條件的完整驗收。</p>'
     comparison=table('場景|差異欄位|本輪實測|Push CI',env_rows) if env_rows else ''
-    intro=f"""<header><div><span>ODMS　 /　 RC28.6 · PHASE 2J　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC28.7 · PHASE 2J　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>

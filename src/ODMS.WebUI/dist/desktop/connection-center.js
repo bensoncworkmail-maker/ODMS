@@ -99,12 +99,12 @@ const phase2j=[
   ["回歸與驗收", "驗收啟動器", "驗證分支、版本及來源，拒絕過時或混合檔案。"],
   ["回歸與驗收", "CI 一致性", "核對 push 與 pull_request 報告對應版本與 commit。"],
   ["回歸與驗收", "合併檢查", "核對待人工檢查與正式發行限制，PR 維持 Draft。"],
-  ["驗收啟動", "獨立測試目錄", "雙擊 RC28.6 CMD，核對目錄含 RC28.6 及本次提交前 12 碼。"],
+  ["驗收啟動", "獨立測試目錄", "雙擊 RC28.7 CMD，核對目錄含 RC28.7 及本次提交前 12 碼。"],
   ["驗收啟動", "首次下載", "在空白驗收目錄執行，確認只取回指定提交，沒有切換原有開發分支。"],
   ["驗收啟動", "再次執行", "重開相同 CMD，確認重用乾淨副本並建立新一輪報告。"],
   ["驗收啟動", "既有資料保護", "在測試副本放入未追蹤檔案，確認停止且檔案內容保持原樣。"],
   ["驗收啟動", "不同提交", "用隔離測試副本模擬舊 HEAD，確認啟動器拒絕混版。"],
-  ["驗收啟動", "版本核對", "核對 Version.props、啟動畫面及版本歷史皆顯示 3.1.0-rc.28.6。"],
+  ["驗收啟動", "版本核對", "核對 Version.props、啟動畫面及版本歷史皆顯示 3.1.0-rc.28.7。"],
   ["驗收啟動", "來源樹核對", "使用錯誤的測試樹識別碼，確認執行相依項安裝前已停止。"],
   ["驗收啟動", "必要工具", "以缺少 SDK 或 PowerShell 的測試環境啟動，核對提示與退出碼。"],
   ["驗收啟動", "完整執行", "選 F 檢查所有群組，每輪建立獨立時間目錄。"],
@@ -400,9 +400,27 @@ window.openChecks28=(()=>{
  function reset(){range.selectedIndex=groups.selectedIndex=filter.selectedIndex=0;search.value='';render()}
  function save(){
     if(notes.some(missing)){reset();filter.value='待補原因';render();next();notice.textContent='FAIL、BLOCKED 或 SKIPPED 需填寫原因。';return}
+    function locate(i,message){
+        reset();
+        list.querySelector('[data-index="'+i+'"] input').focus();
+        notice.textContent='2J.'+(i+1)+' · '+message
+    }
+    const invalid=notes.findIndex(n=>/[\x00-\x08\x0a-\x1f\x7f]/.test(n.note)||n.note.length>500);
+    if(invalid>=0)return locate(invalid,'備註含控制字元或超過 500 字，請修正。');
+    if(!$('versionWarning').hidden||!/^[0-9a-f]{12}$/.test(build())){
+        notice.textContent='無法核對版本及 Build，請保留本工作區。';return
+    }
+    const tab=notes.findIndex(n=>n.note.includes('\t'));
+    if(tab>=0&&!confirm('2J.'+(tab+1)+' 等備註含 Tab。匯出時將所有 Tab 改為空格？本機原稿保持不變。'))
+        return locate(tab,'請修正 Tab 後再匯出。');
+    const text=JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
+      items:notes.map((v,i)=>({id:'2J.'+(i+1),result:v.result,note:v.note.replaceAll('\t',' ')}))},null,2);
+    try{
+        if(new Blob([text]).size>1048576)throw Error();
+        readReview2J(JSON.parse(text),version(),build(),notes.length)
+    }catch{notice.textContent='紀錄未通過匯入檢查，未匯出。請檢查版本、Build 及備註。';return}
     if(!confirm('請確認紀錄不含帳號、密碼、主機名稱或查詢資料。匯出全部 200 項？'))return;
-    downloadText('ODMS-RC28.6-2J.json',JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
-      items:notes.map((v,i)=>({id:'2J.'+(i+1),...v}))},null,2),'application/json')
+    downloadText('ODMS-RC28.7-2J.json',text,'application/json')
  }
  picker.onchange=async()=>{
     const f=picker.files[0],before=revision;picker.value='';

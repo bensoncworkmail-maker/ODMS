@@ -63,10 +63,17 @@ internal sealed class ConnectionPane {
         owner.RefreshTabs();
     }
     void VerifyLease(){
-        if(!Ready||closing||Busy||!Trusted(Browser.Source?.AbsoluteUri)||Verified is not Profile profile||Lease is null||!session.HasSession)
+        if(!Ready||closing||Busy||!Trusted(Browser.Source?.AbsoluteUri)||Verified is null||Lease is null||!session.HasSession)
             throw new PolicyException("SESSION_EXPIRED_OR_DISCONNECTED");
-        try{session.Verify(service!.Find(profile.Id));}
-        catch{ClearSession(true);throw;}
+        RecheckPolicy();
+    }
+    // Also called immediately before a DDL write, while the pane itself is busy copying.
+    void RecheckPolicy(){
+        try{
+            if(Verified is not Profile profile||Lease is null||service is null)
+                throw new PolicyException("SESSION_EXPIRED_OR_DISCONNECTED");
+            session.Verify(service.Find(profile.Id));
+        }catch{ClearSession(true);throw;}
     }
     internal void Compare(ConnectionPane source,string key){
         VerifyLease();source.VerifyLease();
@@ -240,10 +247,7 @@ internal sealed class ConnectionPane {
             bool definition=false;
             if(request.Command=="profiles"){
                 result=await Task.Run(()=>currentService.List(request.Payload),cts.Token);
-                if(Verified is Profile active){
-                    try{session.Verify(currentService.Find(active.Id));}
-                    catch{ClearSession(true);throw;}
-                }
+                if(Verified!=null)RecheckPolicy();
             }
             else{
                 var typed=currentService.Parse(request.Command!,request.Payload);
@@ -279,7 +283,10 @@ internal sealed class ConnectionPane {
             }
             cts.Token.ThrowIfCancellationRequested();Reply(id,200,result,definition,request.Command);
         }catch(Exception ex){
-            if(request.Command!="profiles"&&request.Command!="diagnostics"&&(!cts.IsCancellationRequested||request.Command=="test"))ClearSession(true);
+            // A profile read may fail before Find. Do not retain authority after an unreadable policy.
+            if(request.Command=="profiles"){
+                if(Verified!=null&&!cts.IsCancellationRequested)ClearSession(true);
+            }else if(request.Command!="diagnostics"&&(!cts.IsCancellationRequested||request.Command=="test"))ClearSession(true);
             var code=ex switch{PolicyException p=>p.Code,OracleException o=>$"ORA-{o.Number:D5}",OperationCanceledException=>"TIMEOUT_OR_CANCELLED",JsonException=>"INVALID_CONFIGURATION",IOException or UnauthorizedAccessException=>"CONFIGURATION_UNREADABLE",_=>"REQUEST_FAILED"};
             Reply(id,400,new{error=code});
         }finally{entered?.Dispose();password=null;operation=null;operationId=null;Connecting=null;}
@@ -287,7 +294,7 @@ internal sealed class ConnectionPane {
     void Reply(string id,int status,object data,bool definition=false,string? command=null){
         if(closing||!Trusted(Browser.Source?.AbsoluteUri))return;
         try{
-            var ticket=definition?Ddl.Remember(JsonSerializer.SerializeToElement(data,ReadOnlyOperations.StrictJson)):null;
+            var ticket=definition&&Verified!=null?Ddl.Remember(JsonSerializer.SerializeToElement(data,ReadOnlyOperations.StrictJson),RecheckPolicy):null;
             var metadataTicket=status==200&&Verified!=null?shelf.Remember(command,data):null;
             var json=JsonSerializer.Serialize(new{id,status,data,ticket,metadataTicket},ReadOnlyOperations.StrictJson);
             if(Encoding.UTF8.GetByteCount(json)>ResponseLimit)json=JsonSerializer.Serialize(new{id,status=413,data=new{error="RESPONSE_TOO_LARGE"}},ReadOnlyOperations.StrictJson);

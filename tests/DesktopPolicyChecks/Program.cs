@@ -61,6 +61,13 @@ try {
     Check(!shelf.Get(key28).Compatible(shelf.Get(key28) with {Section="indexes"}),"different section mismatch");
     Check(shelf.Remember("read",row)==null&&shelf.Remember("structure",row with {section="grants"})==null,"no query rows or unsupported metadata");
     Check(shelf.Remember("structure",row with {offset=200})==null&&shelf.Remember("structure",row with {hasMore=true})==null&&shelf.Remember("structure",row with {limitReached=true})==null,"no partial metadata");
+    var constraint=new string?[]{"CK","C","ENABLED","ID",null,null,null,null,null,null,"ID > 0"};
+    var preview=new {row.owner,row.item,row.offset,row.hasMore,row.limitReached,section="constraints",rows=new[]{constraint}};
+    Check(shelf.Remember("structure",preview)==null,"check condition preview cannot be shared as complete");
+    constraint[10]=null;
+    Check(shelf.Remember("structure",preview)==null,"unknown check condition is incomplete");
+    constraint[1]="P";
+    Check(shelf.Remember("structure",preview)!=null,"complete primary key can still be shared");
     for(int i=0;i<8;i++)shelf.Remember("structure",row);
     RejectCode(()=>shelf.Get(key28),"METADATA_EXPIRED","bounded native shelf");
     var latest=shelf.Remember("structure",row)!;

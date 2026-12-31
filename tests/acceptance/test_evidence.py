@@ -40,7 +40,7 @@ def frames(runtime='158.0.4370.61'):
 
 
 def fixture():
-    return dict(revision=SHA,version='3.1.0-rc.28.6',dirty=False,mode='ci',status='REVIEW',
+    return dict(revision=SHA,version='3.1.0-rc.28.7',dirty=False,mode='ci',status='REVIEW',
         evidenceAudit=dict(reference=reference_id(),web=True,native=True,diagnostics=True),
         checks=[dict(name=k,status='PASS') for k in sorted(REQUIRED|{'Windows DDL Clipboard'})],
         rows=[dict(id=f'D{i:02}',status='PASS') for i in range(1,201)],
@@ -470,7 +470,7 @@ class Evidence(unittest.TestCase):
         import subprocess
         trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
         with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
-            check,_=execute('RC28.6 evidence',[PY,'tests/acceptance/test_evidence.py'])
+            check,_=execute('RC28.7 evidence',[PY,'tests/acceptance/test_evidence.py'])
         self.assertIn('test_evidence.py:34',check['detail'])
         self.assertNotIn('private',check['detail'])
         self.assertNotIn('testdata',check['detail'])

@@ -25,6 +25,10 @@ public sealed class MetadataShelf {
                 d.GetProperty("hasMore").GetBoolean()||d.GetProperty("limitReached").GetBoolean())return null;
             section=d.GetProperty("section").GetString()??"";
             if(section is not ("source" or "columns" or "indexes" or "constraints" or "ddl"))return null;
+            // CHECK conditions are previews (SEARCH_CONDITION_VC), even on the final page.
+            if(section=="constraints"&&rows.EnumerateArray().Any(r=>r.ValueKind!=JsonValueKind.Array||
+                r.GetArrayLength()!=11||r[1].ValueKind!=JsonValueKind.String||r[1].GetString()=="C"||
+                r[10].ValueKind!=JsonValueKind.Null))return null;
             if(section=="ddl"&&d.GetProperty("ddlStatus").GetString()!="collected")return null;
             owner=d.GetProperty("owner").GetString()??"";
             name=item[0].GetString()??"";type=item[1].GetString()??"";

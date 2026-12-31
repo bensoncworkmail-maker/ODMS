@@ -182,9 +182,27 @@ window.openChecks28=(()=>{
  function reset(){range.selectedIndex=groups.selectedIndex=filter.selectedIndex=0;search.value='';render()}
  function save(){
     if(notes.some(missing)){reset();filter.value='待補原因';render();next();notice.textContent='FAIL、BLOCKED 或 SKIPPED 需填寫原因。';return}
+    function locate(i,message){
+        reset();
+        list.querySelector('[data-index="'+i+'"] input').focus();
+        notice.textContent='2J.'+(i+1)+' · '+message
+    }
+    const invalid=notes.findIndex(n=>/[\x00-\x08\x0a-\x1f\x7f]/.test(n.note)||n.note.length>500);
+    if(invalid>=0)return locate(invalid,'備註含控制字元或超過 500 字，請修正。');
+    if(!$('versionWarning').hidden||!/^[0-9a-f]{12}$/.test(build())){
+        notice.textContent='無法核對版本及 Build，請保留本工作區。';return
+    }
+    const tab=notes.findIndex(n=>n.note.includes('\t'));
+    if(tab>=0&&!confirm('2J.'+(tab+1)+' 等備註含 Tab。匯出時將所有 Tab 改為空格？本機原稿保持不變。'))
+        return locate(tab,'請修正 Tab 後再匯出。');
+    const text=JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
+      items:notes.map((v,i)=>({id:'2J.'+(i+1),result:v.result,note:v.note.replaceAll('\t',' ')}))},null,2);
+    try{
+        if(new Blob([text]).size>1048576)throw Error();
+        readReview2J(JSON.parse(text),version(),build(),notes.length)
+    }catch{notice.textContent='紀錄未通過匯入檢查，未匯出。請檢查版本、Build 及備註。';return}
     if(!confirm('請確認紀錄不含帳號、密碼、主機名稱或查詢資料。匯出全部 200 項？'))return;
-    downloadText('ODMS-RC28.6-2J.json',JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
-      items:notes.map((v,i)=>({id:'2J.'+(i+1),...v}))},null,2),'application/json')
+    downloadText('ODMS-RC28.7-2J.json',text,'application/json')
  }
  picker.onchange=async()=>{
     const f=picker.files[0],before=revision;picker.value='';

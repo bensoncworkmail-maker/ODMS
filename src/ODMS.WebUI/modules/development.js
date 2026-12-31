@@ -106,14 +106,48 @@ function reviewDates(){
     show('日期轉換 · 僅處理已選資料列',el('p','已檢查 '+checked+' 格 · 可轉換 '+changes.length+' 格 · 錯誤 '+issues.length+' 格。請先修正所有錯誤。可用復原取消轉換。'),
         list,box(prev,count,next,gap(),consent,apply));draw()
 }
+// Check the exact decimal digits, including negative scale and scale > precision.
+// Never round the user's input or convert a key through binary floating point.
+function numeric(c,v){
+ if(!/^[+-]?\d+(?:\.\d+)?$/.test(v))fail(c.name+' 需為數字');
+ const [whole,frac='']=v.replace(/^[+-]/,'').split('.');
+ const digits=whole+frac, first=digits.search(/[1-9]/);
+ if(first<0)return '0';
+ const high=whole.length-first-1, significant=digits.slice(first).replace(/0+$/,'');
+ const low=high-significant.length+1;
+ if(high>125||high< -130)fail(c.name+' 超出 Oracle NUMBER 範圍');
+ const p=c.numberPrecision,scale=c.numberScale;
+ if((p!=null&&(!Number.isInteger(p)||p<1||p>38))||
+    (scale!=null&&(!Number.isInteger(scale)||scale< -84||scale>127)))fail(c.name+' 欄位精度不明，請核對中繼資料');
+ if(scale!=null){
+    const type='NUMBER('+(p??'*')+','+scale+')';
+    if(low< -scale)fail(c.name+' 超出 '+type+' 小數位限制，Oracle 會四捨五入，請先修正');
+    if(high>=(p??38)-scale)fail(c.name+' 超出 '+type+' 精度');
+ }
+ if(significant.length>38)fail(c.name+' 超出 38 位有效數字，請核對精度');
+ return (v[0]==='-'?'-':'')+significant+'e'+low
+}
+const constant=c=>['固定文字','SYSDATE','SYSTIMESTAMP'].includes(c.type);
+const required=c=>c.key||(!c.nullable&&!c.def&&['INSERT','MERGE'].includes(g.op));
+const usesSource=c=>c.type!=='略過'&&!constant(c);
+function repeatedSources(cols){
+ const targets=new Map();
+ for(const c of cols)if(c.idx>=0&&usesSource(c)){
+    if(!targets.has(c.idx))targets.set(c.idx,[]);
+    targets.get(c.idx).push(c.name)
+ }
+ return [...targets].filter(([,names])=>names.length>1).map(([i,names])=>g.head[i]+' → '+names.join('、')).join('；')
+}
 function literal(c,r){
- let t=c.type;if(['SYSDATE','SYSTIMESTAMP'].includes(t))return t;
+ let t=c.type;
+ if(c.dbType==='NUMBER'&&!['NUMBER','文字','固定文字'].includes(t))fail(c.name+' 請使用數值型別');
+ if(['SYSDATE','SYSTIMESTAMP'].includes(t))return t;
  let v=t==='固定文字'?c.fixed:r[c.idx];if(v===undefined||t==='略過')fail(c.name+' 未映射');
  if(temporal(c))return dateValue(c,v).sql;
  if(v===''){if(c.key||!c.nullable)fail(c.name+' 不可空白');if(g.nulls)return 'NULL';if(t==='文字'||t==='固定文字')return "''";fail('請設定空值')}
  if(c.bytes&&new TextEncoder().encode(v).length>c.bytes)fail(c.name+' 超出位元組上限');
  if(c.length&&[...v].length>c.length)fail(c.name+' 超長');
- if(t==='NUMBER'){if(!/^[+-]?\d+(\.\d+)?$/.test(v))fail(c.name+' 需為數字');return v}
+ if(t==='NUMBER'||c.dbType==='NUMBER'){numeric(c,v);return v}
  return quote(v)
 }
 function statement(r,seen,warn){
@@ -129,19 +163,28 @@ function statement(r,seen,warn){
  if(!g.plain)warn.add('自訂 SQL 請人工核對語意與 WHERE 條件');if(!used.size)fail('缺少佔位符');if(used.size<r.length)warn.add('有未使用欄位');if(/\b(COMMIT|DELETE|DROP|UPDATE|TRUNCATE)\b/i.test(s))warn.add('手動核對交易與條件');return s
  }
  if(g.meta&&!seen.size&&g.head.some((_,j)=>!binding(j)))warn.add('部分來源欄未映射，請核對欄位設定');
- const target=g.target.trim(),active=g.cols.filter(c=>c.type!=='略過'&&(c.idx>=0||['固定文字','SYSDATE','SYSTIMESTAMP'].includes(c.type)||!g.meta)),keys=active.filter(c=>c.key),vals=active.filter(c=>!c.key);
+ const reuse=repeatedSources(g.cols);
+ if(reuse){
+    if(reuse!==g.approvedReuse)fail('來源欄位重複，請在欄位設定重新核對');
+    warn.add('已確認重用來源欄位 · '+reuse)
+ }
+ const keyOnly=['SELECT','DELETE'].includes(g.op);
+ const target=g.target.trim(),active=g.cols.filter(c=>(!keyOnly||c.key)&&c.type!=='略過'&&(c.idx>=0||constant(c)||!g.meta));
+ const keys=active.filter(c=>c.key),vals=active.filter(c=>!c.key);
  if(g.cols.some(c=>c.key&&['略過','固定文字','SYSDATE','SYSTIMESTAMP'].includes(c.type)))fail('鍵欄不可略過或使用常數');
  if(g.meta){
-    const missing=g.cols.find(c=>!active.includes(c)&&(c.key||(!c.nullable&&!c.def&&['INSERT','MERGE'].includes(g.op))));
+    const missing=g.cols.find(c=>!active.includes(c)&&required(c));
     if(missing)fail(missing.name+' 缺少必要映射')
  }
+ if(keyOnly&&!keys.length)fail('請在欄位設定勾選 WHERE 鍵');
  if(!target.split('.').every(ident)||target.split('.').length>2||!active.length||!active.every(c=>ident(c.name))||new Set(active.map(c=>c.name.toUpperCase())).size!==active.length)fail('表名或欄名錯誤');
  const literals=new Map(active.map(c=>[c,literal(c,r)]));
  let value=c=>literals.get(c),names=active.map(c=>c.name).join(', '),vv=active.map(value).join(', '),where=keys.map(c=>c.name+' = '+value(c)).join(' AND ');
  if(keys.length){
     const key=JSON.stringify(keys.map(c=>{
         const sql=value(c);
-        if(c.type==='NUMBER')return sql.replace(/^\+/,'').replace(/^(-?)0+(?=\d)/,'$1').replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace(/^-0$/,'0');
+        if(c.dbType==='CHAR'||c.dbType==='NCHAR')return r[c.idx].replace(/ +$/,'');
+        if(c.type==='NUMBER'||c.dbType==='NUMBER')return numeric(c,sql);
         if(temporal(c)){
             const text=dateValue(c,r[c.idx]).text;
             return text.length===10?text+' 00:00:00':text.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')
@@ -166,6 +209,10 @@ function statement(r,seen,warn){
         const r=meta.rows[i],t=r[1]||'';
         c.dbType=t;c.def=Number(r[12])>0;c.key=!!r[13];c.pk=c.key;c.nullable=r[7]==='Y'&&!c.key;
         c.type=/^TIMESTAMP(?:\(\d+\))?$/.test(t)?'TIMESTAMP':t==='NUMBER'||t==='DATE'?t:/^(N?VARCHAR2|N?CHAR)$/.test(t)?'文字':'略過';
+        if(t==='NUMBER'){
+            const number=x=>x==null||x===''?null:/^-?\d+$/.test(x)?Number(x):NaN;
+            c.numberPrecision=number(r[5]);c.numberScale=number(r[6])??(c.numberPrecision==null?null:0)
+        }
         if(c.type==='TIMESTAMP'){
             const scale=/\((\d+)\)/.exec(t)?.[1]??r[6];
             c.precision=scale==null||scale===''?6:/^\d$/.test(scale)?Number(scale):-1
@@ -173,7 +220,7 @@ function statement(r,seen,warn){
         c.length=c.type==='文字'?Number(r[3])||0:0;
         c.bytes=r[4]==='B'?Number(r[2])||0:0
     });
-    g={head,cols,scope:meta?.scope,undo:[],redo:[],parts:[],meta:!!meta,name:meta?.name||'快速範本',target:meta?.name||'F_HRSCTL',op:meta&&['INSERT','UPDATE','DELETE','MERGE'].includes(meta.operation)?meta.operation:'INSERT',method:meta?2:0,fmt:0,
+    g={head,cols,approvedReuse:'',scope:meta?.scope,undo:[],redo:[],parts:[],meta:!!meta,name:meta?.name||'快速範本',target:meta?.name||'F_HRSCTL',op:meta&&operations.includes(meta.operation)?meta.operation:'INSERT',method:meta?2:0,fmt:0,
        template:library[0]?.sql||'',plain:false,auto:true,nulls:true,values:[],sel:[],sql:'',notice:''};
     resetColumns();sheets.push(g);zoom=-1;go('generator');return true
  }
@@ -186,7 +233,7 @@ function statement(r,seen,warn){
         return reviewPaste(a,h,first)
     }
     if(g.values.length&&!confirm('取代本分頁的來源資料？'))return;
-    checkpoint();if(g.meta)g.cols.forEach((c,i)=>c.idx=first?h.indexOf(c.name):i<n?i:-1);
+    checkpoint();g.approvedReuse='';if(g.meta)g.cols.forEach((c,i)=>c.idx=first?h.indexOf(c.name):i<n?i:-1);
     else g.cols=metadata(h);
     g.head=h;g.values=a.map(r=>r.map(v=>String(v??'')));g.sel=a.map(()=>true);resetColumns();close();redraw()
  }
@@ -202,14 +249,14 @@ function statement(r,seen,warn){
         if(!validate()||doc!==g||cols!==g.cols||!sheets.includes(doc))return;
         const used=names.map((_,i)=>i).filter(i=>!discard||map.includes(i));
         checkpoint();
-        g.head=used.map(i=>names[i]); g.values=rows.map(r=>used.map(i=>String(r[i]??'')));
+        g.approvedReuse='';g.head=used.map(i=>names[i]); g.values=rows.map(r=>used.map(i=>String(r[i]??'')));
         g.sel=rows.map(()=>true); cols.forEach((c,j)=>c.idx=used.indexOf(map[j]));
         resetColumns();close();redraw()
     },'go');
     const fixed=c=>['略過','SYSDATE','SYSTIMESTAMP','固定文字'].includes(c.type);
     function validate(){
         const used=map.filter(i=>i>=0);
-        const missing=cols.some((c,j)=>map[j]<0&&!fixed(c)&&(c.key||!c.nullable&&!c.def));
+        const missing=cols.some((c,j)=>required(c)&&(c.type==='略過'||(c.key&&constant(c))||(map[j]<0&&!constant(c))));
         const error=new Set(used).size!==used.length?'來源欄位重複':missing||!used.length?'請完成必填映射':'';
         info.textContent=error||'未映射 '+(names.length-used.length)+' 欄，不輸出至 SQL。';
         apply.disabled=!!error||!confirmed;
@@ -238,7 +285,7 @@ function statement(r,seen,warn){
             const select=pick(['未映射',...names.map((n,i)=>(i+1)+' · '+n)],map[j]+1,i=>{map[j]=i-1;show();update()},'來源 '+c.name);
             const title=()=>select.title=select.selectedOptions[0]?.textContent||'';
             title();select.addEventListener('change',title);
-            select.disabled=fixed(c);show();list.append(box(el('strong',c.name),el('small',fixed(c)?c.type:c.key||!c.nullable&&!c.def?'必填':'選填'),select,example))
+            select.disabled=fixed(c);show();list.append(box(el('strong',c.name),el('small',fixed(c)?c.type:required(c)?'必填':'選填'),select,example))
         });update()
     }
     const back=modal.open?Array.from(modal.children):[];
@@ -371,13 +418,17 @@ function statement(r,seen,warn){
             const fixed=field(c.fixed,v=>c.fixed=v,'固定文字');
             const kind=pick(kinds,kinds.indexOf(c.type),v=>{c.type=kinds[v];fixed.hidden=c.type!=='固定文字'},'型別');
             fixed.hidden=c.type!=='固定文字';
-            list.append(box(name,el('small',c.def?'DEFAULT':c.nullable?'選填':'必填'),src,kind,key,fixed))
+            list.append(box(name,el('small',required(c)?'必填':c.def?'DEFAULT':'選填'),src,kind,key,fixed))
         })
     }
     const bar=box(search);
     if(g.method)bar.append(btn('按欄名配對',()=>{cols.forEach(c=>c.idx=g.head.indexOf(c.name));draw()}));
     show('欄位設定 · 目標 ← 來源',el('p','日期 YYYY-MM-DD，可附 HH:MM:SS。TIMESTAMP 支援小數秒。含時區請先預覽日期轉換。未配對的選填及預設欄會略過。'),bar,list,
-        box(check('空白轉 NULL',nulls,v=>nulls=v),gap(),btn('套用',()=>{checkpoint();g.cols=cols;g.nulls=nulls;close();redraw()},'go')));
+        box(check('空白轉 NULL',nulls,v=>nulls=v),gap(),btn('套用',()=>{
+            const reuse=g.method?repeatedSources(cols):'';
+            if(reuse&&!confirm('來源欄位重複：'+reuse+'。確定要將同一來源寫入多個目標欄位？'))return;
+            checkpoint();g.approvedReuse=reuse;g.cols=cols;g.nulls=nulls;close();redraw()
+        },'go')));
     draw()
  }
  function visible(){

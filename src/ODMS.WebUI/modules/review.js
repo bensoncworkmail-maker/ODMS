@@ -26,7 +26,10 @@ const reviewWorkspace=(()=>{
  function capture(t,d,label,open=true){
     const source=t.section==='source',columns=t.section==='columns';
     const text=d.rows.map(r=>source?String(r[1]??'').replace(/[\r\n]+$/,''):t.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
-    const partial=!!(t.offset||d.hasMore||d.limitReached);
+    // ALL_CONSTRAINTS.SEARCH_CONDITION_VC may truncate even a single result row.
+    const preview=t.section==='constraints'&&d.rows.some(r=>r[1]==='C'||r.length<11||r[10]!=null);
+    const partial=!!(preview||t.offset||d.hasMore||d.limitReached);
+    if(preview)label+=' · CHECK 條件僅供預覽，請核對完整 DDL';
     const item={ticket:d.metadataTicket,section:t.section,title:label+' · '+t.owner+'.'+t.name+' / '+t.section,kind:columns?'columns':source?'source':'lines',text,partial,offset:t.offset||0};
     if(!add(item))return false;
     if(open){right=left?.kind===item.kind?left:items.find(x=>x!==item&&x.kind===item.kind);left=item;mode=0;compared=false;blank()}

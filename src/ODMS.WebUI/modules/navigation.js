@@ -11,7 +11,18 @@ const paths={
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const sections=[['start','工作首頁','house'],'資料庫開發',['explore','Database Explorer','db'],['generator','SQL Generator','code'],['browse','比較與快照','grid'],['editor','SQL 編輯器','file'],['ai','AI Context','ai'],'資料維護',['batch','批次處理','grid'],['results','結果分析','grid'],['audit','核對與日誌','check'],['view','核准 View 查詢','search'],'資源管理',['templates','範本庫','folder'],['connection','連線管理','link'],'驗收與診斷',['visual','視覺基準','grid'],['evidence','驗收中心','check'],['lab','測試實驗室','gear'],'系統管理',['dev','開發指南','info'],['settings','偏好設定與工具','gear']];
 const dev=createDevelopment(stage,go,library);
-window.odmsHasDrafts=()=>!!(window.dirtyChecks28||window.review19Dirty||window.odmsWorkbench?.dirty||acceptanceDesk.dirty||reviewWorkspace.dirty||dev.hasDrafts()||S.rows.length||get('paste').value||get('objectSqlText')?.value);
+// Keep only the initial, empty form's settings. Draft values stay in this workspace.
+const policyFields=['targetEnv','caseId','tx','failMode','ruleParam','ruleValue','keyCol','noRuleAck','allowDup','commitAck','batchOutput','batchFormat'];
+function policyState(){
+ return JSON.stringify(policyFields.map(id=>{
+    const input=get(id);return input?.type==='checkbox'?input.checked:input?.value
+ }))
+}
+const initialPolicy=policyState();
+function batchChanged(){
+ return !!(S.params.length||get('proc').value||policyState()!==initialPolicy)
+}
+window.odmsHasDrafts=()=>!!(batchChanged()||window.dirtyChecks28||window.review19Dirty||window.odmsWorkbench?.dirty||acceptanceDesk.dirty||reviewWorkspace.dirty||dev.hasDrafts()||S.rows.length||get('paste').value||get('objectSqlText')?.value);
 const density=get('density');
 function applyDensity(){
  body.classList.toggle('largeType',density.selectedIndex===3);
@@ -39,7 +50,7 @@ get('preview').addEventListener('dblclick',e=>{
  r.values[i]=v;invalidate();renderData()
 });
 get('preview').title='按兩下資料格修改，修改後需重新驗證';
-window.addEventListener('beforeunload',e=>{if(S.rows.length||get('paste').value){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(batchChanged()||S.rows.length||get('paste').value){e.preventDefault();e.returnValue=''}});
 // Keep the original handlers and native file picker.
 const more=el('details',undefined,'mappingMore');
 more.append(el('summary','更多'));

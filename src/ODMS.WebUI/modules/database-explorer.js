@@ -797,8 +797,9 @@ function stop(){
     ctx.cancel();
 }
 function reset(){
-    selectedObjects.clear();selectedOnly=false;anchor=queued=null;sequence++;remembered.clear();
-    if(options.persist)savePrefs();
+    selectedObjects.clear();selectedOnly=false;anchor=queued=null;sequence++;
+    // Only type-to-tab preferences may survive. Do not rewrite storage on disconnect.
+    if(!options.persist)remembered.clear();
     clearTools();trail=[];cursor=-1;baseline=null;stop();dialog.close();root.replaceChildren();
     current=search=null;tabs=[];closed=[];favorites.clear();only=false;schemas=[];
 }

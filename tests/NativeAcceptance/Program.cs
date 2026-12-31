@@ -85,8 +85,9 @@ internal static class Program
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
 
-    static string Stage(DdlClipboard cache,string text) =>
-        cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="collected",rows=new[]{new[]{text}},hasMore=false,limitReached=false}))
+    // Only the isolated test assembly can stage synthetic rows. Production binds ConnectionPane.RecheckPolicy.
+    static string Stage(DdlClipboard cache,string text,Action? verify=null) =>
+        cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="collected",rows=new[]{new[]{text}},hasMore=false,limitReached=false}),verify??(()=>{}))
         ?? throw new InvalidOperationException("Definition rejected");
 
     static async Task ClipboardPolicy()
@@ -125,7 +126,7 @@ internal static class Program
         int attempts=0;
         if(await cache.Write(request,()=>null,_=>{attempts++;throw new System.Runtime.InteropServices.ExternalException();})!="CLIPBOARD_BUSY"||attempts!=4)
             throw new InvalidOperationException("Unbounded clipboard retries");
-        if(cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="unavailable"}))!=null)
+        if(cache.Remember(JsonSerializer.SerializeToElement(new{ddlStatus="unavailable"}),()=>{})!=null)
             throw new InvalidOperationException("Unavailable metadata");
         cache.Clear();
         if(await cache.Write(request,()=>null,Busy)!="DDL_EXPIRED"||calls!=3)throw new InvalidOperationException("Stale ticket");
@@ -139,6 +140,18 @@ internal static class Program
             throw new System.Runtime.InteropServices.ExternalException();
         });
         if(changed!="CLIPBOARD_CHANGED" || guardAttempts!=1)throw new InvalidOperationException("Veto retry");
+        var revoked=new DdlClipboard();
+        int authorized=0,executed=0;
+        var bound=Stage(revoked,"synthetic",()=>{
+            if(++authorized>1)throw new PolicyException("PROFILE_NOT_ALLOWED");
+        });
+        var payload=JsonSerializer.SerializeToElement(new{tickets=new[]{bound}});
+        var stopped=await revoked.Write(payload,()=>null,_=>{
+            executed++;throw new System.Runtime.InteropServices.ExternalException();
+        });
+        if(stopped!="DDL_EXPIRED"||executed!=1||authorized!=2||
+            await revoked.Write(payload,()=>null,_=>executed++)!="DDL_EXPIRED"||executed!=1)
+            throw new InvalidOperationException("Revoked policy replay");
         Console.WriteLine("WPF Clipboard policy PASS");
     }
 
