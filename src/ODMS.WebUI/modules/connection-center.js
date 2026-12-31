@@ -134,7 +134,7 @@ window.openChecks28=(()=>{
  const stats=el('small'),picker=el('input');
  progress.max=notes.length;progress.setAttribute('aria-label','走查進度');
  notice.setAttribute('role','status');notice.className='cmFeedback';
- search.type='search';search.placeholder='編號、關鍵字或備註';search.setAttribute('aria-label',search.placeholder);search.oninput=render;
+ search.type='search';search.placeholder='搜尋 2J 編號、情境或備註';search.setAttribute('aria-label',search.placeholder);search.oninput=render;
  picker.type='file';picker.accept='.json';picker.hidden=true;
  const missing=n=>!['PASS','REVIEW'].includes(n.result)&&!n.note.trim();
  function update(){

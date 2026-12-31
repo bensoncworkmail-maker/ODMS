@@ -42,6 +42,7 @@ def exercise():
             page.click('#tools28')
             page.click('#menu28 [data-page='+k+']')
         assert page.locator('#side [data-go]').count()==11
+        assert page.get_by_placeholder('搜尋 2J 編號、情境或備註',exact=True).count()==1
         ev("responses.profiles.push({...responses.profiles[0],id:'UAT_READ',label:'Test two',owners:['ABC'],environment:'UAT'})")
         go('connection')
         expect(page.locator('.cmItem')).to_have_count(2)
@@ -81,6 +82,7 @@ def exercise():
         ev("""announce();reviewWorkspace.capture({owner:'HR',name:'T',section:'columns'},
             {rows:[['PERSON_ID','NUMBER']],metadataTicket:'test-ticket'},'DEV_READ');
             announce('HR.T · TABLE / columns')""")
+        expect(page.locator('.cmVerified')).to_contain_text('DEV 與 UAT 已分別驗證')
         go('browse')
         click('分享 A 至其他工作區')
         assert ev("requests.at(-1).payload.action==='publish'")
