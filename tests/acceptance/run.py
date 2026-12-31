@@ -84,6 +84,13 @@ def execute(name, args, timeout=300, optional=False):
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
+        if name in ('RC28.1 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
+            # Emit only line numbers for the known test, never paths, argument values or output.
+            source=Path(args[1]).name
+            where=re.findall(r'File "[^"\n]*[\\/]'+re.escape(source)+r'", line ([0-9]{1,5}),',log)
+            if where:
+                detail+=' · '+source+':'+','.join(where[-3:])
+                print('Test location',source,where[-3:],flush=True)
         if name=='Visual':
             lines=re.findall(r'^VISUAL_LINE ([0-9]{1,5})$',log,re.M)
             if lines:

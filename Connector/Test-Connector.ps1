@@ -50,20 +50,28 @@ try {
     $handler = New-Object System.Net.Http.HttpClientHandler
     $handler.UseProxy = $false; $handler.AllowAutoRedirect = $false; $handler.UseCookies = $false
     $client = [System.Net.Http.HttpClient]::new($handler)
-    $client.Timeout = [TimeSpan]::FromSeconds(10)
+    # Allow cold startup for the initial unauthenticated HTML request only.
+    # The ten-second limit for every API operation is unchanged.
+    $client.Timeout = [TimeSpan]::FromSeconds(30)
     function Invoke-Smoke($Name, $Path, [int]$Expected, $Body='{}', $Method='POST', $RequestOrigin=$origin, $RequestToken=$token, $HostHeader='127.0.0.1:18765', $ContentType='application/json') {
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($Method), ($origin + $Path))
         $response = $null
+        $deadline = [Threading.CancellationTokenSource]::new()
         try {
+            $seconds = if ($Path -eq '/' -and $Method -eq 'GET' -and -not $RequestToken) { 30 } else { 10 }
+            $deadline.CancelAfter([TimeSpan]::FromSeconds($seconds))
             $req.Headers.Host = $HostHeader
             if ($RequestOrigin) { [void]$req.Headers.TryAddWithoutValidation('Origin', $RequestOrigin) }
             if ($RequestToken) { [void]$req.Headers.TryAddWithoutValidation('X-ODMS-Token', $RequestToken) }
             if ($Method -eq 'POST') { $req.Content = [System.Net.Http.StringContent]::new($Body, [Text.Encoding]::UTF8, $ContentType) }
-            $response = $client.SendAsync($req).GetAwaiter().GetResult()
+            $response = $client.SendAsync($req, $deadline.Token).GetAwaiter().GetResult()
             if ([int]$response.StatusCode -ne $Expected) { throw "$Name expected $Expected; got $([int]$response.StatusCode)" }
             Write-Host "PASS $Name ($Expected)"
             return $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-        } finally { if ($response) { $response.Dispose() }; $req.Dispose() }
+        } catch {
+            if ($deadline.IsCancellationRequested) { throw "Connector smoke timed out on $Name after $seconds seconds." }
+            throw
+        } finally { $deadline.Dispose(); if ($response) { $response.Dispose() }; $req.Dispose() }
     }
     $page = Invoke-Smoke 'versioned UI' '/' 200 -Method 'GET' -RequestToken ''
     if (-not $page.Contains('data-version="'+$version+'"') -or $page.Contains('__ODMS_HOST_REVISION__')) { throw 'Versioned UI mismatch.' }

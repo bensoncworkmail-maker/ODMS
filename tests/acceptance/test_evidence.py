@@ -45,7 +45,9 @@ class Evidence(unittest.TestCase):
         self.ci=fixture()
         self.local=deepcopy(self.ci)
         self.local['mode']='local'
-        env=patch.dict(os.environ,{},clear=True)
+        # Test malformed and over-limit strings in memory. Windows itself rejects a
+        # 33,000-character process variable before the parser gets a chance to run.
+        env=patch('os.environ',{})
         env.start()
         self.addCleanup(env.stop)
 
@@ -164,6 +166,16 @@ class Evidence(unittest.TestCase):
         for change in (dict(size_in_bytes=LIMIT+1),dict(digest='sha256:'+'0'*64),dict(digest=None)):
             with patch.dict(item,change),self.assertRaises(ValueError):
                 github(SHA,api)
+
+    def test_sanitized_location(self):
+        from run import execute, PY
+        import subprocess
+        trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
+        with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
+            check,_=execute('RC28.1 evidence',[PY,'tests/acceptance/test_evidence.py'])
+        self.assertIn('test_evidence.py:34',check['detail'])
+        self.assertNotIn('private',check['detail'])
+        self.assertNotIn('testdata',check['detail'])
 
     def test_catalog(self):
         root=Path(__file__).resolve().parents[2]
