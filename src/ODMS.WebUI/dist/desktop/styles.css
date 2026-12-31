@@ -1138,6 +1138,16 @@ dialog.checks28 .cmRow>input[aria-invalid=true]{border-color:#b74b36}
  #ui #side .version{padding:0 10px}
 }
 
+.cmVerified:empty,.checks28 .cmFeedback:empty,.checks28 [hidden]{display:none}
+.cmVerified{color:#086856}
+dialog.tools28.checks28[open]{gap:10px;width:min(1040px,96vw)}
+.checks28 progress{width:100%;height:9px;accent-color:#08766e}
+.checks28 .reviewRows28 .cmRow:focus-within{background:#edf8f6}
+.checks28 .reviewRows28{scrollbar-gutter:stable;min-height:112px;overscroll-behavior:contain}
+.checks28 .cmRow small{overflow-wrap:anywhere}
+@media(max-height:660px){dialog.tools28.checks28[open]{padding:14px;gap:7px;max-height:96vh}}
+@media(max-width:760px){.checks28 .reviewRows28 .cmInfo{flex-basis:100%}}
+
 #intro:empty{display:none}
 #stage:has(.x18){display:block;padding:0;width:100%;max-width:none}
 #ui .x18,.x18{--line:#d9e4e7;--green:#08766d;display:block;width:100%;min-width:0;color:#143343;font-size:14px;line-height:1.55;text-align:left;container-type:inline-size}

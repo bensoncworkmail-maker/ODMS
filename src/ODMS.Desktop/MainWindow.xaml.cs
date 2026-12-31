@@ -51,7 +51,8 @@ public partial class MainWindow : Window {
         }
         foreach(var pane in panes){
             var state=panes.Select(p=>new {slot=p.Number,profile=p.Verified?.Id,environment=p.Verified?.Environment,
-                lease=pane.Verified==null?null:p.Lease,shared=pane.Verified==null?null:p.Snapshot?.Title}).ToArray();
+                lease=pane.Verified==null?null:p.Lease,share=pane.Verified==null?null:p.ShareId,
+                shared=pane.Verified==null?null:p.Snapshot?.Title}).ToArray();
             pane.Post(new{workspaceState=state,slot=pane.Number,selected=pane==Current});
         }
     }
@@ -120,6 +121,7 @@ public partial class MainWindow : Window {
                     var profile=new DesktopReadService(dataDirectory).Find(a.Key);
                     var running=panes.Find(p=>p.Verified?.Id==profile.Id);
                     if(running!=null){Select(running);break;}
+                    if(Taken(profile.Id,origin))throw new PolicyException("PROFILE_ALREADY_OPEN");
                 }
                 if(!CreatePane(a.Key))throw new PolicyException("WORKSPACE_LIMIT");
                 break;

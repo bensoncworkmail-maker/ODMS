@@ -66,6 +66,15 @@ try {
     var latest=shelf.Remember("structure",row)!;
     shelf.Clear();
     RejectCode(()=>shelf.Get(latest),"METADATA_EXPIRED","scope reset discards metadata");
+    var isolated=new MetadataShelf();
+    var targetKey=isolated.Remember("structure",row)!;
+    RejectCode(()=>shelf.Get(targetKey),"METADATA_EXPIRED","metadata ticket is local to one workspace");
+    shelf.Clear();
+    Check(isolated.Get(targetKey).Section=="columns","other workspace unaffected by clear");
+    Check(!isolated.Get(targetKey).Compatible(isolated.Get(targetKey) with {ObjectType="VIEW"}),"disallow mismatched object type");
+    Check(isolated.Remember("structure",row with {rows=Array.Empty<string[]>()})==null,"disallow empty shares");
+    Check(isolated.Remember("structure",row with {rows=new[]{new[]{new string('X',512*1024)}}})==null,"bound shared response");
+    Check(isolated.Remember("structure",new {row.owner,row.item,section="ddl",row.offset,row.hasMore,row.limitReached,row.rows,ddlStatus="partial"})==null,"reject incomplete DDL");
     var clock=new SessionTestClock();
     using(var lease=new ReadOnlySession(clock))using(var secret=new System.Security.SecureString()){
         foreach(var c in "test-only")secret.AppendChar(c);
@@ -91,6 +100,16 @@ try {
         other.Verify(Make("DEV_OTHER","ODMS_READ"));
         Check(other.HasSession,"disconnect affects one workspace");
         Check(!lease.HasSession,"explicit disconnect clears lease");
+        var uat=Make("UAT_READ","ODMS_READ","UAT");
+        using var third=new ReadOnlySession(clock);
+        third.Start(uat,secret);lease.Start(p,secret);
+        clock.Advance(TimeSpan.FromMinutes(14));
+        other.Touch();third.Touch();
+        clock.Advance(TimeSpan.FromMinutes(1));
+        RejectCode(lease.Touch,"SESSION_EXPIRED_OR_DISCONNECTED","late result cannot renew an expired lease");
+        RejectCode(()=>third.Verify(Make("UAT_READ","ODMS_READ","DEV")),"PROFILE_CHANGED_RETRY_REQUIRED","same ID environment change invalidates lease");
+        other.Verify(Make("DEV_OTHER","ODMS_READ"));
+        Check(!lease.HasSession&&!third.HasSession&&other.HasSession,"three independent workspaces after expiry and revocation");
     }
     var json=ReadOnlyOperations.StrictJson;var profiles=Path.Combine(dir,"profiles.json");
     File.WriteAllText(profiles,JsonSerializer.Serialize(new[]{Make("DEV_READ","ODMS_READ"),Make("DEV_EXEC","ODMS_EXEC_TEST")},json));

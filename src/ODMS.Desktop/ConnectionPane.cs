@@ -27,6 +27,7 @@ internal sealed class ConnectionPane {
     internal string? Connecting {get;private set;}
     internal string? Lease {get;private set;}
     internal SharedMetadata? Snapshot {get;private set;}
+    internal string? ShareId {get;private set;}
     readonly MetadataShelf shelf=new();
     internal ConnectionPane(MainWindow owner,string directory,WebView2 view,int n){
         this.owner=owner;Browser=view;Number=n;dataDirectory=directory;
@@ -49,7 +50,7 @@ internal sealed class ConnectionPane {
     }
     internal void Stop(){closing=true;sessionTimer.Stop();operation?.Cancel();copyId=null;ClearSession();}
     internal void Shutdown(){Stop();Browser.Dispose();}
-    internal void Withdraw(){Snapshot=null;owner.RefreshTabs();}
+    internal void Withdraw(){Snapshot=null;ShareId=null;owner.RefreshTabs();}
     internal void Publish(string key){
         VerifyLease();
         var snapshot=shelf.Get(key);
@@ -58,6 +59,7 @@ internal sealed class ConnectionPane {
         VerifyLease();
         if(Snapshot!=null)Withdraw();
         Snapshot=shelf.Get(key);
+        ShareId=Guid.NewGuid().ToString("N");
         owner.RefreshTabs();
     }
     void VerifyLease(){
@@ -70,12 +72,13 @@ internal sealed class ConnectionPane {
         VerifyLease();source.VerifyLease();
         var local=shelf.Get(key);
         var remote=source.Snapshot;
-        if(remote is null||!local.Compatible(remote))throw new PolicyException("METADATA_MISMATCH");
+        var share=source.ShareId;
+        if(share is null||remote is null||!local.Compatible(remote))throw new PolicyException("METADATA_MISMATCH");
         if(MessageBox.Show(owner,$"僅比對這兩份已核准的中繼資料，請確認環境與物件。\nA · {Verified!.Id} · {local.Title}\nB · {source.Verified!.Id} · {remote.Title}",
             "ODMS",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         VerifyLease();source.VerifyLease();
-        if(remote!=source.Snapshot||local!=shelf.Get(key))throw new PolicyException("METADATA_CHANGED");
-        Post(new{comparison28=new{local=key,lease=Lease,peer=source.Lease,slot=source.Number,source=source.Verified!.Id,
+        if(share!=source.ShareId||remote!=source.Snapshot||local!=shelf.Get(key))throw new PolicyException("METADATA_CHANGED");
+        Post(new{comparison28=new{local=key,share,lease=Lease,peer=source.Lease,slot=source.Number,source=source.Verified!.Id,
             title=remote.Title,rows=remote.Rows,section=remote.Section}});
     }
     const string Entry="https://odms.local/index.html";
@@ -97,7 +100,7 @@ internal sealed class ConnectionPane {
     bool closing,initializing=true;
     sealed record BridgeRequest(string? Id,string? Command,JsonElement Payload);
     void ClearSession(bool notify=false){
-        Ddl.Clear();session.Clear();shelf.Clear();Snapshot=null;Verified=null;Lease=null;
+        Ddl.Clear();session.Clear();shelf.Clear();Snapshot=null;ShareId=null;Verified=null;Lease=null;
         if(!closing)owner.RefreshTabs();
         if(notify&&!closing&&Trusted(Browser.Source?.AbsoluteUri))try{Browser.CoreWebView2.PostWebMessageAsJson("{\"sessionState\":\"disconnected\"}");}catch{/* renderer unavailable */}
     }
@@ -263,9 +266,16 @@ internal sealed class ConnectionPane {
                 result=await Task.Run(()=>currentService.Run(request.Command!,typed,profile,secret,cts.Token),cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
                 if(request.Command=="test"){
-                    session.Start(profile,entered!);Verified=profile;Lease=Guid.NewGuid().ToString("N");owner.RefreshTabs();
+                    // Re-read policy before issuing a lease. Configuration may change during the prompt.
+                    session.Start(profile,entered!);
+                    session.Verify(currentService.Find(profile.Id));
+                    if(owner.Taken(profile.Id,this))throw new PolicyException("PROFILE_ALREADY_OPEN");
+                    Verified=profile;Lease=Guid.NewGuid().ToString("N");owner.RefreshTabs();
                 }
-                else if(request.Command!="diagnostics")session.Touch();
+                else if(request.Command!="diagnostics"){
+                    session.Verify(currentService.Find(profile.Id));
+                    session.Touch();
+                }
             }
             cts.Token.ThrowIfCancellationRequested();Reply(id,200,result,definition,request.Command);
         }catch(Exception ex){

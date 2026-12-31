@@ -69,7 +69,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC28 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC28.1 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -103,7 +103,7 @@ def render(meta, screens, folder=None, data=None):
     phase=table('項目|原型 v9 操作|自動化證據',[
         (f'2E.{i}',h(t),badge('PASS' if f'2E.{i}' in meta.get('phase2e',[]) else 'NOT RUN'))
         for i,t in enumerate(topics,1)])
-    intro=f"""<header><div><span>ODMS　 /　 RC28 · PHASE 2J　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC28.1 · PHASE 2J　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
@@ -113,11 +113,11 @@ def render(meta, screens, folder=None, data=None):
     <div class="pair"><article><small>PR 審閱條件</small><h2>{h(meta['readiness'])}</h2>
     <p>直接操作證據 {totals['PASS']} / 200 · 目標 200。需有同版 CI 與本機結果一致、必要檢查通過、視覺覆核無待處理項目。READY FOR REVIEW 只代表可提交人工審閱。</p></article>
     <article><small>Stable 發佈條件</small><h2>{h(meta['stable'])}</h2><p>獨立驗收 · {h('、'.join(meta['releasePending']) or '待最終核准')}。仍需完整覆核、簽章與還原驗證。</p></article></div>
-    <details open><summary>剩餘人工確認 · 只需集中檢查這些範圍</summary>
+    <details open><summary>人工確認重點 · 另請核對 Phase 2J 與發布條件</summary>
     <ol><li>共用介面 D62、D122、D146–D148。切換首頁、連線、產生器與批次，核對按鈕、提示、字級及鍵盤焦點。實機跨螢幕測試請移至不同 DPI 螢幕，確認沒有裁切。</li>
     <li>D200。覆核本次差異及權限限制，保持直接執行停用。Oracle 19c 及 Stable 由獨立流程驗收。</li></ol>
     <p>本次需覆核的需求 · {h('、'.join(x['id'] for x in rows if x['status']!='PASS') or '無')}</p></details>
-    <p>ENV DIFF 代表執行環境有差異，需在相同條件下重測。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
+    <p>ENV DIFF 代表執行環境有差異，需在相同條件下重測。缺少基準不會記為通過。</p><p>CI 與本機 · {h(meta['comparison'])}　來源 · {h(meta['ciSource'])}　差異項目 · {h('、'.join(meta['differences']) or '—')}　尚未通過 · {h('、'.join(meta['incomplete']) or '—')}</p>
     <p>CI ONLY 表示這是 CI 基準。MISSING 表示缺少參照。MATCH 只表示同版檢查結果一致。DIFF 可包括畫面漂移及原生視窗尺寸差異。REVIEW 仍需人工覆核，沒有自動合併權限。</p>
     <p>若有失敗，請查看同目錄的 failures.json，按診斷建議選 F 或 R。重試不會取代完整驗收。沿用 57 項補充契約，新增操作檢查點須與原有證據一同通過，未能完整驗證的需求仍保留 REVIEW。</p>
     <details open><summary>Database Explorer · DE01–DE70</summary><p>Explorer 自動檢查組　{badge(next((x["status"] for x in tests if x["name"]=="Explorer"),"NOT RUN"))}</p><p>以合成 Metadata 驗證跨物件分頁、預覽、多選、欄位操作、摘要、比較及 SQL／ZIP 匯出。此狀態只代表測試組結果。實機權限與畫面仍需覆核。</p></details>
@@ -186,6 +186,8 @@ def render(meta, screens, folder=None, data=None):
     tasks_i=json.loads((Path(__file__).resolve().parents[2]/"src/ODMS.WebUI/phase2i.json").read_text(encoding="utf-8"))
     payload=dict(meta,report=report,phase2j=tasks_j,phase2i=tasks_i,phase2h=tasks_h,phase2g=tasks,spec=json.loads(Path(__file__).with_name('phase2f.json').read_text(encoding='utf-8')))
     template=Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
+    helper=(Path(__file__).resolve().parents[2]/'src/ODMS.WebUI/modules/review-2j.js').read_text(encoding='utf-8')
+    template=template.replace('__READ_REVIEW_2J__',helper)
     return template.replace('__RESULT__',json.dumps(payload,ensure_ascii=False).replace('<',r'\u003c'))
 
 

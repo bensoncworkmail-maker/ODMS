@@ -98,9 +98,124 @@ const phase2j=[
   ["回歸與驗收", "原生基準", "檢閱螢幕截圖及差異，未核准基準保留待審。"],
   ["回歸與驗收", "驗收啟動器", "驗證分支、版本及來源，拒絕過時或混合檔案。"],
   ["回歸與驗收", "CI 一致性", "核對 push 與 pull_request 報告對應版本與 commit。"],
-  ["回歸與驗收", "合併檢查", "核對待人工檢查與正式發行限制，PR 維持 Draft。"]
+  ["回歸與驗收", "合併檢查", "核對待人工檢查與正式發行限制，PR 維持 Draft。"],
+  ["驗收啟動", "獨立測試目錄", "雙擊 RC28.1 CMD，核對目錄含 RC28.1 及本次提交前 12 碼。"],
+  ["驗收啟動", "首次下載", "在空白驗收目錄執行，確認只取回指定提交，沒有切換原有開發分支。"],
+  ["驗收啟動", "再次執行", "重開相同 CMD，確認重用乾淨副本並建立新一輪報告。"],
+  ["驗收啟動", "既有資料保護", "在測試副本放入未追蹤檔案，確認停止且檔案內容保持原樣。"],
+  ["驗收啟動", "不同提交", "用隔離測試副本模擬舊 HEAD，確認啟動器拒絕混版。"],
+  ["驗收啟動", "版本核對", "核對 Version.props、啟動畫面及版本歷史皆顯示 3.1.0-rc.28.1。"],
+  ["驗收啟動", "來源樹核對", "使用錯誤的測試樹識別碼，確認執行相依項安裝前已停止。"],
+  ["驗收啟動", "必要工具", "以缺少 SDK 或 PowerShell 的測試環境啟動，核對提示與退出碼。"],
+  ["驗收啟動", "完整執行", "選 F 檢查所有群組，每輪建立獨立時間目錄。"],
+  ["驗收啟動", "重試邊界", "選 R 時只接受相同提交的失敗紀錄，重試不可取代完整驗收。"],
+  ["CI 來源", "內附 CI 摘要", "離線核對一鍵 CMD 內附的 push 摘要，確認無需額外登入 gh 即可進行比對。"],
+  ["CI 來源", "來源優先序", "同時放置參照檔與指定參照，確認使用明確指定的來源。"],
+  ["CI 來源", "相同提交 JSON", "使用相同提交的 CI acceptance.json，比對來源標示為 JSON。"],
+  ["CI 來源", "本機 CI 壓縮檔", "在 artifacts 放置以完整 SHA 命名的 CI ZIP，確認直接讀取唯一驗收紀錄。"],
+  ["CI 來源", "自動查找", "沒有本機參照時使用已登入的 GitHub CLI，核對指定 workflow 的 push 結果。"],
+  ["CI 來源", "暫停線上查找", "設 ODMS_CI_FETCH=0 且移除參照，確認不會發出 CI 查找請求。"],
+  ["CI 來源", "離線或未登入", "沒有可用 gh 或讀取失敗，確認仍能完成本機測試並顯示缺少參照。"],
+  ["CI 來源", "非成功工作流程", "模擬進行中或失敗的最新 push，確認不取用較舊成功紀錄。"],
+  ["CI 來源", "合併測試提交", "匯入 PR 暫時合併的不同 SHA，確認不會視為同版 push。"],
+  ["CI 來源", "過期產物", "模擬過期 CI ZIP，確認提示缺少可用參照，不會猜測結果。"],
+  ["證據完整性", "下載摘要核對", "以合成 ZIP 模擬不同 SHA-256，確認讀取驗收紀錄前拒絕。"],
+  ["證據完整性", "重複驗收檔", "同一 ZIP 放兩份 acceptance.json，確認拒絕且沒有解壓到工作目錄。"],
+  ["證據完整性", "路徑檢查", "使用含上層路徑的測試檔名，確認不讀取該紀錄。"],
+  ["證據完整性", "容量上限", "以超過限制的測試紀錄檢查拒絕行為。"],
+  ["證據完整性", "重複欄位", "以重複 JSON 鍵的 CI 參照確認解析失敗。"],
+  ["證據完整性", "缺少必要測試", "移除任一必要檢查，確認合併審查受阻。"],
+  ["證據完整性", "需求對應", "移除或調換 D01 至 D200 任一編號，核對完整參照檔被拒絕。"],
+  ["證據完整性", "布局清單", "核對八組尺寸各四個畫面，重複或遺漏時不可當作完整。"],
+  ["證據完整性", "工作目錄變更", "在隔離測試期間更改追蹤檔案，確認結束時會提示變更。"],
+  ["證據完整性", "紀錄來源", "本機、CI 與重試紀錄分開，禁止以本機結果充當 CI。"],
+  ["連線實機", "雙環境準備", "只使用另行核准的 DEV、UAT 唯讀測試設定。沒有核准請記 BLOCKED 及原因。"],
+  ["連線實機", "DEV 獨立驗證", "工作區一使用原生視窗完成驗證，確認未自動連線至 UAT。"],
+  ["連線實機", "UAT 獨立驗證", "在新工作區開啟 UAT，核對需再次使用原生視窗。"],
+  ["連線實機", "驗證摘要", "兩區驗證後核對已驗證數與 DEV、UAT 提示，確認不顯示密碼。"],
+  ["連線實機", "第三區未連線", "開啟第三區但不輸入憑證，確認前兩區仍保留原狀。"],
+  ["連線實機", "相同設定競爭", "在另一區認證期間嘗試開啟同一設定，確認不建立第二個已驗證身分。"],
+  ["連線實機", "切換編輯內容", "在兩區輸入不同測試草稿並切換，確認不會混用。"],
+  ["連線實機", "中斷單區", "中斷 DEV，確認 UAT 仍可在核准範圍內唯讀瀏覽。"],
+  ["連線實機", "重新驗證", "重新連線需手動驗證，舊分享與舊結果不會自動復原。"],
+  ["連線實機", "取消輸入", "取消新區密碼視窗，確認其他區身分及文件保持不變。"],
+  ["租約與授權", "閒置邊界", "以測試時鐘前進至 15 分鐘，閒置區不可再取得驗證內容。"],
+  ["租約與授權", "絕對期限", "定期操作並前進至 2 小時，確認活動不會延長絕對期限。"],
+  ["租約與授權", "延遲回應", "模擬跨越閒置期限的回應，確認不得恢復已到期租約。"],
+  ["租約與授權", "登入政策異動", "在隔離測試中比對驗證前後設定，不一致時拒絕啟用。"],
+  ["租約與授權", "讀取政策異動", "測試讀取途中撤銷或變更設定，確認回應不能沿用舊權限。"],
+  ["租約與授權", "同 ID 換環境", "以合成設定更改環境，確認舊租約清除。"],
+  ["租約與授權", "背景區權限", "切換前景後由背景區嘗試互動操作，確認無法使用其他區的權限。"],
+  ["租約與授權", "三區狀態", "同時模擬到期、撤銷與有效三種狀態，核對互不影響。"],
+  ["租約與授權", "視窗關閉", "背景區留有草稿時關閉主視窗，取消後核對所有區仍在。"],
+  ["租約與授權", "關閉清理", "確認關閉所有區後不保留驗證、分享或可重用的剪貼簿票證。"],
+  ["跨區比較覆核", "完整物件", "雙方核准後比較同名同類物件的完整欄位清單，核對 B 到 A 的方向。"],
+  ["跨區比較覆核", "類型不同", "以同名 Table 與 View 測試，確認無法跨區比對。"],
+  ["跨區比較覆核", "分段內容", "對部分來源、下一頁或達上限的結果確認沒有可分享的票證。"],
+  ["跨區比較覆核", "DDL 完整度", "核對未完成收集的 DDL 不可加入跨區比較。"],
+  ["跨區比較覆核", "空白物件", "沒有資料列時，確認不能建立分享。"],
+  ["跨區比較覆核", "大型中繼資料", "用合成資料超出 512 Ki 字元，確認未發出分享票證。"],
+  ["跨區比較覆核", "跨區票證", "在另一區嘗試取用本區的中繼資料票證，確認拒絕。"],
+  ["跨區比較覆核", "同名重新分享", "撤回後分享同名物件，核對舊的比較視圖立即消失。"],
+  ["跨區比較覆核", "延遲比較", "送出上一輪相同名稱的比較結果，確認新分享不接受舊回應。"],
+  ["跨區比較覆核", "撤回與離線", "中斷任一端或撤回分享，確認不再顯示另一端資料，也不能匯出。"],
+  ["視覺證據", "雙重對照", "畫面比較頁分別列出正式基準及 RC28 CI 對照，後者只供審查。"],
+  ["視覺證據", "結果分析覆核", "載入 53 筆合成資料，核對失敗列、明細、搜尋與匯出按鈕。"],
+  ["視覺證據", "參數映射覆核", "檢查映射預覽、欄位內容、回傳型別及底部動作列。"],
+  ["視覺證據", "執行策略覆核", "檢查策略選項、交易提示及預覽區在窄視窗沒有被遮住。"],
+  ["視覺證據", "產生器覆核", "檢查目標、資料、輸出與調整桿，可操作且沒有重疊。"],
+  ["視覺證據", "首頁覆核", "核對工作流程入口、卡片及工具與說明在小視窗仍可使用。"],
+  ["視覺證據", "快照覆核", "確認相同環境比較與跨區確認流程的畫面可區分。"],
+  ["視覺證據", "門檻維持", "差異正好 3% 與超過 3% 時分別核對狀態。"],
+  ["視覺證據", "缺少基準", "原生截圖存在但沒有核准基準時仍顯示 MISSING。"],
+  ["視覺證據", "環境差異", "比對不同 Runtime、DPI 或側欄時列出差異欄位，不直接計算跨環境差異。"],
+  ["Windows 實機", "原生頁面隔離", "三個 WebView 各自保留測試狀態，不會自動載入其他區的資料。"],
+  ["Windows 實機", "原生權限", "逐區核對開發工具、主機物件與密碼自動儲存均已停用。"],
+  ["Windows 實機", "縮窄與重開", "縮窄後關閉，再開啟，核對重開差異與保存寬度。"],
+  ["Windows 實機", "標準 DPI", "100% 實體螢幕檢查原生操作列及新工作區按鈕。"],
+  ["Windows 實機", "中等 DPI", "移到 125% 實體螢幕，檢查彈窗與下拉欄位未被切斷。"],
+  ["Windows 實機", "高 DPI", "移到 150% 實體螢幕，檢查捲動及鍵盤焦點。"],
+  ["Windows 實機", "非空剪貼簿", "先放入無敏感內容的測試文字，確認顯示 OCCUPIED 且原文不變。"],
+  ["Windows 實機", "剪貼簿變動", "模擬測試期間剪貼簿改變，確認保留新內容。"],
+  ["Windows 實機", "空白剪貼簿", "在獨立的空白測試工作階段驗證五份合成 DDL 複製。"],
+  ["Windows 實機", "舊版個人設定", "核對驗收前後原本的視窗配置及介面偏好，確認沒被測試覆寫。"],
+  ["人工紀錄", "範圍切換", "在全部、1–100 與 101–200 之間切換，核對各範圍筆數。"],
+  ["人工紀錄", "精確定位", "搜尋 2J.101 及 200，各自只出現一筆。"],
+  ["人工紀錄", "組合篩選", "同時設定範圍、類別、結果及關鍵字，確認交集正確。"],
+  ["人工紀錄", "未通過篩選", "核對只列出尚未通過的項目，包括已略過及需補原因項。"],
+  ["人工紀錄", "待驗跳轉", "按下一個待驗，核對會跳到篩選內的待驗項或空白原因。"],
+  ["人工紀錄", "進度與原因", "將結果選 FAIL、BLOCKED 或 SKIPPED，未填原因前不計入進度。"],
+  ["人工紀錄", "匯出保護", "原因欠缺時阻止匯出，補齊後確認檔案包含全部單一版本項目。"],
+  ["人工紀錄", "同版恢復", "匯入本版同 Build JSON，確認操作前顯示覆蓋提示，取消時保留內容。"],
+  ["人工紀錄", "錯誤紀錄", "嘗試不相符版本、重複 ID 或超長備註，確認無局部更新。"],
+  ["人工紀錄", "報告對照", "在報告匯入人工紀錄，核對只更新走查列表且不會放行正式驗收。"],
+  ["合併前檢查", "三版資產", "同步建置 Desktop、Offline、Legacy，核對更新紀錄與資產完整性。"],
+  ["合併前檢查", "完整回歸組", "確認必要組別、D01–D200、2G 至 2J 以及所有布局均有結果。"],
+  ["合併前檢查", "原生診斷包", "核對測試步驟包含工作區隔離，診斷 ZIP 沒有憑證及個人路徑。"],
+  ["合併前檢查", "差異分類", "剪貼簿略過與環境差異同時存在時，核對兩種原因都顯示。"],
+  ["合併前檢查", "待辦清單", "核對正式視覺差異由大到小列出，並區分可重跑及需人工確認的工作。"],
+  ["合併前檢查", "分支提交檢查", "逐一比對 PR head、本機 build 與 push CI 的完整 SHA。"],
+  ["合併前檢查", "PR 測試檢查", "另查 PR 測試合併提交、基底分支及 Windows CI 結果。"],
+  ["合併前檢查", "稽核與權限", "檢查套件稽核與唯讀政策結果，確認沒有開放直接執行或提交。"],
+  ["合併前檢查", "回退準備", "先匯出需要保留的人工紀錄和草稿，核對 RC28 獨立安裝與回退步驟。"],
+  ["合併前檢查", "放行決議", "確認人工證據缺口、Stable 條件、Draft 狀態與未合併紀錄，交負責人決定。"]
 ]
 ;
+// Used by Desktop and by the offline report. Imported observations have no authority over gates.
+function readReview2J(data,version,build,length){
+ const fail=()=>{throw Error('請使用同版本、同 Build 的完整 Phase 2J 紀錄。')};
+ const keys=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===k;
+ if(!keys(data,'build,format,items,manual,version')||data.format!=='ODMS-review-2J-v1'||data.manual!==true||
+    data.version!==version||!/^[0-9a-f]{12}$/.test(build)||data.build!==build||
+    !Array.isArray(data.items)||data.items.length!==length)fail();
+ return data.items.map((v,i)=>{
+    if(!keys(v,'id,note,result')||v.id!=='2J.'+(i+1)||!['REVIEW','PASS','FAIL','BLOCKED','SKIPPED'].includes(v.result)||
+       typeof v.note!=='string'||v.note.length>500||/[\x00-\x1f\x7f]/.test(v.note)||
+       (!['PASS','REVIEW'].includes(v.result)&&!v.note.trim()))fail();
+    return {result:v.result,note:v.note}
+ })
+}
+
 'use strict';
 // Trusted desktop only. Synthetic walk-throughs never receive this module.
 window.installCenter28=function(api){
@@ -112,7 +227,7 @@ window.installCenter28=function(api){
  const msg=el('p','','cmFeedback'),count=el('small'),sessions=row(),search=el('input'),filter=el('select');
  let slot=1,slots=[{slot:1}],working=false,stale=false,selected=true;
  const labels={BUSY:'請先完成或取消目前請求。',PROFILE_ALREADY_OPEN:'此連線已在另一個工作區開啟。',WORKSPACE_LIMIT:'已有三個工作區。請先關閉其中一個。',
-    METADATA_EXPIRED:'快照已過期，請從 Explorer 重新加入。',METADATA_MISMATCH:'請選擇相同物件名稱、類型與區段的完整快照。',SESSION_EXPIRED_OR_DISCONNECTED:'請先重新連線。'};
+    METADATA_CHANGED:'分享已更新，請重新選擇來源。',METADATA_EXPIRED:'快照已過期，請從 Explorer 重新加入。',METADATA_MISMATCH:'請選擇相同物件名稱、類型與區段的完整快照。',SESSION_EXPIRED_OR_DISCONNECTED:'請先重新連線。'};
  const live=()=>slots.find(x=>x.slot===slot);
  function explain(code){return labels[code]||'未完成操作，請確認工作區及授權狀態。'}
  async function run(action,key=null,target=0){
@@ -140,6 +255,8 @@ window.installCenter28=function(api){
     if(api.current()&&api.current()!==p.id)return startNew(p.id);
     api.choose(p.id)
  }
+ const verified=el('small','','cmVerified');
+ verified.setAttribute('role','status');
  const create=btn('＋ 新增連線',()=>run('newDraft'),'go');
  const renew=btn('重新整理',refresh);
  const more=btn('新工作區',()=>startNew(null));
@@ -150,7 +267,7 @@ window.installCenter28=function(api){
  msg.setAttribute('role','status');
  center.append(row(el('h2','連線管理'),fill(),btn('管理草稿',()=>run('draft')),btn('匯入已核准 Profile',()=>run('import')),create),
     el('p','每個工作區獨立驗證。開啟其他環境時，原有分頁、草稿和查詢結果會留在原工作區。','cmHint'),
-    sessions,box('cmBox',row(search,filter,fill(),count,renew),msg,list),
+    sessions,verified,box('cmBox',row(search,filter,fill(),count,renew),msg,list),
     box('cmHelp',el('strong','如何新增連線？'),el('p','建立停用草稿 → 驗證設定 → 匯出交管理員核准 → 匯入核准檔案。密碼只在 Windows 原生視窗輸入。'),
         btn('查看連線說明',()=>route('dev')),btn('偏好設定',()=>route('settings'))));
  function draw(){
@@ -162,6 +279,9 @@ window.installCenter28=function(api){
         b.setAttribute('aria-pressed',String(w.slot===slot));b.disabled=working||w.slot===slot;sessions.append(b)
     }
     sessions.append(fill(),el('small',slots.length+' / 3 個工作區'),more);
+    const confirmed=slots.filter(w=>w.lease&&w.profile);
+    verified.textContent=live()?.lease?'已驗證 '+confirmed.length+' / '+slots.length+'　·　'+
+        (['DEV','UAT'].every(env=>confirmed.some(w=>w.environment===env))?'DEV 與 UAT 已分別驗證，跨區比較仍需雙方確認。':'每區獨立驗證，閒置 15 分鐘或滿 2 小時後需重新連線。'):'';
     more.disabled=slots.length>=3||api.busy();
     renew.disabled=create.disabled=api.busy();
     const all=api.profiles(),term=search.value.toUpperCase().trim();
@@ -188,14 +308,14 @@ window.installCenter28=function(api){
     const m=e.data;
     if(m?.workspaceState&&Array.isArray(m.workspaceState)){
         slots=m.workspaceState;slot=m.slot;selected=m.selected;
-        reviewWorkspace.revoke?.(slots);
+        reviewWorkspace.revoke?.(slots,slot);
         draw();
         if(selected&&stale&&!working)queueMicrotask(refresh)
     }
     if(m?.profilesChanged){stale=true;queueMicrotask(refresh)}
     if(m?.comparison28){
         const v=m.comparison28,peer=slots.find(x=>x.slot===v.slot);
-        if(!selected||!v.lease||!v.peer||live()?.lease!==v.lease||peer?.lease!==v.peer||peer.shared!==v.title||peer.profile!==v.source||api.current()!==live().profile)return;
+        if(!selected||peer?.slot===slot||!v.share||v.share!==peer?.share||!v.lease||!v.peer||live()?.lease!==v.lease||peer?.lease!==v.peer||peer.shared!==v.title||peer.profile!==v.source||api.current()!==live().profile)return;
         reviewWorkspace.receive?.(v)
     }
     if(['settings','dev','about','lab','evidence','visual','connection'].includes(m?.openPage)){
@@ -208,53 +328,99 @@ window.installCenter28=function(api){
  return {
     mount(stage){stage.append(center);draw();refresh()},
     update(){draw();if(stale&&selected&&!working&&!api.busy())queueMicrotask(refresh)},
-    run, peers:()=>slots.filter(s=>s.slot!==slot&&s.shared&&s.lease),current:live,
+    run, peers:()=>slots.filter(s=>s.slot!==slot&&s.shared&&s.lease&&s.share),current:live,
     openOther(){startNew(null)}
  }
 };
 
-// Session-only review notes. These never affect official acceptance readiness.
+// Session only. Native host policy, automated evidence and release decisions remain read-only.
 window.openChecks28=(()=>{
- const notes=phase2j.map(()=>({result:'REVIEW',note:''})),panel=el('dialog',undefined,'tools28 checks28');
- panel.id='checks28';document.body.append(panel);
- const btn=(t,fn)=>{const b=el('button',t);b.onclick=fn;return b};
+ const panel=el('dialog',undefined,'tools28 checks28');
+ panel.id='checks28';panel.setAttribute('aria-label','Phase 2J 人工走查');document.body.append(panel);
+ let notes=phase2j.map(()=>({result:'REVIEW',note:''})),cursor=-1,revision=0;
+ const version=()=>$('aboutDialog').dataset.version,build=()=>($('aboutDialog').dataset.sqlBuild||'').replace(/^Build /,'');
+ const btn=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b};
  const row=(...c)=>{const r=el('div',undefined,'cmRow');r.append(...c);return r};
  function selector(label,values){
     const n=el('select');n.setAttribute('aria-label',label);
     values.forEach(t=>n.add(new Option(t,t)));n.onchange=render;return n
  }
  const groups=selector('類別',['全部類別',...new Set(phase2j.map(x=>x[0]))]);
- const results=['REVIEW','PASS','FAIL','BLOCKED','SKIPPED'],filter=selector('結果',['全部結果',...results]);
- const search=el('input'),count=el('small'),list=el('div',undefined,'reviewRows28');
- search.type='search';search.placeholder='編號或關鍵字';search.oninput=render;
- const missing=n=>results.indexOf(n.result)>1&&!n.note.trim();
+ const range=selector('走查範圍',['全部編號','2J.1–100','2J.101–200']);
+ const results=['REVIEW','PASS','FAIL','BLOCKED','SKIPPED'],filter=selector('結果',['全部結果',...results,'待補原因','未通過']);
+ const search=el('input'),count=el('small'),list=el('div',undefined,'reviewRows28'),progress=el('progress'),notice=el('small');
+ const stats=el('small'),picker=el('input');
+ progress.max=notes.length;progress.setAttribute('aria-label','走查進度');
+ notice.setAttribute('role','status');notice.className='cmFeedback';
+ search.type='search';search.placeholder='編號、關鍵字或備註';search.setAttribute('aria-label',search.placeholder);search.oninput=render;
+ picker.type='file';picker.accept='.json';picker.hidden=true;
+ const missing=n=>!['PASS','REVIEW'].includes(n.result)&&!n.note.trim();
  function update(){
-    count.textContent=notes.filter(n=>n.result!=='REVIEW'&&!missing(n)).length+' / '+notes.length+' 已紀錄　·　'+notes.filter(missing).length+' 項待補原因'
+    progress.value=notes.filter(n=>n.result!=='REVIEW'&&!missing(n)).length;
+    count.textContent=progress.value+' / '+notes.length+' 已紀錄　·　'+notes.filter(missing).length+' 項待補原因';
+    stats.textContent=results.map(s=>s+' '+notes.filter(n=>n.result===s).length).join('　')
+ }
+ function match(i){
+    const [g,title,step]=phase2j[i],id='2J.'+(i+1),n=notes[i],term=search.value.trim().toLowerCase();
+    if(range.selectedIndex&&range.selectedIndex!==(i<100?1:2)||groups.selectedIndex&&g!==groups.value)return false;
+    if(filter.selectedIndex&&!(filter.value==='待補原因'?missing(n):filter.value==='未通過'?n.result!=='PASS':n.result===filter.value))return false;
+    return /^(?:2j\.)?\d+$/.test(term)?Number(term.replace('2j.',''))===i+1:
+        [id,g,title,step,n.note].join(' ').toLowerCase().includes(term)
  }
  function render(){
-    list.replaceChildren();
+    const fragment=document.createDocumentFragment();
     phase2j.forEach(([g,title,step],i)=>{
+        if(!match(i))return;
         const id='2J.'+(i+1),n=notes[i];
-        const term=search.value.trim().toLowerCase();
-        const match=/^(?:2j\.)?\d+$/.test(term)?Number(term.replace('2j.',''))===i+1:[id,g,title,step,n.note].join(' ').toLowerCase().includes(term);
-        if(groups.selectedIndex&&g!==groups.value||filter.selectedIndex&&n.result!==filter.value||!match)return;
         const status=selector(id+' 結果',results),reason=el('input'),info=el('div',undefined,'cmInfo');
         info.append(el('b',id+'　'+title),el('small',g+' · '+step));status.value=n.result;
         reason.setAttribute('aria-label',id+' 紀錄');reason.placeholder='觀察或原因';reason.maxLength=500;reason.value=n.note;
-        const change=()=>{n.note=reason.value;n.result=status.value;window.dirtyChecks28=true;reason.setAttribute('aria-invalid',String(missing(n)));update()};
+        const change=()=>{
+            cursor=i;n.note=reason.value;n.result=status.value;window.dirtyChecks28=true;revision++;
+            reason.setAttribute('aria-invalid',String(missing(n)));notice.textContent='';update()
+        };
         status.onchange=change;reason.oninput=change;reason.setAttribute('aria-invalid',String(missing(n)));
-        list.append(row(info,status,reason))
+        const entry=row(info,status,reason);entry.dataset.index=i;
+        entry.onfocusin=()=>{cursor=i};
+        entry.onfocusout=e=>{if(e.relatedTarget&&!entry.contains(e.relatedTarget)&&!match(i))entry.remove()};
+        fragment.append(entry)
     });
-    if(!list.childNodes.length)list.append(el('p','沒有符合的項目。'));
-    update()
+    if(!fragment.childNodes.length)fragment.append(el('p','沒有符合的項目。'));
+    list.replaceChildren(fragment);list.scrollTop=0;notice.textContent='';update()
  }
+ function next(){
+    for(let n=1;n<=notes.length;n++){
+        const i=(cursor+n)%notes.length;
+        if(!match(i)||!(missing(notes[i])||notes[i].result==='REVIEW'))continue;
+        const entry=list.querySelector('[data-index="'+i+'"]');
+        if(entry){entry.scrollIntoView({block:'center'});entry.querySelector(missing(notes[i])?'input':'select').focus();return}
+    }
+    notice.textContent='目前篩選範圍沒有待驗或待補原因的項目。'
+ }
+ function reset(){range.selectedIndex=groups.selectedIndex=filter.selectedIndex=0;search.value='';render()}
  function save(){
-    if(notes.some(missing))return alert('FAIL、BLOCKED 或 SKIPPED 需填寫原因。');
-    if(!confirm('請確認紀錄無敏感資料後匯出。'))return;
-    downloadText('ODMS-RC28-2J.json',JSON.stringify({version:$('aboutDialog').dataset.version,manual:true,
+    if(notes.some(missing)){reset();filter.value='待補原因';render();next();notice.textContent='FAIL、BLOCKED 或 SKIPPED 需填寫原因。';return}
+    if(!confirm('請確認紀錄不含帳號、密碼、主機名稱或查詢資料。匯出全部 200 項？'))return;
+    downloadText('ODMS-RC28.1-2J.json',JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
       items:notes.map((v,i)=>({id:'2J.'+(i+1),...v}))},null,2),'application/json')
  }
- panel.append(row(el('h2','Phase 2J · 人工走查'),el('span',undefined,'spacer'),btn('關閉',()=>panel.close())),
-     el('p','僅保留在本工作區，請於離開前匯出。不影響正式驗收。'),row(groups,filter,search,btn('匯出紀錄',save)),count,list);
+ picker.onchange=async()=>{
+    const f=picker.files[0],before=revision;picker.value='';
+    if(!f)return;
+    try{
+        if(!/\.json$/i.test(f.name)||f.size>1048576||!$('versionWarning').hidden)throw Error();
+        const restored=readReview2J(JSON.parse(await f.text()),version(),build(),notes.length);
+        if(!panel.open||before!==revision)throw Error();
+        const done=restored.filter(n=>n.result!=='REVIEW').length;
+        if(!confirm('相同版本與 Build，已紀錄 '+done+' 項。來源未驗證。取代本工作區全部走查紀錄？'))return;
+        notes=restored;cursor=-1;revision++;window.dirtyChecks28=true;reset();notice.textContent='已載入人工紀錄，正式驗收狀態不變。'
+    }catch{notice.textContent='無法匯入。請檢查版本、Build、檔案大小與 200 項內容。原紀錄已保留。'}
+ };
+ panel.onclose=()=>{revision++};
+ const advance=btn('下一個待驗',next);advance.className='go';
+ panel.append(row(el('h2','Phase 2J · 人工走查'),el('span',undefined,'spacer'),btn('匯入紀錄',()=>picker.click()),btn('匯出紀錄',save),btn('關閉',()=>panel.close())),
+     el('p','離開工作區前請匯出。人工紀錄僅供覆核，不會變更 CI 或正式驗收結果。'),
+     row(stats,el('span',undefined,'spacer'),advance),progress,count,
+     row(range,groups,filter,search,btn('重設篩選',reset)),picker,notice,list);
  return ()=>{render();panel.showModal()}
 })();

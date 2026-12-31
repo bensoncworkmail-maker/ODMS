@@ -11,7 +11,7 @@ from native import SCENES
 STEPS=set('''runtime legacy first-window restore-settings startup host-policy resize draft-guard batch
 zoom-125 zoom-150 zoom-100 clipboard-policy foreground handoff restore-focus clipboard-guard
 clipboard-roundtrip open-templates open-explorer explorer-dialog open-generator open-paste
-close-paste close-window verify-settings complete'''.split())
+close-paste workspace-isolation close-window verify-settings complete'''.split())
 STEPS.update(prefix+name for prefix in ('view-','capture-') for name in SCENES)
 TYPES=set('''InvalidOperationException TimeoutException COMException ArgumentException IOException
 UnauthorizedAccessException TaskCanceledException ObjectDisposedException WebView2RuntimeNotFoundException

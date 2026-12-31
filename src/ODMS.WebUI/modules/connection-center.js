@@ -9,7 +9,7 @@ window.installCenter28=function(api){
  const msg=el('p','','cmFeedback'),count=el('small'),sessions=row(),search=el('input'),filter=el('select');
  let slot=1,slots=[{slot:1}],working=false,stale=false,selected=true;
  const labels={BUSY:'請先完成或取消目前請求。',PROFILE_ALREADY_OPEN:'此連線已在另一個工作區開啟。',WORKSPACE_LIMIT:'已有三個工作區。請先關閉其中一個。',
-    METADATA_EXPIRED:'快照已過期，請從 Explorer 重新加入。',METADATA_MISMATCH:'請選擇相同物件名稱、類型與區段的完整快照。',SESSION_EXPIRED_OR_DISCONNECTED:'請先重新連線。'};
+    METADATA_CHANGED:'分享已更新，請重新選擇來源。',METADATA_EXPIRED:'快照已過期，請從 Explorer 重新加入。',METADATA_MISMATCH:'請選擇相同物件名稱、類型與區段的完整快照。',SESSION_EXPIRED_OR_DISCONNECTED:'請先重新連線。'};
  const live=()=>slots.find(x=>x.slot===slot);
  function explain(code){return labels[code]||'未完成操作，請確認工作區及授權狀態。'}
  async function run(action,key=null,target=0){
@@ -37,6 +37,8 @@ window.installCenter28=function(api){
     if(api.current()&&api.current()!==p.id)return startNew(p.id);
     api.choose(p.id)
  }
+ const verified=el('small','','cmVerified');
+ verified.setAttribute('role','status');
  const create=btn('＋ 新增連線',()=>run('newDraft'),'go');
  const renew=btn('重新整理',refresh);
  const more=btn('新工作區',()=>startNew(null));
@@ -47,7 +49,7 @@ window.installCenter28=function(api){
  msg.setAttribute('role','status');
  center.append(row(el('h2','連線管理'),fill(),btn('管理草稿',()=>run('draft')),btn('匯入已核准 Profile',()=>run('import')),create),
     el('p','每個工作區獨立驗證。開啟其他環境時，原有分頁、草稿和查詢結果會留在原工作區。','cmHint'),
-    sessions,box('cmBox',row(search,filter,fill(),count,renew),msg,list),
+    sessions,verified,box('cmBox',row(search,filter,fill(),count,renew),msg,list),
     box('cmHelp',el('strong','如何新增連線？'),el('p','建立停用草稿 → 驗證設定 → 匯出交管理員核准 → 匯入核准檔案。密碼只在 Windows 原生視窗輸入。'),
         btn('查看連線說明',()=>route('dev')),btn('偏好設定',()=>route('settings'))));
  function draw(){
@@ -59,6 +61,9 @@ window.installCenter28=function(api){
         b.setAttribute('aria-pressed',String(w.slot===slot));b.disabled=working||w.slot===slot;sessions.append(b)
     }
     sessions.append(fill(),el('small',slots.length+' / 3 個工作區'),more);
+    const confirmed=slots.filter(w=>w.lease&&w.profile);
+    verified.textContent=live()?.lease?'已驗證 '+confirmed.length+' / '+slots.length+'　·　'+
+        (['DEV','UAT'].every(env=>confirmed.some(w=>w.environment===env))?'DEV 與 UAT 已分別驗證，跨區比較仍需雙方確認。':'每區獨立驗證，閒置 15 分鐘或滿 2 小時後需重新連線。'):'';
     more.disabled=slots.length>=3||api.busy();
     renew.disabled=create.disabled=api.busy();
     const all=api.profiles(),term=search.value.toUpperCase().trim();
@@ -85,14 +90,14 @@ window.installCenter28=function(api){
     const m=e.data;
     if(m?.workspaceState&&Array.isArray(m.workspaceState)){
         slots=m.workspaceState;slot=m.slot;selected=m.selected;
-        reviewWorkspace.revoke?.(slots);
+        reviewWorkspace.revoke?.(slots,slot);
         draw();
         if(selected&&stale&&!working)queueMicrotask(refresh)
     }
     if(m?.profilesChanged){stale=true;queueMicrotask(refresh)}
     if(m?.comparison28){
         const v=m.comparison28,peer=slots.find(x=>x.slot===v.slot);
-        if(!selected||!v.lease||!v.peer||live()?.lease!==v.lease||peer?.lease!==v.peer||peer.shared!==v.title||peer.profile!==v.source||api.current()!==live().profile)return;
+        if(!selected||peer?.slot===slot||!v.share||v.share!==peer?.share||!v.lease||!v.peer||live()?.lease!==v.lease||peer?.lease!==v.peer||peer.shared!==v.title||peer.profile!==v.source||api.current()!==live().profile)return;
         reviewWorkspace.receive?.(v)
     }
     if(['settings','dev','about','lab','evidence','visual','connection'].includes(m?.openPage)){
@@ -105,53 +110,99 @@ window.installCenter28=function(api){
  return {
     mount(stage){stage.append(center);draw();refresh()},
     update(){draw();if(stale&&selected&&!working&&!api.busy())queueMicrotask(refresh)},
-    run, peers:()=>slots.filter(s=>s.slot!==slot&&s.shared&&s.lease),current:live,
+    run, peers:()=>slots.filter(s=>s.slot!==slot&&s.shared&&s.lease&&s.share),current:live,
     openOther(){startNew(null)}
  }
 };
 
-// Session-only review notes. These never affect official acceptance readiness.
+// Session only. Native host policy, automated evidence and release decisions remain read-only.
 window.openChecks28=(()=>{
- const notes=phase2j.map(()=>({result:'REVIEW',note:''})),panel=el('dialog',undefined,'tools28 checks28');
- panel.id='checks28';document.body.append(panel);
- const btn=(t,fn)=>{const b=el('button',t);b.onclick=fn;return b};
+ const panel=el('dialog',undefined,'tools28 checks28');
+ panel.id='checks28';panel.setAttribute('aria-label','Phase 2J 人工走查');document.body.append(panel);
+ let notes=phase2j.map(()=>({result:'REVIEW',note:''})),cursor=-1,revision=0;
+ const version=()=>$('aboutDialog').dataset.version,build=()=>($('aboutDialog').dataset.sqlBuild||'').replace(/^Build /,'');
+ const btn=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b};
  const row=(...c)=>{const r=el('div',undefined,'cmRow');r.append(...c);return r};
  function selector(label,values){
     const n=el('select');n.setAttribute('aria-label',label);
     values.forEach(t=>n.add(new Option(t,t)));n.onchange=render;return n
  }
  const groups=selector('類別',['全部類別',...new Set(phase2j.map(x=>x[0]))]);
- const results=['REVIEW','PASS','FAIL','BLOCKED','SKIPPED'],filter=selector('結果',['全部結果',...results]);
- const search=el('input'),count=el('small'),list=el('div',undefined,'reviewRows28');
- search.type='search';search.placeholder='編號或關鍵字';search.oninput=render;
- const missing=n=>results.indexOf(n.result)>1&&!n.note.trim();
+ const range=selector('走查範圍',['全部編號','2J.1–100','2J.101–200']);
+ const results=['REVIEW','PASS','FAIL','BLOCKED','SKIPPED'],filter=selector('結果',['全部結果',...results,'待補原因','未通過']);
+ const search=el('input'),count=el('small'),list=el('div',undefined,'reviewRows28'),progress=el('progress'),notice=el('small');
+ const stats=el('small'),picker=el('input');
+ progress.max=notes.length;progress.setAttribute('aria-label','走查進度');
+ notice.setAttribute('role','status');notice.className='cmFeedback';
+ search.type='search';search.placeholder='編號、關鍵字或備註';search.setAttribute('aria-label',search.placeholder);search.oninput=render;
+ picker.type='file';picker.accept='.json';picker.hidden=true;
+ const missing=n=>!['PASS','REVIEW'].includes(n.result)&&!n.note.trim();
  function update(){
-    count.textContent=notes.filter(n=>n.result!=='REVIEW'&&!missing(n)).length+' / '+notes.length+' 已紀錄　·　'+notes.filter(missing).length+' 項待補原因'
+    progress.value=notes.filter(n=>n.result!=='REVIEW'&&!missing(n)).length;
+    count.textContent=progress.value+' / '+notes.length+' 已紀錄　·　'+notes.filter(missing).length+' 項待補原因';
+    stats.textContent=results.map(s=>s+' '+notes.filter(n=>n.result===s).length).join('　')
+ }
+ function match(i){
+    const [g,title,step]=phase2j[i],id='2J.'+(i+1),n=notes[i],term=search.value.trim().toLowerCase();
+    if(range.selectedIndex&&range.selectedIndex!==(i<100?1:2)||groups.selectedIndex&&g!==groups.value)return false;
+    if(filter.selectedIndex&&!(filter.value==='待補原因'?missing(n):filter.value==='未通過'?n.result!=='PASS':n.result===filter.value))return false;
+    return /^(?:2j\.)?\d+$/.test(term)?Number(term.replace('2j.',''))===i+1:
+        [id,g,title,step,n.note].join(' ').toLowerCase().includes(term)
  }
  function render(){
-    list.replaceChildren();
+    const fragment=document.createDocumentFragment();
     phase2j.forEach(([g,title,step],i)=>{
+        if(!match(i))return;
         const id='2J.'+(i+1),n=notes[i];
-        const term=search.value.trim().toLowerCase();
-        const match=/^(?:2j\.)?\d+$/.test(term)?Number(term.replace('2j.',''))===i+1:[id,g,title,step,n.note].join(' ').toLowerCase().includes(term);
-        if(groups.selectedIndex&&g!==groups.value||filter.selectedIndex&&n.result!==filter.value||!match)return;
         const status=selector(id+' 結果',results),reason=el('input'),info=el('div',undefined,'cmInfo');
         info.append(el('b',id+'　'+title),el('small',g+' · '+step));status.value=n.result;
         reason.setAttribute('aria-label',id+' 紀錄');reason.placeholder='觀察或原因';reason.maxLength=500;reason.value=n.note;
-        const change=()=>{n.note=reason.value;n.result=status.value;window.dirtyChecks28=true;reason.setAttribute('aria-invalid',String(missing(n)));update()};
+        const change=()=>{
+            cursor=i;n.note=reason.value;n.result=status.value;window.dirtyChecks28=true;revision++;
+            reason.setAttribute('aria-invalid',String(missing(n)));notice.textContent='';update()
+        };
         status.onchange=change;reason.oninput=change;reason.setAttribute('aria-invalid',String(missing(n)));
-        list.append(row(info,status,reason))
+        const entry=row(info,status,reason);entry.dataset.index=i;
+        entry.onfocusin=()=>{cursor=i};
+        entry.onfocusout=e=>{if(e.relatedTarget&&!entry.contains(e.relatedTarget)&&!match(i))entry.remove()};
+        fragment.append(entry)
     });
-    if(!list.childNodes.length)list.append(el('p','沒有符合的項目。'));
-    update()
+    if(!fragment.childNodes.length)fragment.append(el('p','沒有符合的項目。'));
+    list.replaceChildren(fragment);list.scrollTop=0;notice.textContent='';update()
  }
+ function next(){
+    for(let n=1;n<=notes.length;n++){
+        const i=(cursor+n)%notes.length;
+        if(!match(i)||!(missing(notes[i])||notes[i].result==='REVIEW'))continue;
+        const entry=list.querySelector('[data-index="'+i+'"]');
+        if(entry){entry.scrollIntoView({block:'center'});entry.querySelector(missing(notes[i])?'input':'select').focus();return}
+    }
+    notice.textContent='目前篩選範圍沒有待驗或待補原因的項目。'
+ }
+ function reset(){range.selectedIndex=groups.selectedIndex=filter.selectedIndex=0;search.value='';render()}
  function save(){
-    if(notes.some(missing))return alert('FAIL、BLOCKED 或 SKIPPED 需填寫原因。');
-    if(!confirm('請確認紀錄無敏感資料後匯出。'))return;
-    downloadText('ODMS-RC28-2J.json',JSON.stringify({version:$('aboutDialog').dataset.version,manual:true,
+    if(notes.some(missing)){reset();filter.value='待補原因';render();next();notice.textContent='FAIL、BLOCKED 或 SKIPPED 需填寫原因。';return}
+    if(!confirm('請確認紀錄不含帳號、密碼、主機名稱或查詢資料。匯出全部 200 項？'))return;
+    downloadText('ODMS-RC28.1-2J.json',JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
       items:notes.map((v,i)=>({id:'2J.'+(i+1),...v}))},null,2),'application/json')
  }
- panel.append(row(el('h2','Phase 2J · 人工走查'),el('span',undefined,'spacer'),btn('關閉',()=>panel.close())),
-     el('p','僅保留在本工作區，請於離開前匯出。不影響正式驗收。'),row(groups,filter,search,btn('匯出紀錄',save)),count,list);
+ picker.onchange=async()=>{
+    const f=picker.files[0],before=revision;picker.value='';
+    if(!f)return;
+    try{
+        if(!/\.json$/i.test(f.name)||f.size>1048576||!$('versionWarning').hidden)throw Error();
+        const restored=readReview2J(JSON.parse(await f.text()),version(),build(),notes.length);
+        if(!panel.open||before!==revision)throw Error();
+        const done=restored.filter(n=>n.result!=='REVIEW').length;
+        if(!confirm('相同版本與 Build，已紀錄 '+done+' 項。來源未驗證。取代本工作區全部走查紀錄？'))return;
+        notes=restored;cursor=-1;revision++;window.dirtyChecks28=true;reset();notice.textContent='已載入人工紀錄，正式驗收狀態不變。'
+    }catch{notice.textContent='無法匯入。請檢查版本、Build、檔案大小與 200 項內容。原紀錄已保留。'}
+ };
+ panel.onclose=()=>{revision++};
+ const advance=btn('下一個待驗',next);advance.className='go';
+ panel.append(row(el('h2','Phase 2J · 人工走查'),el('span',undefined,'spacer'),btn('匯入紀錄',()=>picker.click()),btn('匯出紀錄',save),btn('關閉',()=>panel.close())),
+     el('p','離開工作區前請匯出。人工紀錄僅供覆核，不會變更 CI 或正式驗收結果。'),
+     row(stats,el('span',undefined,'spacer'),advance),progress,count,
+     row(range,groups,filter,search,btn('重設篩選',reset)),picker,notice,list);
  return ()=>{render();panel.showModal()}
 })();

@@ -186,18 +186,20 @@ const reviewWorkspace=(()=>{
     foreign=null;compared=false;blank();root.replaceChildren();
     if(root.isConnected)render()
  }
- function revoke(slots){
-    const signature=JSON.stringify(slots.map(x=>[x.slot,x.shared,x.lease]));
+ function revoke(slots,localSlot){
+    const signature=JSON.stringify([localSlot,...slots.map(x=>[x.slot,x.profile,x.shared,x.lease,x.share])]);
     if(peers===signature)return;
     peers=signature;
-    if(foreign&&!slots.some(x=>x.slot===foreign.slot&&x.lease===foreign.peer&&x.shared===foreign.shared))discard();
+    if(foreign&&(!slots.some(x=>x.slot===localSlot&&x.lease===foreign.lease)||
+        !slots.some(x=>x.slot===foreign.slot&&x.profile===foreign.source&&x.lease===foreign.peer&&
+            x.share===foreign.share&&x.shared===foreign.shared)))discard();
     else if(root.isConnected)render()
  }
  function receive(v){
     const a=items.find(x=>x.ticket===v.local);
     if(!a||a.partial||v.section!==a.section||!Array.isArray(v.rows)||!root.isConnected)return;
     const text=v.rows.map(r=>v.section==='source'?String(r[1]??'').replace(/[\r\n]+$/,''):v.section==='ddl'?r[0]:JSON.stringify(r)).join('\n');
-    const b={id:0,local:v.local,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title};
+    const b={id:0,local:v.local,kind:a.kind,title:v.source+' · '+v.title,text,offset:0,partial:false,peer:v.peer,slot:v.slot,shared:v.title,source:v.source,share:v.share,lease:v.lease};
     if(text.length>2000000||lines(b).length>10000)return alert('內容超出比較上限。');
     if(a.kind==='columns')columnMap(b);
     left=a;right=foreign=b;tab(0,true)

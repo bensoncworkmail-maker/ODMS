@@ -96,6 +96,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--ci',action='store_true')
     parser.add_argument('--retry-failed',action='store_true')
+    parser.add_argument('--ci-auto',action='store_true')
     opts=parser.parse_args()
     if not __debug__ or os.environ.get('PYTHONOPTIMIZE') or os.environ.get('ODMS_TEST_INLINE'):
         raise SystemExit('Use unoptimized Python and a routed desktop harness')
@@ -164,6 +165,7 @@ def main():
                     checks[-1]['detail']+=' · '+probe[0]
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
+    test('RC28.1 evidence',[PY,'tests/acceptance/test_evidence.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
     test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
@@ -225,6 +227,11 @@ def main():
     after=snapshot()
     record('Settings isolation','NOT RUN' if before is None or after is None else
            'PASS' if before==after else 'FAIL','desktop-window.json · 僅比較變更狀態，不保存個人內容')
+    # Re-check after the long-running test suite. Never qualify a changed checkout.
+    unchanged=(not dirty and revision==subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+               and not subprocess.check_output(['git','status','--porcelain','--untracked-files=no']))
+    record('Checkout isolation','PASS' if unchanged else 'FAIL','驗收前後為同一份乾淨的受追蹤原始碼' if unchanged else '有檔案或提交變更，請核對後完整重跑')
+    dirty=not unchanged
     errors=[c for c in checks if c['status']=='FAIL']
     if errors:
         (out/'failures.json').write_text(json.dumps(dict(revision=revision,errors=errors,nativeDiagnostics=diag),ensure_ascii=False,indent=2),encoding='utf-8')
@@ -256,17 +263,23 @@ def main():
     meta.update(workspaceMetrics=data.get('workspaceMetrics',[]),pasteBounds=data.get('pasteBounds',[]),metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
     if alerts and status=='PASS':
         meta['status']=status='REVIEW'
-    meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json'))
+    from review_evidence import advisory,tasks
+    meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json',opts.ci_auto))
+    meta['rc28Comparison']=advisory(meta,out)
+    meta['nextSteps'].extend(tasks(meta))
+    print('Comparison:',meta['comparison'],meta['ciSource'],'PR:',meta['readiness'],'Stable:',meta['stable'],flush=True)
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
     (out/'summary.json').write_text(json.dumps(dict(revision=revision,status=status,readiness=meta['readiness'],
-        stable=meta['stable'],nextSteps=meta['nextSteps']),ensure_ascii=False,indent=2),encoding='utf-8')
+        version=version,stable=meta['stable'],nextSteps=meta['nextSteps'],ciSource=meta['ciSource'],
+        comparison=meta['comparison'],differences=meta['differences'],checkChanges=meta['checkChanges'],
+        nativeChanges=meta['nativeChanges'],incomplete=meta['incomplete'],releasePending=meta['releasePending']),ensure_ascii=False,indent=2),encoding='utf-8')
     from report import render
     report=out/'ODMS_Acceptance.html'
     report.write_text(render(meta,data['screens'],out,data),encoding='utf-8')
     print(status,report,flush=True)
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
-            f.write(f"### RC28 · Phase 2J · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
+            f.write(f"### RC28.1 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · {len(rows)} requirements. PR {meta['readiness']} · Stable {meta['stable']}. See acceptance artifact. No release approval.\n")
     elif WINDOWS:
         os.startfile(report)
     return int(status=='FAIL')

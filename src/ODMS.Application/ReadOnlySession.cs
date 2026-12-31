@@ -28,7 +28,11 @@ public sealed class ReadOnlySession(TimeProvider? clock = null) : IDisposable {
         Verify(profile);
         return Reveal(secret!);
     }
-    public void Touch() { if (HasSession) lastUsed = time.GetTimestamp(); }
+    public void Touch() {
+        // A late response must not renew an already expired lease between dispatcher ticks.
+        if (Expired) { Clear(); throw new PolicyException("SESSION_EXPIRED_OR_DISCONNECTED"); }
+        if (HasSession) lastUsed = time.GetTimestamp();
+    }
     public static string Reveal(SecureString value) {
         var ptr = Marshal.SecureStringToGlobalAllocUnicode(value);
         try { return Marshal.PtrToStringUni(ptr, value.Length) ?? string.Empty; }

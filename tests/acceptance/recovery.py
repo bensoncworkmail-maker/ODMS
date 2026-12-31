@@ -3,6 +3,8 @@ import base64
 import json
 import os
 import sys
+import zipfile
+import zlib
 
 PROJECTS = 'DesktopPolicyChecks GovernanceChecks EnterpriseChecks'.split()
 PYTHON = ('profile_validation pilot_policy commit_policy phase6a_policy offline excel '
@@ -15,7 +17,7 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.1 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
 
 
 def diagnostic(log, code):
@@ -36,7 +38,7 @@ def failed(previous, revision, dirty):
             or previous.get('mode')!='local' or previous.get('status')!='FAIL'):
         raise ValueError('A clean, same-build failed full local run is required')
     names={c['name'] for c in previous['checks'] if c['status']=='FAIL'}
-    if not names or not names<=REQUIRED or names & {'Integrity','Assets','Baseline','Build','Settings isolation'}:
+    if not names or not names<=REQUIRED or names & {'Integrity','Assets','Baseline','Build','Settings isolation','Checkout isolation'}:
         raise ValueError('Run full acceptance to restore prerequisites')
     return names-{'Policy'} or set(POLICY)|{'Desktop'}
 
@@ -77,19 +79,28 @@ def compare(meta, reference):
     return ('DIFF' if diff else 'MATCH'),diff
 
 
-def decide(meta, path):
+def decide(meta, path, auto=False):
+    from ci_reference import load_reference, VIEWS
+    from review_evidence import env_diff
+    source="ACTIONS"
+    native_changes={}
+    check_changes=[]
     state,delta='CI ONLY',[]
     if meta['mode']=='local':
         try:
-            data=os.getenv('ODMS_CI_REFERENCE')
-            ref=json.loads(base64.b64decode(data,validate=True)) if data else (
-                projection(json.loads(path.read_text(encoding='utf-8-sig'))) if path.is_file() else None)
+            ref,source=load_reference(meta,path,auto)
             state,delta=compare(meta,ref)
-        except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError):
-            state='INVALID'
+            if state in ('DIFF','ENV DIFF','MATCH'):
+                native_changes={k:fields for k,v in meta.get('native',{}).items()
+                    if (fields:=env_diff(v,ref['native'][k]))}
+                check_changes=[[c['name'],c['status'],ref['checks'].get(c['name'],'MISSING')]
+                    for c in meta['checks'] if c['status']!=ref['checks'].get(c['name'])]
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError,OverflowError,
+                zipfile.BadZipFile,zlib.error,RuntimeError,EOFError):
+            state,source='INVALID','REJECTED'
     checks={x['name']:x['status'] for x in meta['checks']}
     missing=sorted(k for k in REQUIRED if checks.get(k)!='PASS')
-    blocked=(meta['status']=='FAIL' or meta['dirty'] or missing or state in ('INVALID','MISMATCH')
+    blocked=(len(checks)!=len(meta['checks']) or meta['status']=='FAIL' or meta['dirty'] or missing or state in ('INVALID','MISMATCH')
              or any(checks.get(k)=='FAIL' for k in checks))
     blocked=blocked or any(x[-1] for x in meta.get('sizes',[]))
     # A local match can qualify the branch for review only, never for release.
@@ -101,7 +112,7 @@ def decide(meta, path):
                   and all(v.get('decision')=='MATCH' and v.get('environment')
                           and v.get('drift') is not None and 0<=v['drift']<=3 for v in native.values())
                   and 0<=native['reopen'].get('repeat',100)<=3
-                  and len(meta.get('visual',{}))==6 and len(meta.get('sizes',[]))==32
+                  and set(meta.get('visual',{}))==VIEWS and len(meta.get('sizes',[]))==32
                   and all(x['drift'] is not None and x['drift']<=3 for x in meta['visual'].values())
                   and not any(x[-1] for x in meta['sizes']))
     eligible=(state=='MATCH' and clean_visual and len(rows)==200 and direct==200
@@ -110,4 +121,5 @@ def decide(meta, path):
     pending=[k for k in ('Oracle 19c','Windows DPI','Stable') if checks.get(k)!='PASS']
     stable='BLOCKED' if pending or blocked or direct!=200 or not eligible else 'REVIEW'
     return dict(readiness=ready,stable=stable,releasePending=pending,
+                ciSource=source,nativeChanges=native_changes,checkChanges=check_changes,
                 comparison=state,differences=delta,incomplete=missing)

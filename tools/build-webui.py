@@ -39,7 +39,7 @@ def write(p,s):
 for edition,label,output in [('offline','Offline Edition',root/'ODMS_Offline.html'),('legacy','Legacy Connector (development)',root/'Connector/wwwroot/index.html'),('desktop','Desktop Release Candidate',ui/'dist/desktop/index.html')]:
     text=(ui/'index.template.html').read_text(encoding='utf-8'); code='const ODMS_EDITION="'+edition+'";\n'; scripts=[(m+'.js',(ui/'modules'/f'{m}.js').read_text(encoding='utf-8')) for m in modules];css=(ui/'styles/base.css').read_text(encoding='utf-8')
     if edition=='desktop':
-        scripts.insert(modules.index('connection'),('connection-center.js','const phase2j='+(ui/'phase2j.json').read_text(encoding='utf-8')+';\n'+(ui/'modules/connection-center.js').read_text(encoding='utf-8')))
+        scripts.insert(modules.index('connection'),('connection-center.js','const phase2j='+(ui/'phase2j.json').read_text(encoding='utf-8')+';\n'+(ui/'modules/review-2j.js').read_text(encoding='utf-8')+'\n'+(ui/'modules/connection-center.js').read_text(encoding='utf-8')))
         scripts.insert(modules.index('connection'),('database-explorer.js',(ui/'modules/database-explorer.js').read_text(encoding='utf-8')))
         scripts.insert(modules.index('connection'),('review.js',(ui/'modules/review.js').read_text(encoding='utf-8')))
         text=text.replace('</body>',(ui/'database-explorer.html').read_text(encoding='utf-8')+'</body>')

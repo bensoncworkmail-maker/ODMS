@@ -62,9 +62,9 @@ def exercise():
         click('在新工作區開啟','.cmItem')
         assert ev('requests.at(-1).payload')==dict(action='new',key='UAT_READ',slot=0)
         assert not ev("requests.some(x=>x.command==='test')")
-        ev("""window.announce=(shared=null,lease='second')=>chrome.webview.emitVersion({
-          workspaceState:[{slot:1,profile:'DEV_READ',environment:'DEV',lease:'first'},
-             {slot:2,profile:'UAT_READ',environment:'UAT',lease,shared},{slot:3}],
+        ev("""window.announce=(shared=null,lease='second',share='publish1',local='first')=>chrome.webview.emitVersion({
+          workspaceState:[{slot:1,profile:'DEV_READ',environment:'DEV',lease:local},
+             {slot:2,profile:'UAT_READ',environment:'UAT',lease,shared,share:shared?share:null},{slot:3}],
              selected:true,slot:1});chrome.webview.emitVersion({workspaceState:[{slot:1},{slot:2,profile:'UAT_READ',environment:'UAT',lease:'second'},{slot:3}],selected:true,slot:1})""")
         expect(page.get_by_role('button',name='新工作區',exact=True)).to_be_disabled()
         click('切換工作區','.cmItem')
@@ -86,13 +86,21 @@ def exercise():
         assert ev("requests.at(-1).payload.action==='publish'")
         click('比對 UAT_READ · HR.T · TABLE / columns')
         assert ev("requests.at(-1).payload.action==='compare'&&requests.at(-1).payload.slot===2")
-        ev("""window.compare28=peer=>chrome.webview.emitVersion({comparison28:{peer,slot:2,source:'UAT_READ',
+        ev("""window.compare28=(peer,share='publish1')=>chrome.webview.emitVersion({comparison28:{peer,share,slot:2,source:'UAT_READ',
           local:'test-ticket',section:'columns',lease:'first',rows:[['PERSON_ID','REMOTE_TYPE']],title:'HR.T · TABLE / columns'}});
           compare28('stale')""")
         assert 'REMOTE_TYPE' not in page.locator('.reviewSpace').inner_text()
         ev("compare28('second')")
         expect(page.locator('.reviewSpace')).to_contain_text('REMOTE_TYPE')
         capture('compare')
+        ev("announce('HR.T · TABLE / columns','second','publish2');compare28('second')")
+        expect(page.locator('.reviewSpace')).not_to_contain_text('REMOTE_TYPE')
+        ev("compare28('second','publish2')")
+        expect(page.locator('.reviewSpace')).to_contain_text('REMOTE_TYPE')
+        ev("announce('HR.T · TABLE / columns','second','publish2','new-local')")
+        expect(page.locator('.reviewSpace')).not_to_contain_text('REMOTE_TYPE')
+        ev("announce('HR.T · TABLE / columns');compare28('second')")
+        expect(page.locator('.reviewSpace')).to_contain_text('REMOTE_TYPE')
         assert '匯出審閱' not in page.locator('.reviewSpace').inner_text()
         ev("announce()")
         expect(page.locator('.reviewSpace')).not_to_contain_text('REMOTE_TYPE')
@@ -120,24 +128,66 @@ def exercise():
         assert ev("document.querySelector('#side [data-go]').dataset.go")=='start'
         page.click('#tools28')
         click('Phase 2J 走查','#menu28')
-        assert page.locator('.reviewRows28 .cmRow').count()==100
+        assert page.locator('.reviewRows28 .cmRow').count()==200
         capture('walk')
-        assert ev("new Set(phase2j.map(x=>x[1])).size") == 100
+        page.set_viewport_size({'width':944,'height':636})
+        capture('walk-narrow')
+        page.set_viewport_size({'width':1440,'height':900})
+        assert ev("new Set(phase2j.map(x=>x[1])).size") == 200
         page.select_option('[aria-label="2J.1 結果"]','FAIL')
-        expect(page.locator('#checks28>small')).to_contain_text('1 項待補原因')
+        expect(page.locator('#checks28>small:not(.cmFeedback)')).to_contain_text('1 項待補原因')
         page.fill('[aria-label="2J.1 紀錄"]','test')
-        expect(page.locator('#checks28>small')).to_contain_text('1 / 100')
+        expect(page.locator('#checks28>small:not(.cmFeedback)')).to_contain_text('1 / 200')
         page.fill('#checks28 input[type=search]','2J.1')
         assert page.locator('.reviewRows28 .cmRow').count()==1
         page.fill('#checks28 input[type=search]','2J.100')
         assert page.locator('.reviewRows28 .cmRow').count()==1
+        click('重設篩選','#checks28')
+        page.select_option('[aria-label="走查範圍"]',label='2J.101–200')
+        entries=page.locator('.reviewRows28 .cmRow')
+        assert entries.count()==100
+        click('下一個待驗','#checks28')
+        assert ev("document.activeElement.getAttribute('aria-label')")=='2J.101 結果'
+        page.select_option('[aria-label="2J.101 結果"]','BLOCKED')
+        click('匯出紀錄','#checks28')
+        assert ev("document.activeElement.getAttribute('aria-label')")=='2J.101 紀錄'
+        page.fill('[aria-label="2J.101 紀錄"]','synthetic')
+        click('重設篩選','#checks28')
+        page.fill('#checks28 input[type=search]','200')
+        assert entries.count()==1
+        page.select_option('[aria-label="2J.200 結果"]','PASS')
+        ev("chrome.webview.emitVersion({buildRevision:'abc123456789',hostVersion:document.querySelector('#aboutDialog').dataset.version})")
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            with page.expect_download() as saved:
+                click('匯出紀錄','#checks28')
+            file=Path(folder)/'walk.json'
+            saved.value.save_as(file)
+            record=json.loads(file.read_text(encoding='utf-8-sig'))
+            assert len(record['items'])==200 and record['build']=='abc123456789'
+            assert record['items'][100]['note']=='synthetic'
+            def load(doc):
+                page.locator('#checks28 input[type=file]').set_input_files(
+                    dict(name='record.json',mimeType='application/json',buffer=json.dumps(doc).encode()))
+            load(dict(record,build='b'*12))
+            expect(page.locator('#checks28 .cmFeedback')).to_contain_text('無法匯入')
+            expect(page.locator('[aria-label="2J.200 結果"]')).to_have_value('PASS')
+            record['items'][199]['result']='REVIEW'
+            load(record)
+            expect(page.locator('#checks28 .cmFeedback')).to_contain_text('已載入')
+            expect(page.locator('[aria-label="2J.200 結果"]')).to_have_value('REVIEW')
+            for patch in [dict(id='2J.1'),dict(note='N'*501),dict(result='FAIL'),dict(result='UNKNOWN'),dict(extra='1')]:
+                invalid=dict(record,items=[*record['items'][:-1],dict(record['items'][-1],**patch)])
+                assert ev("""doc=>{try{readReview2J(doc,doc.version,doc.build,200);return false}catch{return true}}""",invalid)
+        page.set_viewport_size({'width':944,'height':636})
+        assert ev("document.querySelector('#checks28').scrollWidth<=document.querySelector('#checks28').clientWidth+1")
         click('關閉','#checks28')
         page.set_viewport_size({'width':780,'height':540})
         go('connection')
         assert ev('document.documentElement.scrollWidth<=innerWidth')
         assert not errors,errors
         browser.close()
-        print('PASS 2J settings, navigation, persistence, compact layout and 100 manual review entries')
+        print('PASS 2J settings, navigation, persistence, compact layout and 200 manual review entries')
 
 
 if __name__=='__main__':

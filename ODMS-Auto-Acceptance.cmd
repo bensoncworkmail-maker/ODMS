@@ -7,7 +7,7 @@ if not exist "%ROOT%tests\acceptance\run.py" (
  goto fail
 )
 pushd "%ROOT%" || goto fail
-findstr /L /C:"3.1.0-rc.28<" Version.props >nul || (echo Expected RC28. Update PR 3 preview first. & goto stop)
+findstr /L /C:"3.1.0-rc.28.1<" Version.props >nul || (echo Expected RC28.1. Update PR 3 preview first. & goto stop)
 echo Testing the CURRENT local checkout, without fetching or changing branches.
 echo %CD%
 git rev-parse --short=12 HEAD || goto stop
@@ -38,7 +38,7 @@ set "FLAGS="
 choice /C FR /T 8 /D F /M "F full acceptance (default), R retry failed checks"
 if errorlevel 3 goto stop
 if errorlevel 2 set "FLAGS=--retry-failed"
-"%PY%" tests\acceptance\run.py %FLAGS% || goto stop
+"%PY%" tests\acceptance\run.py --ci-auto %FLAGS% || goto stop
 popd
 echo Checks completed. Review the opened report before making release decisions.
 pause

@@ -339,12 +339,27 @@ internal static class Program
                     throw new InvalidOperationException("Opening the draft form must not write profiles");
                 var first=window.Current;
                 var renderers=new HashSet<object>{first.View};
+                var workspaces=new List<ConnectionPane>{first};
+                await Check("window.__isolatedProbe=1, true");
                 for(int n=2;n<=3;n++){
                     if(!window.CreatePane(null)||window.PaneCount!=n||!renderers.Add(window.Current.View))throw new InvalidOperationException("Workspace allocation");
                     for(int i=0;i<150&&!window.Current.Ready&&!window.Current.Failed;i++)await Task.Delay(100);
                     if(!window.Current.Ready||first.View.Visibility!=Visibility.Collapsed||
                        await window.Current.View.CoreWebView2.ExecuteScriptAsync("!!window.odms28 && !window.odmsHasDrafts()")!="true")
                         throw new InvalidOperationException("Workspace state");
+                    var current=window.Current;
+                    var renderer=current.View.CoreWebView2;
+                    if(renderer.Settings.AreHostObjectsAllowed||renderer.Settings.AreDevToolsEnabled||renderer.Settings.IsPasswordAutosaveEnabled||
+                       current.Verified!=null||current.Lease!=null||current.ShareId!=null||current.Snapshot!=null||
+                       await renderer.ExecuteScriptAsync("typeof window.__isolatedProbe==='undefined'")!="true")
+                        throw new InvalidOperationException("Workspace policy or isolation");
+                    await renderer.ExecuteScriptAsync($"window.__isolatedProbe={n}");
+                    workspaces.Add(current);
+                }
+                foreach(var pane in workspaces){
+                    if(await pane.View.CoreWebView2.ExecuteScriptAsync("window.__isolatedProbe")!=pane.Number.ToString()||
+                       window.CanInteract(pane)!=(pane==window.Current)||await pane.Dirty())
+                        throw new InvalidOperationException("Workspace routing or draft isolation");
                 }
                 if(window.CreatePane(null)||window.PaneCount!=3)throw new InvalidOperationException("Workspace limit");
             }
