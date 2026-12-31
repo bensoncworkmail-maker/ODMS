@@ -14,15 +14,22 @@ def clipboard_state(user):
     if not user.OpenClipboard(None):
         return 'BUSY'
     try:
-        return 'OCCUPIED' if user.CountClipboardFormats() else 'EMPTY'
+        if os.name=='nt':
+            ctypes.set_last_error(0)
+        count=user.CountClipboardFormats()
+        if not count and os.name=='nt' and ctypes.get_last_error():
+            raise OSError('Clipboard status unavailable')
+        return 'OCCUPIED' if count else 'EMPTY'
     finally:
         if not user.CloseClipboard():
             raise OSError('Could not close clipboard')
 
 
-def prepare_clipboard(user,choice,require_empty=False):
+def prepare_clipboard(user,choice,require_empty=False,observe=None):
     while True:
         state=clipboard_state(user)
+        if observe:
+            observe(state)
         print('Windows clipboard:',state,flush=True)
         if state=='EMPTY':
             return True
@@ -33,6 +40,31 @@ def prepare_clipboard(user,choice,require_empty=False):
             return not require_empty
         if action!=2:
             return False
+
+
+class ClipboardTrace:
+    # Never copy contents, identifiers, format names or sequence numbers to a report.
+    def __init__(self, selection, user=None):
+        self.user=user if user is not None else ctypes.WinDLL('user32',use_last_error=True)
+        self.previous=None
+        self.data=dict(selection=selection,events=[])
+
+    def record(self,stage,state=None):
+        sequence=self.user.GetClipboardSequenceNumber()
+        state=state or clipboard_state(self.user)
+        changed=self.previous is not None and self.previous!=sequence
+        self.previous=sequence
+        event=[stage,state,changed]
+        if stage=='preflight' and self.data['events'] and len(self.data['events'])>=8:
+            self.data['events'][-1]=event
+        else:
+            self.data['events'].append(event)
+        print('Clipboard /',stage,state,'(sequence changed)' if changed else '',flush=True)
+
+    def prepare(self,strict):
+        if not prepare_clipboard(self.user,recheck if strict else choice,strict,
+                                 lambda state:self.record('preflight',state)):
+            raise SystemExit('Clipboard check stopped. No clipboard data modified.')
 
 
 def choice():
@@ -122,5 +154,5 @@ def native_environment(env,revision,version):
 if __name__=='__main__':
     strict=sys.argv[1:]==['--require-empty']
     if (os.name!='nt' or (sys.argv[1:] and not strict)
-            or not prepare_clipboard(ctypes.windll.user32,recheck if strict else choice,strict)):
+            or not prepare_clipboard(ctypes.WinDLL('user32',use_last_error=True),recheck if strict else choice,strict)):
         sys.exit(1)

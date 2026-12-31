@@ -78,7 +78,8 @@ def actions(meta):
     except ValueError:
         retry='修正後重跑 F'
     result=[[c['name'],c['status'],hints.get(c['name'],'檢視測試組及先決條件。'),retry if c['status']=='FAIL' else 'F']
-            for c in meta['checks'] if c['status']!='PASS' and c['name'] not in ('Oracle 19c','Windows DPI','Stable')]
+            for c in meta['checks'] if c['status']!='PASS' and c['name'] not in ('Oracle 19c','Windows DPI','Stable')
+            and not (c['name']=='Windows DDL Clipboard' and meta.get('nativeDiagnostics',{}).get('clipboard') in ('OCCUPIED','CHANGED'))]
     for key in meta['nativeAlerts']:
         state=meta['native'][key]['decision']
         result.append([key,state,{'ENV DIFF':'在核准的相同環境重測。','MISSING':'保留候選截圖，待人工批准基準。'}.get(state,'檢視同環境差異圖與元件位置。'),'F'])

@@ -60,7 +60,37 @@ def gate(checks, rows, screens, sizes):
     return 'PASS'
 
 
-def execute(name, args, timeout=300, optional=False, build=None):
+def stream_native(args,env,timeout):
+    # Drain stdout concurrently with the timeout. Forward only allowlisted events,
+    # never arbitrary native output, paths, payloads or base64 screenshots.
+    from native_diagnostics import CLIP
+    from threading import Thread
+    lines=[]
+    with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                          encoding='utf-8',errors='replace',env=env) as proc:
+        def drain():
+            for line in proc.stdout:
+                lines.append(line)
+                marker=line.rstrip()
+                if marker in CLIP:
+                    print('Clipboard / native',CLIP[marker],flush=True)
+                elif re.fullmatch(r'STEP (clipboard-policy|foreground|handoff|restore-focus|clipboard-guard|clipboard-roundtrip|complete) [0-9]{1,8}',marker):
+                    print('Native /',marker.split()[1],flush=True)
+        thread=Thread(target=drain,daemon=True)
+        thread.start()
+        try:
+            code=proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            raise subprocess.TimeoutExpired(args,timeout,output=''.join(lines))
+        thread.join(timeout=5)
+        if thread.is_alive():
+            raise OSError('Native diagnostics unavailable')
+    return subprocess.CompletedProcess(args,code,''.join(lines),'')
+
+
+def execute(name, args, timeout=300, optional=False, build=None, probe=None):
     start=time.monotonic()
     print('CHECK',name,flush=True)
     env={**os.environ,'PYTHONUTF8':'1'}
@@ -70,13 +100,20 @@ def execute(name, args, timeout=300, optional=False, build=None):
     if build is not None:
         from windows_session import native_environment
         try:
-            env=native_environment(env,*build)
+            env=native_environment(env,*build).copy()
+            env.pop('ODMS_CLIPBOARD_PROBE',None)
+            if probe is not None:
+                nonce,runtime=probe
+                env.update(ODMS_CLIPBOARD_PROBE=nonce,ODMS_EXPECT_RUNTIME=runtime)
         except (KeyError,TypeError,ValueError,OSError,subprocess.SubprocessError,RecursionError):
             print("Fixed Version verification failed. Use S for system or provision the isolated VM.",flush=True)
             return dict(name=name,status='FAIL',seconds=0,detail='Fixed Version 驗證未通過，已停止原生驗收。'), ''
     try:
-        result=subprocess.run(args,cwd=ROOT,capture_output=True,encoding='utf-8',
-                              errors='replace',timeout=timeout,env=env)
+        if build is not None:
+            result=stream_native(args,env,timeout)
+        else:
+            result=subprocess.run(args,cwd=ROOT,capture_output=True,encoding='utf-8',
+                                  errors='replace',timeout=timeout,env=env)
         code=result.returncode
         log=result.stdout+'\n'+result.stderr
     except subprocess.TimeoutExpired as exc:
@@ -92,7 +129,7 @@ def execute(name, args, timeout=300, optional=False, build=None):
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
-        if name in ('RC28.5 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
+        if name in ('RC28.6 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
             # Emit only line numbers for the known test, never paths, argument values or output.
             source=Path(args[1]).name
             where=re.findall(r'File "[^"\n]*[\\/]'+re.escape(source)+r'", line ([0-9]{1,5}),',log)
@@ -112,6 +149,7 @@ def main():
     parser.add_argument('--ci',action='store_true')
     parser.add_argument('--retry-failed',action='store_true')
     parser.add_argument('--ci-auto',action='store_true')
+    parser.add_argument('--require-empty',action='store_true')
     opts=parser.parse_args()
     if not __debug__ or os.environ.get('PYTHONOPTIMIZE') or os.environ.get('ODMS_TEST_INLINE'):
         raise SystemExit('Use unoptimized Python and a routed desktop harness')
@@ -121,6 +159,15 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
     dirty=bool(subprocess.check_output(['git','status','--porcelain','--untracked-files=no']))
     version=ET.parse('Version.props').findtext('.//Version')
+    from windows_session import ClipboardTrace
+    trace=None
+    if WINDOWS and not opts.retry_failed:
+        selection='CI' if opts.ci else 'E' if opts.require_empty else 'F'
+        trace=ClipboardTrace(selection)
+        if opts.ci:
+            trace.record('preflight')
+        else:
+            trace.prepare(opts.require_empty)
     now=datetime.datetime.now(datetime.timezone.utc)
     out=ROOT/'artifacts'/'acceptance'/now.strftime('%Y%m%dT%H%M%S%fZ')
     out.mkdir(parents=True,exist_ok=False)
@@ -165,6 +212,8 @@ def main():
             for name in ['Build','Audit']:
                 record(name,'NOT RUN','需要 Windows 與成功的前置檢查')
     built=WINDOWS and any(c['name']=='Build' and c['status']=='PASS' for c in checks)
+    if trace:
+        trace.record('after-build')
     for name,args in POLICY.items():
         if selected and name not in selected:
             continue
@@ -180,7 +229,7 @@ def main():
                     checks[-1]['detail']+=' · '+probe[0]
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
-    test('RC28.5 evidence',[PY,'tests/acceptance/test_evidence.py'])
+    test('RC28.6 evidence',[PY,'tests/acceptance/test_evidence.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
     test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
@@ -209,7 +258,13 @@ def main():
     alerts=[]
     from native_diagnostics import save,parse
     native_log=''
+    native_build=None
     if built and (not selected or 'WPF / WebView2' in selected):
+        if trace:
+            trace.record('before-native')
+        if mode=='local' and 'ODMS_CI_REFERENCE' in os.environ:
+            from clipboard_retest import binaries
+            native_build=binaries(ROOT)
         ok,native_log=test('WPF / WebView2',['dotnet','run','--project','tests/NativeAcceptance','--no-build','--no-restore'],optional=True,timeout=110,build=(revision,version))
         if ok:
             from native import collect, inspect_frames
@@ -281,22 +336,29 @@ def main():
     if alerts and status=='PASS':
         meta['status']=status='REVIEW'
     from review_evidence import advisory, tasks, verify_measurements
+    meta['nativeBuild']=native_build
+    if trace:
+        meta['clipboardTrace']=dict(trace.data,renderer='V' if os.environ.get('ODMS_ACCEPTANCE_FIXED')=='1' else 'S')
     meta['evidenceAudit']=verify_measurements(meta,out)
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json',opts.ci_auto))
     meta['rc28Comparison']=advisory(meta,out)
     meta['nextSteps'].extend(tasks(meta))
     meta['clipboardStatus']=diag['clipboard']
+    meta.setdefault('clipboardTrace',{})
     print('Required:',str(meta['requiredPassed'])+'/'+str(meta['requiredTotal']),
           'Functional:',meta['functionalParity'],'Environment:',meta['environmentStatus'],
           'Clipboard:',meta['clipboardAcceptance'],'Guard:',meta['clipboardGuard'] or '-',
           'Comparison:',meta['comparison'],meta['ciSource'],'PR:',meta['readiness'],'Stable:',meta['stable'],flush=True)
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
-    summary_keys=('mode clipboardStatus revision status readiness version stable nextSteps ciSource comparison differences '
+    summary_keys=('mode clipboardTrace clipboardStatus revision status readiness version stable nextSteps ciSource comparison differences '
                   'checkChanges nativeChanges environmentDetails incomplete releasePending baselineReview evidenceAudit clipboardGuard '
                   'functionalParity environmentStatus approvedWebView2 ciApprovedWebView2 clipboardAcceptance ciClipboardAcceptance '
                   'requiredPassed requiredTotal inventoryValid').split()
     (out/'summary.json').write_text(json.dumps({k:meta[k] for k in summary_keys},
         ensure_ascii=False,indent=2),encoding='utf-8')
+    if WINDOWS and mode=='local' and meta['comparison']=='PROTECTED SKIP':
+        from clipboard_retest import issue
+        issue(out,meta,ROOT)
     from report import render
     report=out/'ODMS_Acceptance.html'
     report.write_text(render(meta,data['screens'],out,data),encoding='utf-8')
@@ -304,7 +366,7 @@ def main():
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
             review=meta['baselineReview']
-            f.write(f"### RC28.5 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
+            f.write(f"### RC28.6 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
                     f"{meta['requiredPassed']}/{meta['requiredTotal']} required groups · "
                     f"{sum(r['status']=='PASS' for r in rows)}/200 requirements · "
                     f"{len(review['webReview'])} web and {len(review['nativeReview'])} native scenes to review. "

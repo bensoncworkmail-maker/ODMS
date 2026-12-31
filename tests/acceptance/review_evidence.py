@@ -229,7 +229,10 @@ def tasks(meta):
     if not meta['inventoryValid']:
         result.append(['驗收清單','BLOCKED','核對 D01–D200 的編號、順序和 32 組畫面尺寸。','F'])
     if meta.get('clipboardGuard'):
-        result.append(['剪貼簿','NOT RUN','已保護原有內容。請在獨立、空白的 Windows 工作階段選 B 完整補驗。','B'])
+        if meta.get('comparison')=='PROTECTED SKIP' and meta.get('environmentStatus') in ('APPROVED','APPROVED VARIANT'):
+            result.append(['剪貼簿','NOT RUN','使用同一固定版 CMD 與 Windows 帳戶，於空白工作階段選 B 獨立補驗。','B'])
+        else:
+            result.append(['剪貼簿','NOT RUN','保留剪貼簿內容。請先排除其他差異再完整驗收。','F'])
     if meta['mode']=='local' and meta['comparison'] not in ('MATCH','APPROVED VARIANT','PROTECTED SKIP'):
         state=meta['comparison']
         detail={

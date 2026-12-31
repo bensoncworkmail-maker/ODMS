@@ -40,7 +40,7 @@ def frames(runtime='158.0.4370.61'):
 
 
 def fixture():
-    return dict(revision=SHA,version='3.1.0-rc.28.5',dirty=False,mode='ci',status='REVIEW',
+    return dict(revision=SHA,version='3.1.0-rc.28.6',dirty=False,mode='ci',status='REVIEW',
         evidenceAudit=dict(reference=reference_id(),web=True,native=True,diagnostics=True),
         checks=[dict(name=k,status='PASS') for k in sorted(REQUIRED|{'Windows DDL Clipboard'})],
         rows=[dict(id=f'D{i:02}',status='PASS') for i in range(1,201)],
@@ -470,7 +470,7 @@ class Evidence(unittest.TestCase):
         import subprocess
         trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
         with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
-            check,_=execute('RC28.5 evidence',[PY,'tests/acceptance/test_evidence.py'])
+            check,_=execute('RC28.6 evidence',[PY,'tests/acceptance/test_evidence.py'])
         self.assertIn('test_evidence.py:34',check['detail'])
         self.assertNotIn('private',check['detail'])
         self.assertNotIn('testdata',check['detail'])
@@ -554,6 +554,154 @@ class Evidence(unittest.TestCase):
         self.assertEqual(len({r[1] for r in rows}),200)
         self.assertTrue(all(len(r)==3 and all(r) for r in rows))
         self.assertEqual(len(set(r[0] for r in rows[100:])),10)
+
+
+
+class ClipboardRetest(unittest.TestCase):
+    """Only synthetic status records. Real PNG and diagnostic checks run in Evidence."""
+    def setUp(self):
+        import clipboard_retest as b
+        self.b=b
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.folder=self.root/'artifacts'/'acceptance'/'20261231T010203000123Z'
+        self.folder.mkdir(parents=True)
+        ci=fixture()
+        ci['checks'].extend(dict(name=k,status='NOT RUN') for k in b.RELEASE)
+        self.ci=ci
+        self.proof=ci['evidenceAudit']
+        env=patch.dict(os.environ,ODMS_CI_REFERENCE=base64.b64encode(b.encode(projection(ci))).decode())
+        env.start()
+        self.addCleanup(env.stop)
+        for p in [patch.object(b,'verify_measurements',return_value=self.proof),
+                  patch.object(b,'checkout',return_value=(SHA,'b'*40,ci['version'])),
+                  patch.object(b,'binaries',return_value='c'*64)]:
+            p.start()
+            self.addCleanup(p.stop)
+        d=dict(deepcopy(ci),mode='local',system='win32',utc='2026-12-31T01:02:03+00:00',
+               native=frames('159.0.4402.78'),nativeBuild='c'*64,clipboardStatus='OCCUPIED',
+               clipboardTrace=dict(selection='F',renderer='S',events=[['before-native','OCCUPIED',False]]))
+        d['nativeDiagnostics']=dict(mode=d['mode'],revision=SHA,version=d['version'],stage='complete',
+                                    status='PASS',clipboard='OCCUPIED')
+        next(c for c in d['checks'] if c['name']==b.CLIPBOARD)['status']='NOT RUN'
+        d.update(decide(d,None))
+        self.doc=d
+        self.files={k:b'img' for k in b.FILES}
+        self.files['acceptance.json']=b.encode(d)
+        self.files['summary.json']=b.encode(d)
+        self.files['native-diagnostics.json']=b.encode(d['nativeDiagnostics'])
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,'w') as z:
+            z.writestr('native-diagnostics.json',self.files['native-diagnostics.json'])
+        self.files['NativeDiagnostics.zip']=buf.getvalue()
+        for name,data in self.files.items():
+            (self.folder/name).write_bytes(data)
+
+    def test_receipt_and_original_files(self):
+        from contextlib import redirect_stdout
+        b=self.b
+        # DPAPI itself is covered in the Windows-only test.
+        with patch.object(b,'protected',side_effect=lambda data,*_:data),redirect_stdout(io.StringIO()):
+            b.issue(self.folder,dict(self.doc,checks=tuple(self.doc['checks'])),self.root)
+            d,link,files=b.source(self.root)
+            self.assertEqual((d,files),(self.doc,self.files))
+            self.assertEqual(link['run'],self.folder.name)
+            for name,data in files.items():
+                path=self.folder/name
+                path.write_bytes(data+b' ')
+                with self.assertRaises(ValueError):
+                    b.source(self.root)
+                path.write_bytes(data)
+            with patch.object(b,'binaries',return_value='e'*64),self.assertRaises(b.Rejected):
+                b.source(self.root)
+            with patch.object(b,'protected',return_value=b'bad'),self.assertRaises(b.Rejected):
+                b.source(self.root)
+            # Even an incomplete newer attempt invalidates eligibility of the old run.
+            (self.folder.parent/'20261231T010203000124Z').mkdir()
+            with self.assertRaises(b.Rejected):
+                b.source(self.root)
+
+    def test_full_rejections(self):
+        b=self.b
+        for key,value in [('version','3.1.0-rc.28.5'),('revision','d'*40),('dirty',True),('mode','retry'),
+                          ('system','linux'),('clipboardStatus','PASS'),('readiness','READY FOR REVIEW'),
+                          ('checks',self.doc['checks']*2),('rows',self.doc['rows'][:-1]),('status','FAIL')]:
+            d=dict(self.doc,**{key:value})
+            files=dict(self.files,**{'acceptance.json':b.encode(d),'summary.json':b.encode(d)})
+            with self.subTest(field=key),self.assertRaises(b.Rejected):
+                b.validate_full(d,self.folder,files,SHA,self.ci['version'])
+        with patch.object(b,'verify_measurements',return_value={}),self.assertRaises(b.Rejected):
+            b.validate_full(self.doc,self.folder,self.files,SHA,self.ci['version'])
+        with patch.dict(os.environ,{},clear=True),self.assertRaises(b.Rejected):
+            b.binding(self.root,self.folder,self.doc,self.files)
+
+    def test_retest_preserves_original_and_failures(self):
+        b=self.b
+        original=b.encode(self.doc)
+        steps='clipboard-policy foreground handoff restore-focus clipboard-guard clipboard-roundtrip complete'.split()
+        diag=dict(mode='clipboard',steps=[[s,i] for i,s in enumerate(steps)],clipboard='PASS')
+        record=dict(mode='clipboard',version=self.doc['version'],revision=SHA,nativeDiagnostics=diag,
+                    native=deepcopy(self.doc['native']),settingsUnchanged=True,checkoutUnchanged=True,
+                    checks=[dict(name=k,status='PASS') for k in ('WPF / WebView2',b.CLIPBOARD)],
+                    clipboardTrace=dict(selection='B',renderer='S',events=[['before-native','EMPTY',False]]))
+        def result():
+            return b.adjudicate(self.doc,record,self.folder)
+        self.assertEqual(result()['readiness'],'READY FOR REVIEW')
+        self.assertEqual(result()['stable'],'BLOCKED')
+        for why in ('OCCUPIED','CHANGED'):
+            with patch.dict(diag,clipboard=why,steps=diag['steps'][:-2]+[diag['steps'][-1]]),patch.dict(record['checks'][1],status='NOT RUN'):
+                self.assertEqual((result()['readiness'],result()['clipboardAcceptance']),('REVIEW','NOT RUN'))
+        for item,diff in [(record,dict(revision='0'*40)),(record,dict(version='old')),
+                         (record,dict(mode='retry')),(record,dict(settingsUnchanged=False)),
+                         (record,dict(checkoutUnchanged=False)),(record,dict(native=frames())),
+                         (record['native']['home'],dict(drift=3.01)),(record['native']['reopen'],dict(repeat=1)),
+                         (record['clipboardTrace'],dict(renderer='V')),(diag,dict(clipboard='INVALID')),
+                         (diag,dict(steps=diag['steps'][1:])),(record,dict(checks=record['checks']*2))]:
+            with self.subTest(field=next(iter(diff))),patch.dict(item,diff),self.assertRaises(ValueError):
+                result()
+        with patch.object(b,'verify_measurements',return_value={}),self.assertRaises(b.Rejected):
+            result()
+        self.assertEqual(b.encode(self.doc),original)
+
+    def test_process_binding(self):
+        b=self.b
+        log=('PROBE_START token\nSTEP clipboard-policy 0\nSTEP clipboard-guard 1\nWPF Clipboard PASS (5 synthetic definitions)'
+             '\nPROBE_END token\nSTEP complete 2')
+        b.check_transcript(log,'token')
+        for bad in (log*2,log.replace('START','END'),log.replace('token','old'),log+'\nFAULT',
+                    log.replace('clipboard-guard','other'),log.replace('WPF Clipboard','UNKNOWN')):
+            with self.assertRaises(b.Rejected):
+                b.check_transcript(bad,'token')
+
+    def test_metadata_only_and_live_redaction(self):
+        from windows_session import ClipboardTrace
+        from unittest.mock import Mock
+        from run import stream_native
+        import sys
+        user=Mock(spec=['OpenClipboard','CloseClipboard','CountClipboardFormats','GetClipboardSequenceNumber'])
+        user.GetClipboardSequenceNumber.side_effect=[301222,301223]
+        user.CountClipboardFormats.side_effect=[0,2]
+        user.OpenClipboard.return_value=user.CloseClipboard.return_value=True
+        trace=ClipboardTrace('B',user)
+        with patch('sys.stdout',io.StringIO()) as out:
+            trace.record('initial')
+            trace.record('before-native')
+            stream_native([sys.executable,'-c',"print('PRIVATE_MARKER');print('STEP clipboard-guard 123')"],dict(os.environ),10)
+        self.assertIn('clipboard-guard',out.getvalue())
+        self.assertNotIn('PRIVATE_MARKER',out.getvalue())
+        self.assertNotIn('301222',out.getvalue()+json.dumps(trace.data))
+        self.assertEqual(trace.data['events'],[['initial','EMPTY',False],['before-native','OCCUPIED',True]])
+
+    @unittest.skipUnless(os.name=='nt','Windows current-user data protection')
+    def test_windows_receipt(self):
+        b=self.b
+        raw=bytes(range(32))
+        wrapped=b.protected(raw)
+        self.assertNotEqual(raw,wrapped)
+        self.assertEqual(b.protected(wrapped,True),raw)
+        with self.assertRaises(b.Rejected):
+            b.protected(wrapped[:16],True)
 
 
 if __name__=='__main__':

@@ -80,7 +80,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC28.5 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC28.6 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -121,15 +121,20 @@ def render(meta, screens, folder=None, data=None):
               for scene,changes in meta.get('environmentDetails',{}).items()
               for field,value,reference in changes]
     panel=decision_panel(meta)
+    trace=meta.get('clipboardTrace',{})
+    if trace.get('events'):
+        panel+='<h3>剪貼簿診斷 · '+h(trace['selection'])+'</h3>'+table('階段|狀態|自上次檢查變動',
+            [[h(stage),h(state),'有' if changed else '—'] for stage,state,changed in trace['events']])
+        panel+='<p>只記錄階段、狀態與變動，不記錄內容。B 只接受同一固定版最近一次符合條件的完整驗收。</p>'
     comparison=table('場景|差異欄位|本輪實測|Push CI',env_rows) if env_rows else ''
-    intro=f"""<header><div><span>ODMS　 /　 RC28.5 · PHASE 2J　 /　 v{h(meta['version'])}</span>
+    intro=f"""<header><div><span>ODMS　 /　 RC28.6 · PHASE 2J　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
     <nav><a href="#phase">驗收總覽</a><a href="#metrics">UI 量測</a><a href="#workspaces">五個工作區</a><a href="#gates">驗收結果</a><a href="#cases">15 個情境</a><a href="#visual">畫面比較</a><a href="#native">原生截圖</a><a href="#sizes">視窗檢查</a><a href="#index">D01–D200</a></nav>
     <main><div class="cards">{info}</div>
     {panel}<p>必要測試 {meta['requiredPassed']} / {meta['requiredTotal']}　·　CI {h(meta['comparison'])}　·　剪貼簿保護 {h(meta['clipboardGuard'] or '—')}。
-    保護略過仍是 NOT RUN。若需補驗，請在獨立空白工作階段選 B 完整重跑。環境不符的場景不計算原生畫面漂移。</p>
+    保護略過仍是 NOT RUN。若需補驗，請在獨立空白工作階段選 B 獨立補驗。環境不符的場景不計算原生畫面漂移。</p>
     <p>本輪證據　{proof}</p>{comparison}
     <p>正式基準 {h(meta['baselineReview']['build'][:12])}　·　{'原檔一致' if meta['baselineReview']['intact'] else '檔案不符，停止放行'}
    　·　WebUI 待覆核 {len(meta['baselineReview']['webReview'])} / 6　·　原生待覆核 {len(meta['baselineReview']['nativeReview'])} / 8。</p>
@@ -217,7 +222,7 @@ def render(meta, screens, folder=None, data=None):
     # Share one escaped decision table between the offline summary and the full report.
     template=template.replace('    pad(notes[e.comparison]', '    evidence.decisionPanel+pad(notes[e.comparison]')
     template=template.replace("  'ENV DIFF':", "  'APPROVED VARIANT':'兩端分別符合正式基準。保留實測差異。',\n  'ENV DIFF':")
-    template=template.replace('在獨立空白工作階段選 F。','在獨立空白工作階段選 B 完整重跑。')
+    template=template.replace('在獨立空白工作階段選 F。','在獨立空白工作階段選 B 獨立補驗。')
     payload['decisionPanel']=panel
     template=template.replace('__READ_REVIEW_2J__',helper)
     return template.replace('__RESULT__',json.dumps(payload,ensure_ascii=False).replace('<',r'\u003c'))

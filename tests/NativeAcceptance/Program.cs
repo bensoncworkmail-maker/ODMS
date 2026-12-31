@@ -71,8 +71,16 @@ internal static class Program
         }
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError=true)]
     private static extern int CountClipboardFormats();
+
+    static bool ClipboardHasFormats()
+    {
+        var count=CountClipboardFormats();
+        if (count==0 && System.Runtime.InteropServices.Marshal.GetLastPInvokeError()!=0)
+            throw new InvalidOperationException("Clipboard metadata unavailable");
+        return count!=0;
+    }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
@@ -165,7 +173,7 @@ internal static class Program
         Console.WriteLine("WPF DDL window switch PASS");
         Mark("clipboard-guard");
         var sequence=GetClipboardSequenceNumber();
-        if (CountClipboardFormats()!=0 || Clipboard.GetDataObject()?.GetFormats(false).Length>0)
+        if (ClipboardHasFormats() || Clipboard.GetDataObject()?.GetFormats(false).Length>0)
         {
             Console.WriteLine("WPF Clipboard NOT RUN (occupied)");
             return;
@@ -173,7 +181,7 @@ internal static class Program
         var stamp=Guid.NewGuid().ToString("N");
         string expected=string.Join("\n\n",Enumerable.Range(1,5).Select(i=>$"-- {stamp} {i}\nCREATE TABLE TEST_{i} (ID NUMBER)"));
         var literal=JsonSerializer.Serialize(expected.Split("\n\n").Select(part=>Stage(window.Ddl,part)).ToArray());
-        bool Changed()=>CountClipboardFormats()!=0 || GetClipboardSequenceNumber()!=sequence;
+        bool Changed()=>ClipboardHasFormats() || GetClipboardSequenceNumber()!=sequence;
         if (Changed())
         {
             Console.WriteLine("WPF Clipboard NOT RUN (changed)");
@@ -330,7 +338,21 @@ internal static class Program
             Console.WriteLine($"WPF {attempt+1} DPI {VisualTreeHelper.GetDpi(window).PixelsPerInchX} · {window.HostStatus.Text}");
             if (attempt==1)
             {
+                // The retest binds a fresh process to one run. Never echo arbitrary environment values.
+                var challenge=Environment.GetEnvironmentVariable("ODMS_CLIPBOARD_PROBE");
+                if(challenge is not null)
+                {
+                    if(challenge.Length!=32 || !challenge.All(char.IsAsciiHexDigit) ||
+                       actual!=Environment.GetEnvironmentVariable("ODMS_EXPECT_RUNTIME"))
+                        throw new InvalidOperationException("Invalid clipboard probe");
+                    var dpi=VisualTreeHelper.GetDpi(window);
+                    if(dpi.PixelsPerInchX!=96 || dpi.PixelsPerInchY!=96 || window.Browser.ZoomFactor!=1)
+                        throw new InvalidOperationException("Unexpected probe environment");
+                    await Check("innerWidth===944 && innerHeight===636 && document.querySelector('#side').offsetWidth===66 && document.querySelector('#density').selectedIndex===0 && devicePixelRatio===1");
+                    Console.WriteLine("PROBE_START "+challenge);
+                }
                 await ClipboardProbe(window,core);
+                if(challenge is not null)Console.WriteLine("PROBE_END "+challenge);
                 await Fit(normalWidth);
                 Mark("open-templates");
                 await Check("document.querySelector('#side [data-go=templates]').click(),!!document.querySelector('.v9Pair')");
