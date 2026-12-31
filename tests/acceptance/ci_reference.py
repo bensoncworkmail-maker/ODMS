@@ -108,9 +108,11 @@ def valid_frame(v):
 def validate(ref):
     from native import SCENES
     from recovery import REQUIRED, CLIPBOARD
+    from review_evidence import audit_ok
     if not isinstance(ref,dict) or not isinstance(ref['checks'],dict):
         raise ValueError('bad reference')
-    if (not REQUIRED<=ref['checks'].keys() or CLIPBOARD not in ref['checks']
+    if (not audit_ok(ref.get('evidenceAudit'))
+        or not REQUIRED<=ref['checks'].keys() or CLIPBOARD not in ref['checks']
         or any(s not in ('PASS','NOT RUN') for s in ref['checks'].values())
         or any(ref['checks'][k]!='PASS' for k in REQUIRED)
         or ref['status'] not in ('PASS','REVIEW') or ref['count']!=32

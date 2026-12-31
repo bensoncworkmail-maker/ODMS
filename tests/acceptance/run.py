@@ -85,7 +85,7 @@ def execute(name, args, timeout=300, optional=False):
     detail=' '.join('python' if x==PY else str(x) for x in display)
     if status!='PASS':
         detail+=' · '+diagnostic(log,code)
-        if name in ('RC28.2 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
+        if name in ('RC28.3 evidence','Phase 2G','Phase 2H','Phase 2I','Phase 2J','Desktop','Explorer','Gate tests'):
             # Emit only line numbers for the known test, never paths, argument values or output.
             source=Path(args[1]).name
             where=re.findall(r'File "[^"\n]*[\\/]'+re.escape(source)+r'", line ([0-9]{1,5}),',log)
@@ -173,7 +173,7 @@ def main():
                     checks[-1]['detail']+=' · '+probe[0]
                     print(probe[0],flush=True)
     test('Gate tests',[PY,'tests/acceptance/test_gate.py'])
-    test('RC28.2 evidence',[PY,'tests/acceptance/test_evidence.py'])
+    test('RC28.3 evidence',[PY,'tests/acceptance/test_evidence.py'])
     test('Supplement',[PY,'tests/acceptance/supplement.py'])
     test('Phase 2G',[PY,'tests/acceptance/phase2g.py',str(out)])
     test('Phase 2H',[PY,'tests/acceptance/phase2h.py',str(out)])
@@ -198,6 +198,7 @@ def main():
         if ok and set(data['passed'])==EXTRA:
             evidence.update(EXTRA)
     native={}
+    digests={}
     alerts=[]
     from native_diagnostics import save,parse
     native_log=''
@@ -209,12 +210,13 @@ def main():
                 d=parse(native_log)
                 if d['stage']!='complete' or 'exception' in d or d['clipboard']=='NOT RUN':
                     raise ValueError('Missing final marker')
-                native=collect(native_log,out)
+                native=collect(native_log,out,digests)
                 if any(not v['environment'] for v in native.values()):
                     raise ValueError('Missing viewport')
                 alerts=inspect_frames(native)
             except (ValueError,OSError,KeyError,TypeError,IndexError,OverflowError):
                 native={}
+                digests.clear()
                 checks[-1].update(status='FAIL',detail='Invalid WebView2 evidence or completion marker')
             if native:
                 checks[-1]['detail']=f"Runtime {d['runtime']} · {len(native)} captures · complete"
@@ -265,13 +267,14 @@ def main():
             c['status']!='PASS' for c in checks if c['name'] in {'Policy','Desktop','Audit','Build','Visual'}):
         rows[-1]['status']='NOT RUN'
     status=gate(checks,rows,data['screens'],data['sizes'])
-    meta=dict(nativeDiagnostics=diag,native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
+    meta=dict(nativeDiagnostics=diag,nativePng=digests,native=native,nativeAlerts=alerts,mode=mode,version=version,revision=revision,dirty=dirty,utc=now.isoformat(timespec='seconds'),
               system=sys.platform,phase2e=[x for x in data['passed'] if x.startswith('2E.')],status=status,checks=checks,rows=rows,scenarios=SCENARIOS,
               sizes=data['sizes'],visual={k:{f:v[f] for f in ['drift','pct','grid']} for k,v in data['screens'].items()})
     meta.update(workspaceMetrics=data.get('workspaceMetrics',[]),pasteBounds=data.get('pasteBounds',[]),metrics=data.get('metrics',[]),history=history(out.parent,version),nextSteps=actions(meta))
     if alerts and status=='PASS':
         meta['status']=status='REVIEW'
-    from review_evidence import advisory,tasks
+    from review_evidence import advisory, tasks, verify_measurements
+    meta['evidenceAudit']=verify_measurements(meta,out)
     meta.update(decide(meta,ROOT/'artifacts'/'ci-reference.json',opts.ci_auto))
     meta['rc28Comparison']=advisory(meta,out)
     meta['nextSteps'].extend(tasks(meta))
@@ -280,7 +283,7 @@ def main():
           'Comparison:',meta['comparison'],meta['ciSource'],'PR:',meta['readiness'],'Stable:',meta['stable'],flush=True)
     (out/'acceptance.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
     summary_keys=('revision status readiness version stable nextSteps ciSource comparison differences '
-                  'checkChanges nativeChanges incomplete releasePending baselineReview clipboardGuard '
+                  'checkChanges nativeChanges incomplete releasePending baselineReview evidenceAudit clipboardGuard '
                   'requiredPassed requiredTotal inventoryValid').split()
     (out/'summary.json').write_text(json.dumps({k:meta[k] for k in summary_keys},
         ensure_ascii=False,indent=2),encoding='utf-8')
@@ -291,7 +294,7 @@ def main():
     if opts.ci:
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
             review=meta['baselineReview']
-            f.write(f"### RC28.2 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
+            f.write(f"### RC28.3 · Phase 2J.1–200 · {status}\n\nBuild {revision[:12]} · "
                     f"{meta['requiredPassed']}/{meta['requiredTotal']} required groups · "
                     f"{sum(r['status']=='PASS' for r in rows)}/200 requirements · "
                     f"{len(review['webReview'])} web and {len(review['nativeReview'])} native scenes to review. "

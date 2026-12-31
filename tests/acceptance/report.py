@@ -69,7 +69,7 @@ def phase_panel(meta,data):
     result+='<h3>貼上映射 · 捲至最後一欄</h3>'+table('寬度|底欄遮擋 px|底欄位移 px|完整可見',
         [(r['width'],r['overlap'],r['displacement'],'是' if r['inside'] and not r['overflow'] else '否') for r in data.get('pasteBounds',[])])
     result+='<p>2F.26–160 為原型操作與人工核對清單。各項的連結指向相關證據，開啟情境不計為通過。</p>'
-    result+='<h3>RC28.2 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
+    result+='<h3>RC28.3 · 工作區量測（px）</h3>'+table('寬度|範本工具列中心差|分類中心差|名稱左緣偏差|SQL 可見高度|操作列溢出',
         [(r['width'],r['toolbar'],r['filters'],h(r['align'] if r['align'] is not None else '未量測'),r.get('output','未量測'),r.get('overflow','未量測')) for r in data.get('workspaceMetrics',[])])
     result+='<h3>原生畫面覆核</h3><p>ENV DIFF 表示執行環境不同，MISSING 表示未核准基準。兩者均不自動更新參考圖。</p>'+table('畫面|尺寸|判定|差異率',
         [(h(k),h(v.get('size')),h(v.get('decision')),'未比較' if v.get('drift') is None else h(v['drift'])+'%') for k,v in meta.get('native',{}).items()])
@@ -103,7 +103,10 @@ def render(meta, screens, folder=None, data=None):
     phase=table('項目|原型 v9 操作|自動化證據',[
         (f'2E.{i}',h(t),badge('PASS' if f'2E.{i}' in meta.get('phase2e',[]) else 'NOT RUN'))
         for i,t in enumerate(topics,1)])
-    intro=f"""<header><div><span>ODMS　 /　 RC28.2 · PHASE 2J　 /　 v{h(meta['version'])}</span>
+    audit=meta['evidenceAudit']
+    proof='　·　'.join(name+' '+('一致' if audit[key] else '未通過') for key,name in
+                       [('web','WebUI 網格'),('native','原生 PNG 與重開量測'),('diagnostics','視窗與剪貼簿診斷')])
+    intro=f"""<header><div><span>ODMS　 /　 RC28.3 · PHASE 2J　 /　 v{h(meta['version'])}</span>
     <h1>自動驗收與畫面比較　{badge(meta['status'])}</h1>
     <p>Build <code title="{h(meta['revision'])}">{h(meta['revision'][:12])}</code>{dirty}　·　{h(meta['system'])}　·　{h(meta['utc'])}</p>
     </div><button onclick="print()">列印報告</button></header>
@@ -111,6 +114,7 @@ def render(meta, screens, folder=None, data=None):
     <main><div class="cards">{info}</div>
     <p>必要測試 {meta['requiredPassed']} / {meta['requiredTotal']}　·　CI {h(meta['comparison'])}　·　剪貼簿保護 {h(meta['clipboardGuard'] or '—')}。
     保護略過仍是 NOT RUN。若需補驗，請在獨立空白工作階段執行 F。環境不符的場景不計算原生畫面漂移。</p>
+    <p>本輪證據　{proof}</p>
     <p>正式基準 {h(meta['baselineReview']['build'][:12])}　·　{'原檔一致' if meta['baselineReview']['intact'] else '檔案不符，停止放行'}
    　·　WebUI 待覆核 {len(meta['baselineReview']['webReview'])} / 6　·　原生待覆核 {len(meta['baselineReview']['nativeReview'])} / 8。</p>
     <aside><strong>發佈仍需覆核</strong>　未執行項目包括 {h('、'.join(manual))}。先檢查 FAIL，再看 REVIEW 與 NOT RUN。這份報告不會授權合併或執行 SQL。</aside>
@@ -142,9 +146,9 @@ def render(meta, screens, folder=None, data=None):
     scenarios='<h2 id="cases">02　批次處理 · 15 個情境</h2><p>狀態取自下列對應檢查點。按編號查看自動測試依據。多項需求可共用同一組操作。</p>'+table('編號|情境|證據|對應需求',cases)
     visual="""<h2 id="visual">03　原型與 Desktop WebUI</h2>
     <p>首頁、映射及策略使用 v8；產生器、比較、結果分析保留 v5–v7 的詳細版面參考。左圖為核准原型，右圖為模擬 WebView2 的 Chromium 實測，皆以 1440 × 900 擷取再縮小。原型導覽及合成資料有差異。色差圖以亮度差超過 35 的像素比例提示人工覆核。</p>
-    <p>回歸比較另以 RC19 Windows CI 2978d8665b4d 同尺寸實測的 64 × 40 亮度網格為基準。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
+    <p>比較與快照保留 RC19（2978d8665b4d），其餘五個場景使用 RC28.2（dbc3f55cb2bf）的 64 × 40 亮度網格。亮度差超過 22 的區塊多於 3% 就需檢視。0% 仍可能有細小文字差異。點圖可放大。</p>"""
     import base64
-    native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。基準 2978d8665b4d。使用同場景、像素、CSS 視窗、側欄、密度、WebView2、DPI、縮放及裝置比例的獨立基準。MISSING 表示未建立基準，ENV DIFF 表示環境不符，均須覆核。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
+    native='<h2 id="native">Windows 原生 WebView2 · 實測</h2><p>擷取隔離視窗內的 WebView2 內容。保留 RC19 的 4 組基準，加入 RC28.2 的 158 和 159 環境各 8 組。使用同場景、像素、CSS 視窗、側欄、密度、WebView2、DPI、縮放及裝置比例的獨立基準。MISSING 表示未建立基準，ENV DIFF 表示環境不符，均須覆核。亮度網格漂移超過 3% 或畫面像素尺寸不同時請核對。125% 與 150% 是 WebView2 縮放，實際 Windows DPI 詳見測試組。</p>'
     frames=meta.get('native',{})
     if not frames:
         native+='<aside>此輪未取得完整原生截圖，請檢查 WPF / WebView2 結果。</aside>'

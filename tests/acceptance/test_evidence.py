@@ -15,7 +15,8 @@ from ci_reference import archive, github, loads, load_reference, VIEWS, REPO, LI
 from recovery import decide, REQUIRED, projection
 from native import SCENES
 from visual import SIZES
-from review_evidence import CANDIDATE, env_diff, tasks, ORIGIN, BASELINES, baseline_review
+from review_evidence import (CANDIDATE, env_diff, tasks, ORIGIN, BASELINES, baseline_review,
+                             reference_id, verify_measurements, audit_ok, BASELINE_BUILD, LEGACY_BUILD, verify_source)
 
 SHA='a'*40
 
@@ -29,7 +30,8 @@ def package(doc, names=('20261231T020917312272Z/acceptance.json',)):
 
 
 def fixture():
-    return dict(revision=SHA,version='3.1.0-rc.28.2',dirty=False,mode='ci',status='REVIEW',
+    return dict(revision=SHA,version='3.1.0-rc.28.3',dirty=False,mode='ci',status='REVIEW',
+        evidenceAudit=dict(reference=reference_id(),web=True,native=True,diagnostics=True),
         checks=[dict(name=k,status='PASS') for k in sorted(REQUIRED|{'Windows DDL Clipboard'})],
         rows=[dict(id=f'D{i:02}',status='PASS') for i in range(1,201)],
         native={k:dict(environment=['158.0.0.0',96,1,944,636,66,0,1],size=[944,636],decision='MATCH',drift=1,repeat=0) for k in SCENES},
@@ -207,6 +209,121 @@ class Evidence(unittest.TestCase):
         self.assertEqual(d['readiness'],'REVIEW')
         self.assertEqual(tasks(dict(self.local,**d))[0][0],'results')
 
+    def test_authorized_profiles_and_preserved_legacy(self):
+        from native import measurement
+        here=Path(__file__).parent
+        layout=loads((here/'layout.json').read_bytes())
+        self.assertEqual(layout['_reference'],dict(build=BASELINE_BUILD,overrides={'compare':LEGACY_BUILD},
+                                                  viewport=[1440,900],deviceScaleFactor=1,density=0,rail=212))
+        self.assertEqual(hashlib.sha256(base64.b64decode(layout['compare'])).hexdigest(),
+                         'c03786642af44473bb28ed3fa8e888e23e15d1410b8ecbb4c02e59df05dc673d')
+        reference=loads((here/'native-reference.json').read_bytes())
+        profiles=reference['profiles']
+        self.assertEqual(reference['build'],LEGACY_BUILD)
+        self.assertEqual(len(profiles),20)
+        legacy={k:v for k,v in profiles.items() if 'source' not in v}
+        self.assertEqual(hashlib.sha256(json.dumps(legacy,sort_keys=True).encode()).hexdigest(),
+                         'b96d2195b7db68734ae06be94dce45ec6f005ce404bcecadb90a8323abf75dd0')
+        for source,runtime,width,rail in [('ci','158.0.4370.61',1028,66),('local','159.0.4402.78',1184,212)]:
+            for k in SCENES:
+                w,r=(944,66) if k in ('narrow','reopen') else (width,rail)
+                env=[runtime,96.0,1.0,w,636,r,0,1]
+                key=json.dumps([k,w,636,env],separators=(',',':'))
+                frame=profiles[key]
+                self.assertEqual((frame['build'],frame['source']),(BASELINE_BUILD,source))
+                grid=base64.b64decode(frame['grid'],validate=True)
+                self.assertRegex(frame['imageSha256'],r'^[a-f0-9]{64}$')
+                self.assertEqual(measurement(reference,k,[w,636],env,grid),('MATCH',0))
+                for idx,val in enumerate(['159.0.4402.79',120,1.25,w-1,635,100,1,1.25]):
+                    other=env.copy()
+                    other[idx]=val
+                    self.assertEqual(measurement(reference,k,[w,636],other,grid),('ENV DIFF',None))
+                self.assertEqual(measurement(reference,k,[w,635],env,grid),('ENV DIFF',None))
+                changed=bytes(255 if x<128 else 0 for x in grid)
+                self.assertEqual(measurement(reference,k,[w,636],env,changed),('REVIEW',100))
+        self.path.write_bytes(package(self.ci))
+        for source in ('ci','local'):
+            with self.assertRaises(ValueError):
+                verify_source(self.path,source)
+
+    def test_immutable_reference_required_on_both_sides(self):
+        for side in ('ci','local'):
+            for field in ('reference','web','native','diagnostics'):
+                with self.subTest(side=side,field=field):
+                    audit=getattr(self,side)['evidenceAudit']
+                    with patch.dict(audit,{field:'0'*64 if field=='reference' else False}):
+                        state=self.write()
+                        self.assertEqual(state['readiness'],'BLOCKED')
+                        self.assertEqual(state['stable'],'BLOCKED')
+                        if side=='ci':
+                            self.assertEqual(state['comparison'],'INVALID')
+        self.assertFalse(audit_ok(dict(self.local['evidenceAudit'],native=1)))
+        self.assertEqual(self.write()['readiness'],'READY FOR REVIEW')
+
+    def test_three_percent_boundary(self):
+        from native import distance
+        for n,want in ((76,2.97),(77,3.01)):
+            grid=bytes([23])*n+bytes([22])*(2560-n)
+            self.assertEqual(distance(bytes(2560),grid),want)
+        for value,ready in ((3,'READY FOR REVIEW'),(3.01,'REVIEW')):
+            for side in (self.local,self.ci):
+                side['visual']['results']['drift']=value
+            self.assertEqual(self.write()['readiness'],ready)
+        for side in (self.local,self.ci):
+            side['visual']['results']['drift']=0
+            side['native']['reopen']['repeat']=3.01
+        self.assertEqual(self.write()['readiness'],'REVIEW')
+
+    def test_recompute_from_saved_frames(self):
+        from native import collect
+        from PIL import Image
+        folder=self.path.parent
+        doc=self.local
+        layout=loads(Path(__file__).with_name('layout.json').read_bytes())
+        doc['visual']={k:dict(grid=layout[k],drift=0) for k in VIEWS}
+        image=Image.new('RGB',(944,636),'white')
+        image.paste('black',(0,0,260,636))
+        buffer=io.BytesIO()
+        image.save(buffer,format='PNG')
+        payload=base64.b64encode(buffer.getvalue()).decode()
+        log='Runtime 158.0.0.0\n'+'\n'.join(
+            f'VIEW {k} 96 1 [944,636,66,0,1]\nCAPTURE {k} {payload}' for k in SCENES)
+        for broken in (log+'\nVIEW home 96 1 [944,636,66,0,1]',
+                       log.replace(' 96 1 ',' nan 1 '),log.replace('636,66','636,950')):
+            with self.assertRaises(ValueError):
+                collect(broken,folder)
+        doc['nativePng']={}
+        doc['native']=collect(log,folder,doc['nativePng'])
+        self.assertTrue(all(f['decision']!='MATCH' for f in doc['native'].values()))
+        stages='host-policy draft-guard clipboard-policy clipboard-guard clipboard-roundtrip workspace-isolation verify-settings complete'
+        diag=doc['nativeDiagnostics']=dict(runtime='158.0.0.0',mode='local',revision=SHA,version=doc['version'],
+            category='PASS',stage='complete',status='PASS',clipboard='PASS',steps=[[s,i] for i,s in enumerate(stages.split())],
+            views=[[k,96,1,944,636,66,0,1] for k in SCENES],captures=list(SCENES))
+        def valid():
+            return audit_ok(verify_measurements(doc,folder))
+        self.assertTrue(valid())
+        for item,changes in ((diag,dict(stage='startup')),(diag,dict(mode='ci')),(diag,dict(revision='f'*40)),
+                (diag,dict(runtime='159.0.0.1')),(diag,dict(views=diag['views'][1:])),(diag,dict(captures=[])),
+                (diag,dict(steps=diag['steps'][:-2]+diag['steps'][-1:])),(diag,dict(clipboard='OCCUPIED')),
+                (doc['visual']['results'],dict(drift=1)),(doc['visual']['home'],dict(grid='!')),
+                (doc['native']['mapping'],dict(decision='MATCH',drift=0)),(doc['native']['reopen'],dict(repeat=1))):
+            with self.subTest(change=next(iter(changes))),patch.dict(item,changes):
+                self.assertFalse(valid())
+        with patch.dict(diag,clipboard='OCCUPIED'):
+            check=next(c for c in doc['checks'] if c['name']=='Windows DDL Clipboard')
+            with patch.dict(check,status='NOT RUN'):
+                self.assertTrue(valid())
+        image.paste('white',(0,0,260,636))
+        image.save(folder/'reopen.png')
+        self.assertFalse(valid())
+        with patch.dict(doc['nativePng'],reopen=hashlib.sha256((folder/'reopen.png').read_bytes()).hexdigest()):
+            self.assertFalse(valid())
+        (folder/'reopen.png').write_bytes(buffer.getvalue())
+        with patch.dict(doc['nativePng'],home='0'*64):
+            self.assertFalse(valid())
+        (folder/'paste.png').unlink()
+        self.assertFalse(valid())
+
     def test_zip(self):
         file=self.path.with_name('ODMS-acceptance-'+SHA+'.zip')
         file.write_bytes(package(self.ci))
@@ -262,7 +379,7 @@ class Evidence(unittest.TestCase):
         import subprocess
         trace='File "C:\\private\\test_evidence.py", line 34, in sample\nsecret=testdata'
         with patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,'',trace)), patch('sys.stdout',io.StringIO()):
-            check,_=execute('RC28.2 evidence',[PY,'tests/acceptance/test_evidence.py'])
+            check,_=execute('RC28.3 evidence',[PY,'tests/acceptance/test_evidence.py'])
         self.assertIn('test_evidence.py:34',check['detail'])
         self.assertNotIn('private',check['detail'])
         self.assertNotIn('testdata',check['detail'])

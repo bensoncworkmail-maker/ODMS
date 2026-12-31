@@ -17,7 +17,7 @@ POLICY['Portable PS5.1'] = ['powershell.exe','-NoProfile','-NonInteractive','-Fi
 for key, engine in ENGINES.items():
     POLICY[key] = [engine,'-NoProfile','-NonInteractive','-File','Connector/Test-Connector.ps1','-ExpectedMajor','5' if key.endswith('5.1') else '7']
 REQUIRED = set(POLICY) | {'Preflight','Integrity','Baseline','Assets','Build','Audit','Gate tests',
-                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.2 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
+                         'Phase 2G','Phase 2H','Phase 2I','Phase 2J','RC28.3 evidence','Checkout isolation','Explorer','Desktop','Visual','WPF / WebView2','Policy','Supplement','Settings isolation'}
 CLIPBOARD = 'Windows DDL Clipboard'
 
 
@@ -46,7 +46,8 @@ def failed(previous, revision, dirty):
 
 def projection(meta):
     return dict(revision=meta['revision'],version=meta['version'],dirty=meta['dirty'],mode=meta['mode'],
-                status=meta['status'], checks={x['name']:x['status'] for x in meta['checks']},
+                status=meta['status'],evidenceAudit=meta.get('evidenceAudit'),
+                checks={x['name']:x['status'] for x in meta['checks']},
                 items=''.join({'PASS':'P','REVIEW':'R','NOT RUN':'N'}[x['status']] for x in meta['rows']),
                 native=meta.get('native',{}),views={k:v['drift'] for k,v in meta['visual'].items()},
                 sizes=[i for i,v in enumerate(meta['sizes']) if v[-1]],count=len(meta['sizes']))
@@ -108,7 +109,7 @@ def compare(meta, reference):
 
 def decide(meta, path, auto=False):
     from ci_reference import load_reference, valid_inventory, valid_frame, VIEWS
-    from review_evidence import env_diff, baseline_review
+    from review_evidence import env_diff, baseline_review, audit_ok
     source="ACTIONS"
     native_changes={}
     check_changes=[]
@@ -144,7 +145,8 @@ def decide(meta, path, auto=False):
     frames_ok=(set(native)==set(SCENES) and all(valid_frame(v) for v in native.values()))
     web_ok=(set(visual)==VIEWS and all(type(v.get('drift')) in (int,float)
             and 0<=v['drift']<=100 for v in visual.values()))
-    blocked=blocked or not baselines['intact'] or not frames_ok or not web_ok
+    blocked=(blocked or not baselines['intact'] or not frames_ok or not web_ok
+             or not audit_ok(meta.get('evidenceAudit')))
     clean_visual=(not meta.get('nativeAlerts') and not baselines['webReview']
                   and not baselines['nativeReview'] and frames_ok
                   and not env_diff(native['narrow'],native['reopen']))

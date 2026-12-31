@@ -183,7 +183,7 @@ window.openChecks28=(()=>{
  function save(){
     if(notes.some(missing)){reset();filter.value='待補原因';render();next();notice.textContent='FAIL、BLOCKED 或 SKIPPED 需填寫原因。';return}
     if(!confirm('請確認紀錄不含帳號、密碼、主機名稱或查詢資料。匯出全部 200 項？'))return;
-    downloadText('ODMS-RC28.2-2J.json',JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
+    downloadText('ODMS-RC28.3-2J.json',JSON.stringify({format:'ODMS-review-2J-v1',version:version(),build:build(),manual:true,
       items:notes.map((v,i)=>({id:'2J.'+(i+1),...v}))},null,2),'application/json')
  }
  picker.onchange=async()=>{

@@ -1,26 +1,103 @@
 """Check approved files separately from the advisory RC28 push comparison."""
 import base64
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 from zipfile import ZipFile
 
 from PIL import Image
 
-from native import distance, SCENES
+from native import distance, measurement, SCENES
 from visual import signature
-from ci_reference import archive, VIEWS
+from ci_reference import archive, loads, VIEWS, valid_frame
 
 CANDIDATE = Path(__file__).with_name('rc28-candidate.json')
 ORIGIN = 'db4d35b981c5372602a27ee492034772d1046a69'
 ENV_FIELDS = ['WebView2','DPI','zoom','width','height','rail','density','DPR']
-BASELINE_BUILD = '2978d8665b4d71b5398574c8fed8d907d5450f4e'
+BASELINE_BUILD = 'dbc3f55cb2bf80dd5bacfe4b829003199122a05d'
+REVIEW_ARCHIVE = 'sha256:3ad8fc683fd251e19d7d30a607e29bd3271ca53fb3566b28b371b6127dbe66d6'
+LEGACY_BUILD = '2978d8665b4d71b5398574c8fed8d907d5450f4e'
 # Recorded after checking the original Windows artifact. Updating the source
 # manifest alone must not approve a new baseline or alter the reference viewport.
 BASELINES = {
-    'layout.json':'68222ef364d832043ab5dcdd15b2af0a33f34ce5fa2603d95d15887a9f794e82',
-    'native-reference.json':'17fd4ec0685f193809f57adcef8dcd835fee1347185b915a5c32236847159d7c',
+    'layout.json':'4f8bf27d641c9f1afcdc0f2491311a174a24a89d065c1562b3e106ffcefc63f7',
+    'native-reference.json':'49f696bf23b89822d21a531444050b1b415cec8a75edd5ca26ce7501932206d7',
 }
+
+
+def reference_id():
+    return sha256(json.dumps(BASELINES,sort_keys=True).encode('ascii')).hexdigest()
+
+
+def audit_ok(audit):
+    return (isinstance(audit,dict) and audit.get('reference')==reference_id()
+            and all(audit.get(k) is True for k in ('web','native','diagnostics')))
+
+
+def verify_measurements(meta, folder):
+    """Recompute from this run only. Do not use a previous report or a candidate as a reference."""
+    result=dict(reference=reference_id(),web=False,native=False,diagnostics=False)
+    here=Path(__file__).parent
+    try:
+        layout=loads((here/'layout.json').read_bytes())
+        views=meta['visual']
+        result['web']=set(views)==VIEWS and all(
+            distance(base64.b64decode(v['grid'],validate=True),base64.b64decode(layout[k],validate=True))
+            ==v['drift'] for k,v in views.items())
+        frames=meta['native']
+        if (set(frames)!=set(SCENES) or set(meta['nativePng'])!=set(SCENES)
+                or not all(valid_frame(v) for v in frames.values())):
+            return result
+        reference=loads((here/'native-reference.json').read_bytes())
+        grids={}
+        for k in SCENES:
+            v=frames[k]
+            file=folder/(k+'.png')
+            if file.is_symlink() or file.stat().st_size>8_000_000:
+                return result
+            raw=file.read_bytes()
+            if sha256(raw).hexdigest()!=meta['nativePng'][k]:
+                return result
+            with Image.open(BytesIO(raw),formats=['PNG']) as im:
+                if list(im.size)!=v['size'] or im.width*im.height>24_000_000 or im.n_frames!=1:
+                    return result
+                grids[k]=signature(im.convert('RGB'))
+            decision,drift=measurement(reference,k,v['size'],v['environment'],grids[k])
+            if k=='reopen':
+                if env_diff(v,frames['narrow']):
+                    decision='ENV DIFF'
+                    if 'repeat' in v:
+                        return result
+                else:
+                    repeat=distance(grids['narrow'],grids[k])
+                    if type(v.get('repeat')) not in (float,int) or v['repeat']!=repeat:
+                        return result
+                    if repeat>3:
+                        decision='REVIEW'
+            if (decision,drift)!=(v['decision'],v['drift']):
+                return result
+        result['native']=True
+        d=meta['nativeDiagnostics']
+        checks={c['name']:c['status'] for c in meta['checks']}
+        steps=[step for step,_ in d['steps']]
+        clip=d['clipboard']
+        result['diagnostics']=(
+            d['stage']=='complete' and steps[-1]=='complete' and d['status']==d['category']=='PASS'
+            and not any(f in d for f in ('exception','timeout','missing'))
+            and all(d[k]==meta[k] for k in ('mode','version','revision'))
+            and {'host-policy','draft-guard','clipboard-policy','clipboard-guard',
+                 'workspace-isolation','verify-settings'}<=set(steps)
+            and d['captures']==list(SCENES) and d['views']==[[k,*frames[k]['environment'][1:]] for k in SCENES]
+            and all(d['runtime']==frames[k]['environment'][0] for k in SCENES)
+            and checks['WPF / WebView2']=='PASS'
+            and ((checks['Windows DDL Clipboard']=='PASS' and clip=='PASS' and 'clipboard-roundtrip' in steps)
+                 or (checks['Windows DDL Clipboard']=='NOT RUN' and clip in ('OCCUPIED','CHANGED'))))
+    except (ValueError,TypeError,KeyError,AttributeError,IndexError,OverflowError,OSError,
+            Image.DecompressionBombError,SyntaxError,RecursionError):
+        # Report only which stage was verified. No paths or raw clipboard data.
+        pass
+    return result
 
 
 def baseline_review(meta, folder=Path(__file__).parent):
@@ -49,7 +126,9 @@ def baseline_review(meta, folder=Path(__file__).parent):
             native[k]=scene.get('decision','MISSING')
         elif k=='reopen' and (type(scene.get('repeat')) not in (int,float) or not 0<=scene['repeat']<=3):
             native[k]='REVIEW'
-    return dict(build=BASELINE_BUILD,intact=not changed,changedFiles=changed,
+    return dict(build=BASELINE_BUILD,legacyBuild=LEGACY_BUILD,
+                webSources={k:LEGACY_BUILD if k=='compare' else BASELINE_BUILD for k in sorted(VIEWS)},
+                intact=not changed,changedFiles=changed,
                 threshold=3,webReview=web,nativeReview=native)
 
 
@@ -101,8 +180,45 @@ def advisory(meta, folder):
     return output
 
 
+def verify_source(path, source):
+    """Read-only provenance check. Use the approved profiles, never write new ones."""
+    if source not in ('ci','local') or path.stat().st_size>24*1024*1024:
+        raise ValueError('Unexpected RC28.2 source')
+    data=path.read_bytes()
+    doc=archive(data,REVIEW_ARCHIVE if source=='ci' else None)
+    if (doc['revision']!=BASELINE_BUILD or doc['version']!='3.1.0-rc.28.2'
+            or doc['mode']!=source or doc['dirty'] is not False or doc['status'] not in ('REVIEW','PASS')
+            or not baseline_review(doc)['intact']):
+        raise ValueError('Unexpected source identity or formal baseline changes')
+    here=Path(__file__).parent
+    if source=='ci':
+        web=loads((here/'layout.json').read_bytes())
+        if any(doc['visual'][k]['grid']!=web[k] for k in VIEWS-{'compare'}):
+            raise ValueError('WebUI source mismatch')
+    profiles=loads((here/'native-reference.json').read_bytes())['profiles']
+    with ZipFile(BytesIO(data)) as z:
+        prefix=next(s for s in z.namelist() if s.endswith('acceptance.json'))[:-len('acceptance.json')]
+        for k in SCENES:
+            frame=doc['native'][k]
+            key=json.dumps([k,*frame['size'],frame['environment']],separators=(',',':'))
+            entry=profiles[key]
+            name=prefix+k+'.png'
+            members=[m for m in z.infolist() if m.filename==name]
+            if (entry.get('source')!=source or entry.get('build')!=BASELINE_BUILD
+                    or len(members)!=1 or members[0].file_size>8_000_000):
+                raise ValueError('Unexpected source or PNG')
+            raw=z.read(members[0])
+            if sha256(raw).hexdigest()!=entry['imageSha256']:
+                raise ValueError('PNG source mismatch')
+            with Image.open(BytesIO(raw),formats=['PNG']) as im:
+                if list(im.size)!=frame['size'] or signature(im.convert('RGB'))!=base64.b64decode(entry['grid'],validate=True):
+                    raise ValueError('Native grid mismatch')
+
+
 def tasks(meta):
     result=[]
+    if not audit_ok(meta.get('evidenceAudit')):
+        result.append(['驗收證據','BLOCKED','核對本輪亮度網格、原生 PNG、重開結果及診斷，再完整驗收。','F'])
     if not meta['baselineReview']['intact']:
         result.append(['正式基準','BLOCKED','檔案與已覆核版本不同，請核對原始基準及批准紀錄。','人工'])
     if not meta['inventoryValid']:
@@ -129,4 +245,10 @@ def tasks(meta):
 
 if __name__=='__main__':
     import sys
-    print(json.dumps(create_candidate(Path(sys.argv[1])),indent=1))
+    if sys.argv[1:2]==['--verify-rc282']:
+        verify_source(Path(sys.argv[2]),'ci')
+        if len(sys.argv)>3:
+            verify_source(Path(sys.argv[3]),'local')
+        print('Verified RC28.2 source against approved profiles. No files changed.')
+    else:
+        print(json.dumps(create_candidate(Path(sys.argv[1])),indent=1))

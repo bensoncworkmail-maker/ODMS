@@ -1,5 +1,12 @@
 # Change history
 
+## 3.1.0-rc.28.3 — Final Acceptance & Merge Preparation (2026-12-31)
+
+- 依核准的 RC28.2 實測更新 5 個 WebUI 基準及兩套各 8 個原生場景。保留比較與快照、原有 4 個原生基準及 3% 門檻。
+- 驗收時重新計算亮度網格差異，核對原生影像、視窗環境、重開量測及剪貼簿診斷，拒絕不完整或不一致的證據。
+- 固定版驗收與同一提交的 Windows push CI 配對，報告分開顯示視覺覆核、PR 準備狀態及 Stable 待辦。
+- 維持功能凍結。沿用偏好、核准 Profile、DEV/UAT 唯讀、工作區隔離、撤回及 Direct Execution / Commit 禁用限制。
+
 ## 3.1.0-rc.28.2 — Acceptance and Visual Baseline Review (2026-12-31)
 
 - 將剪貼簿保護略過、原生環境差異、測試結果差異分開判定。保留 NOT RUN，缺少必要證據或有失敗時阻止放行。
